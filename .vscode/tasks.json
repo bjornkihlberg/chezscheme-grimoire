@@ -1,0 +1,43 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "run scratchpad",
+      "type": "shell",
+      "command": "scheme",
+      "args": [
+        "--optimize-level",
+        "0",
+        "--compile-imported-libraries",
+        "--program",
+        "scratchpad.scm",
+      ],
+      "group": "build",
+      "presentation": {
+        "reveal": "always",
+        "clear": true,
+        "focus": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "run tests",
+      "type": "shell",
+      "command": "scheme",
+      "args": [
+        "--optimize-level",
+        "0",
+        "--compile-imported-libraries",
+        "--program",
+        "tests.scm",
+      ],
+      "group": "build",
+      "presentation": {
+        "reveal": "always",
+        "clear": true,
+        "focus": false
+      },
+      "problemMatcher": []
+    },
+  ]
+}
