@@ -3,7 +3,7 @@
 (import (chezscheme))
 
 (define test-suite
-  (list))
+  (list "match.spec.scm"))
 
 (guard (e [(warning? e)
             (display "\x1b;[33m")
