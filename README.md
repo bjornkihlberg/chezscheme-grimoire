@@ -11,3 +11,5 @@ My standard library for Chez Scheme
 - library [`(monad)`](https://github.com/bjornkihlberg/chezscheme-grimoire/blob/main/docs/monad.md#library-monad)
   - syntax [`<-`](https://github.com/bjornkihlberg/chezscheme-grimoire/blob/main/docs/monad.md#syntax--)
   - syntax [`monad`](https://github.com/bjornkihlberg/chezscheme-grimoire/blob/main/docs/monad.md#syntax-monad)
+- library [`(dbg)`](https://github.com/bjornkihlberg/chezscheme-grimoire/blob/main/docs/dbg.md#library-dbg)
+  - syntax [`dbg`](https://github.com/bjornkihlberg/chezscheme-grimoire/blob/main/docs/dbg.md#syntax-dbg)
