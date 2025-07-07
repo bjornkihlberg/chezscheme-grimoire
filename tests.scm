@@ -3,7 +3,8 @@
 (import (chezscheme))
 
 (define test-suite
-  (list "match.spec.scm"))
+  (list "match.spec.scm"
+        "monad.spec.scm"))
 
 (guard (e [(warning? e)
             (display "\x1b;[33m")
@@ -22,7 +23,7 @@
   (for-each
     (lambda (test)
       (load-program (format #f "./tests/~a" test))
-      (display (format #f " - ~a \x1b;[32m✓\x1b;[0m\n" test)))
+      (display (format #f " \x1b;[32m✓\x1b;[0m ~a\n" test)))
     test-suite)
 
   (display "\n\x1b;[32mAll tests passed!\x1b;[0m\n"))
