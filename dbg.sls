@@ -1,7 +1,7 @@
 #!chezscheme
 
 (library (dbg)
-  (export dbg)
+  (export dbg todo)
 
   (import (chezscheme))
 
@@ -16,4 +16,27 @@
                     x))
               #`(let ([x e])
                   (format #t "\x001B;[33mdbg: ~s\x001B;[0m\n" x)
-                  x)))])))
+                  x)))]))
+
+  (define-syntax todo
+    (make-variable-transformer
+      (lambda (code)
+        (let ([ann (syntax->annotation code)])
+          (syntax-case code (todo)
+            [id (identifier? #'id)
+              (if ann
+                (let-values ([(file line column) (locate-source-object-source (annotation-source ann) #t #f)])
+                  (format #t "\x001B;[34mtodo found in ~s on line ~s, character ~s\x001B;[0m\n" file line column)
+                  #`(let ([loc (format "in ~s on line ~s, character ~s" #,file #,line #,column)])
+                      (assertion-violationf 'todo "\x001B;[31mreached ~a\x001B;[0m" loc)))
+                #'(assertion-violation 'todo "\x001B;[31mreached\x001B;[0m"))]
+            [(m id _) (free-identifier=? #'m #'set!) (syntax-violation 'todo "can't mutate immutable expression" code #'id)]
+            [(_ msg irritant* ...)
+              (begin
+                (unless (string? (datum msg)) (syntax-violation 'todo "expected string but got" code #'msg))
+                (if ann
+                  (let-values ([(file line column) (locate-source-object-source (annotation-source ann) #t #f)])
+                    (format #t "\x001B;[34mtodo found in ~s on line ~s, character ~s\x001B;[0m\n" file line column)
+                    #`(let ([loc (format "in ~s on line ~s, character ~s" #,file #,line #,column)])
+                        (assertion-violationf 'todo "\x001B;[31mreached ~a: ~a\x001B;[0m" loc (format msg irritant* ...))))
+                  #'(assertion-violationf 'todo "\x001B;[31mreached: ~a: ~a\x001B;[0m" (format msg irritant* ...))))]))))))
