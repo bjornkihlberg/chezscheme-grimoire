@@ -5,7 +5,8 @@
 (define test-suite
   (list "match.spec.scm"
         "monad.spec.scm"
-        "stream.spec.scm"))
+        "stream.spec.scm"
+        "amb.spec.scm"))
 
 (guard (e [(warning? e)
             (display "\x1b;[33m")

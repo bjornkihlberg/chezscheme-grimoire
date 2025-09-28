@@ -1,0 +1,73 @@
+# library `(amb)`
+
+## syntax `amb`
+
+Returns an observed item and sets a backtrack point, which if invoked, returns the next observed item. If no more items exists, the next backtrack point is invoked or an `&amb` condition exception is raised.
+
+### Examples
+
+```scheme
+(amb 1 2 3)
+; 1
+```
+
+```scheme
+(amb)
+; Exception in amb: no solution found
+```
+
+```scheme
+(let ([x (amb 1 2 3 4)])
+  (unless (even? x) (amb))
+  (* 100 x))
+; 200
+```
+
+```scheme
+(let ([x (amb 2 3 5)]
+      [y (amb 7 11 13)])
+  (unless (= (* x y) 35) (amb))
+  (cons x y))
+; (5 . 7)
+```
+
+## parameter `backtrack-point`
+
+Low level control of backtrack point. Expects either `#f` or an arity 0 procedure.
+
+`(backtrack-point #f)` works like Prologs `cut!` operator. Should probably not be used beyond that.
+
+## procedure `call/amb<-`
+
+Procedural equivalent of `amb`.
+
+- `(call/amb<- f)`
+  `f` should be an arity 1 procedure which accepts an arbitrary arity procedure which when invoked, causes an observation of these arguments as values.
+  #### Example:
+  ```scheme
+  (call/amb<- (lambda (observe) (for-each observe (iota 5))))
+  ```
+  is equivalent to
+  ```scheme
+  (amb 0 1 2 3 4)
+  ```
+  #### Example:
+  ```scheme
+  (define-values (x y z) (call/amb<- (lambda (observe) (observe 3 4 5))))
+  ```
+  is equivalent to
+  ```scheme
+  (define-values (x y z) (values 3 4 5))
+  ```
+
+## procedure `make-amb-condition`
+
+Constructs an `&amb` condition object.
+
+- `(make-amb-condition)`
+
+## procedure `amb-condition?`
+
+Predicate to determine if a given object is an `&amb` condition object.
+
+- `(amb-condition? object)`
