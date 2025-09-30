@@ -3,7 +3,8 @@
 (library (amb)
   (export amb
           call/amb<-
-          backtrack-point
+          amb-backtrack-point
+          amb-generation
           make-amb-condition
           amb-condition?)
 
@@ -11,10 +12,11 @@
 
   (define-condition-type &amb &condition make-amb-condition amb-condition?)
 
-  (define backtrack-point (make-parameter #f))
+  (define amb-backtrack-point (make-parameter #f))
+  (define amb-generation (make-parameter 0))
 
   (define (backtrack!)
-    ((or (backtrack-point)
+    ((or (amb-backtrack-point)
       (raise (condition (make-amb-condition)
                         (make-message-condition "no solution found")
                         (make-who-condition 'amb))))))
@@ -26,12 +28,19 @@
           (lambda args
             (call/1cc
               (lambda (k-backtrack)
-                (let ([backtrack-point-0 (backtrack-point)])
-                  (backtrack-point (lambda () (backtrack-point backtrack-point-0) (k-backtrack))))
+                (let ([amb-backtrack-point-0 (amb-backtrack-point)]
+                      [amb-generation-0 (amb-generation)])
+                  (amb-generation (add1 amb-generation-0))
+                  (amb-backtrack-point
+                    (lambda ()
+                      (amb-backtrack-point amb-backtrack-point-0)
+                      (amb-generation amb-generation-0)
+                      (k-backtrack))))
                 (apply k-observe args)))))
         (backtrack!))))
 
   (define-syntax amb
     (syntax-rules ()
       [(_) (backtrack!)]
+      [(_ x) x]
       [(_ e+ ...) (call/amb<- (lambda (<-) (<- e+) ...))])))
