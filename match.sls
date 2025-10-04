@@ -10,8 +10,8 @@
       [(_ value pattern body body* ...) (and (identifier? #'pattern) (free-identifier=? #'pattern #'_))
         #'(begin body body* ...)]
 
-      [(_ value pattern body body* ...) (not (atom? (datum expr)))
-        #'(let ([id value])
+      [(_ (value value* ...) pattern body body* ...)
+        #'(let ([id (value value* ...)])
             (when-match id pattern body body* ...))]
 
       [(_ value pattern body body* ...) (identifier? #'pattern)
@@ -36,17 +36,13 @@
       [(_ value pattern body body* ...)
         #'(when (equal? value pattern) body body* ...)]))
 
-  (define-syntax (match code)
-    (syntax-case code ()
-      [(_ value [pattern body body* ...] ...) (not (atom? (datum value)))
-        #'(let ([id value]) (match id [pattern body body* ...] ...))]
+  (define-syntax match
+    (syntax-rules ()
+      [(_ (value value* ...) clause* ...)
+        (let ([id (value value* ...)]) (match id clause* ...))]
 
       [(_ value [pattern body body* ...] ...)
-        #`(call/1cc
-            (lambda (k)
-              (when-match value pattern (call-with-values (lambda () body body* ...) k)) ...
-              #,(cond [(syntax->annotation code) =>
-                        (lambda (ann)
-                          (let-values ([(file line column) (locate-source-object-source (annotation-source ann) #t #f)])
-                            #`(assertion-violationf 'match "unmatched value ~s in ~s on line ~s, character ~s" value #,file #,line #,column)))]
-                      [else #'(assertion-violationf 'match "unmatched value ~s" value)])))])))
+        (call/1cc
+          (lambda (k)
+            (when-match value pattern (call-with-values (lambda () body body* ...) k)) ...
+            (void)))])))
