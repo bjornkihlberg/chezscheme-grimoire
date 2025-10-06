@@ -16,9 +16,10 @@
       "presentation": {
         "reveal": "always",
         "clear": true,
-        "focus": false
+        "focus": false,
+        "echo": false,
       },
-      "problemMatcher": []
+      "problemMatcher": [],
     },
     {
       "label": "run tests",
@@ -35,9 +36,10 @@
       "presentation": {
         "reveal": "always",
         "clear": true,
-        "focus": false
+        "focus": false,
+        "echo": false,
       },
-      "problemMatcher": []
+      "problemMatcher": [],
     },
-  ]
+  ],
 }
