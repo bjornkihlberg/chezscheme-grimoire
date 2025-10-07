@@ -37,7 +37,7 @@
                 (unless (string? (datum msg)) (syntax-violation 'todo "expected string but got" code #'msg))
                 (if ann
                   (let-values ([(file line column) (locate-source-object-source (annotation-source ann) #t #f)])
-                    (format #t "\x001B;[34mtodo found in ~s on line ~s, character ~s\x001B;[0m\n" file line column)
+                    (format #t "\x001B;[34mtodo found in ~s on line ~s, character ~s: \x001B;[35m~a\x001B;[0m\n" file line column (apply format (datum msg) (datum (irritant* ...))))
                     #`(let ([loc (format "in ~s on line ~s, character ~s" #,file #,line #,column)])
                         (assertion-violationf 'todo "\x001B;[31mreached ~a: ~a\x001B;[0m" loc (format msg irritant* ...))))
                   #'(assertion-violationf 'todo "\x001B;[31mreached: ~a: ~a\x001B;[0m" (format msg irritant* ...))))]))))))
