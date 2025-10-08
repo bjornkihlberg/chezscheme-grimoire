@@ -16,7 +16,7 @@
               (lambda () e)
               (case-lambda
                 [() me (display " N/A") (newline) (values)]
-                [(x) me (display " ") (display x) (newline)]
+                [(x) me (display " ") (display x) (newline) x]
                 [xs me (newline) (parameterize ([pretty-initial-indent 2]) (for-each (lambda (x) (display "  ") (pretty-print x)) xs)) (apply values xs)])))]))
 
   (define-syntax todo
