@@ -1,12 +1,20 @@
 #!chezscheme
 
 (library (sdl3 window)
-  (export window-title
+  (export sdl3-window?
+          sdl3-gpu-device?
+          sdl3-gpu-command-buffer?
+          sdl3-gpu-texture?
+          sdl3-gpu-texture-handle
+          window-title
           with-window
           get-window-width
           get-window-height
           acquire-gpu-command-buffer
-          submit-gpu-command-buffer)
+          submit-gpu-command-buffer
+          wait-and-acquire-gpu-swapchain-texture
+          begin-gpu-render-pass
+          end-gpu-render-pass)
 
   (import (chezscheme)
           (sdl3 window core)
@@ -35,27 +43,52 @@
     [opaque #t])
 
   (define-record-type sdl3-gpu-command-buffer
-    [fields (mutable handle) thread-id]
+    [fields handle]
+    [opaque #t])
+
+  (define-record-type sdl3-gpu-texture
+    [fields handle]
+    [opaque #t])
+
+  (define-record-type sdl3-gpu-render-pass
+    [fields handle]
     [opaque #t])
 
   (define (acquire-gpu-command-buffer gpu-device)
-    (meta-cond [(= (optimize-level) 0)
-                  (unless (sdl3-gpu-device? gpu-device) (errorf 'acquire-gpu-command-buffer "expected gpu-device but got ~s" gpu-device))
-                  (unless (sdl3-gpu-device-handle gpu-device) (error 'acquire-gpu-command-buffer "gpu-device is released"))])
     (let ([handle (SDL_AcquireGPUCommandBuffer (sdl3-gpu-device-handle gpu-device))])
       (if (ftype-pointer-null? handle)
           (error 'acquire-gpu-command-buffer "unable to acquire command buffer")
-          (make-sdl3-gpu-command-buffer handle (get-thread-id)))))
+          (make-sdl3-gpu-command-buffer handle))))
 
   (define (submit-gpu-command-buffer gpu-command-buffer)
-    (meta-cond [(= (optimize-level) 0)
-                  (unless (sdl3-gpu-command-buffer? gpu-command-buffer) (errorf 'submit-gpu-command-buffer "expected gpu-command-buffer but got ~s" gpu-command-buffer))
-                  (unless (sdl3-gpu-command-buffer-handle gpu-command-buffer) (error 'submit-gpu-command-buffer "command buffer is already submitted"))
-                  (unless (equal? (sdl3-gpu-command-buffer-thread-id gpu-command-buffer) (get-thread-id))
-                    (error 'submit-gpu-command-buffer "command buffer may only be submitted on the same thread it was acquired on"))])
-    (if (zero? (SDL_SubmitGPUCommandBuffer (sdl3-gpu-command-buffer-handle gpu-command-buffer)))
-        (error 'submit-gpu-command-buffer "unable to submit command buffer")
-        (sdl3-gpu-command-buffer-handle-set! gpu-command-buffer #f)))
+    (when (zero? (SDL_SubmitGPUCommandBuffer (sdl3-gpu-command-buffer-handle gpu-command-buffer)))
+      (errorf 'submit-gpu-command-buffer "unable to submit ~s" gpu-command-buffer)))
+
+  (define (wait-and-acquire-gpu-swapchain-texture gpu-command-buffer window)
+    (let ([gpu-texture-fptr (ftype-alloc SDL_GPUTexture*)])
+      (if (zero? (SDL_WaitAndAcquireGPUSwapchainTexture
+                  (sdl3-gpu-command-buffer-handle gpu-command-buffer)
+                  (sdl3-window-handle window)
+                  gpu-texture-fptr 0 0))
+          (begin (ftype-free gpu-texture-fptr) (error 'wait-and-acquire-gpu-swapchain-texture "unable to acquire swapchain texture"))
+          (begin0 (make-sdl3-gpu-texture (ftype-ref SDL_GPUTexture* () gpu-texture-fptr))
+                  (ftype-free gpu-texture-fptr)))))
+
+  (define begin-gpu-render-pass
+    (case-lambda
+      [(gpu-command-buffer color-targets) (begin-gpu-render-pass gpu-command-buffer color-targets 1)]
+      [(gpu-command-buffer color-targets n) (begin-gpu-render-pass gpu-command-buffer color-targets n #f)]
+      [(gpu-command-buffer color-targets n depth-target)
+        (let ([handle (SDL_BeginGPURenderPass
+                        (sdl3-gpu-command-buffer-handle gpu-command-buffer)
+                        color-targets n
+                        (or depth-target (make-ftype-pointer SDL_GPUDepthStencilTargetInfo 0)))])
+          (if (ftype-pointer-null? handle)
+              (error 'begin-gpu-render-pass "unable to begin render pass")
+              (make-sdl3-gpu-render-pass handle)))]))
+
+  (define (end-gpu-render-pass gpu-render-pass)
+    (SDL_EndGPURenderPass (sdl3-gpu-render-pass-handle gpu-render-pass)))
 
   (define (with-window width height on-window)
     (define (err msg) (error 'with-window msg))
@@ -83,8 +116,8 @@
             (let ([width-fptr (ftype-alloc int)] [height-fptr (ftype-alloc int)])
               (assert (not (zero? (SDL_GetWindowSizeInPixels (sdl3-window-handle window) width-fptr height-fptr))))
               (begin0 (values (ftype-ref int () width-fptr) (ftype-ref int () height-fptr))
-                      (free-ftype width-fptr)
-                      (free-ftype height-fptr))))
+                      (ftype-free width-fptr)
+                      (ftype-free height-fptr))))
           (parameterize ([window-width width] [window-height height])
             (on-window window gpu-device)))
         (delay (begin (when window-claimed?

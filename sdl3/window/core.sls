@@ -6,6 +6,9 @@
           SDL_Window
           SDL_GPUDevice
           SDL_GPUCommandBuffer
+          SDL_GPUTexture
+          SDL_GPURenderPass
+          SDL_GPUTexture*
 
           SDL_Init
           SDL_Quit
@@ -23,6 +26,9 @@
           SDL_GetWindowSizeInPixels
           SDL_AcquireGPUCommandBuffer
           SDL_SubmitGPUCommandBuffer
+          SDL_WaitAndAcquireGPUSwapchainTexture
+          SDL_BeginGPURenderPass
+          SDL_EndGPURenderPass
 
           SDL_GPUShaderFormat
           SDL_GPU_SHADERFORMAT_SPIRV
@@ -181,7 +187,22 @@
           SDL_INIT_SENSOR
           SDL_INIT_CAMERA
 
-          SDL_Event)
+          SDL_GPULoadOp
+          SDL_GPU_LOADOP_LOAD
+          SDL_GPU_LOADOP_CLEAR
+          SDL_GPU_LOADOP_DONT_CARE
+
+          SDL_GPUStoreOp
+          SDL_GPU_STOREOP_STORE
+          SDL_GPU_STOREOP_DONT_CARE
+          SDL_GPU_STOREOP_RESOLVE
+          SDL_GPU_STOREOP_RESOLVE_AND_STORE
+
+          SDL_Event
+          SDL_FColor
+
+          SDL_GPUColorTargetInfo
+          SDL_GPUDepthStencilTargetInfo)
 
   (import (chezscheme)
           (only (ffi)
@@ -197,6 +218,12 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUCommandBuffer
   (define-ftype SDL_GPUCommandBuffer (struct))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUTexture
+  (define-ftype SDL_GPUTexture (struct))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPURenderPass
+  (define-ftype SDL_GPURenderPass (struct))
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUShaderFormat
   (define-ftype-enum SDL_GPUShaderFormat unsigned-32
@@ -450,6 +477,55 @@
       [wheel    SDL_MouseWheelEvent]
       [padding (array 128 unsigned-8)]))
 
+  ; https://wiki.libsdl.org/SDL3/SDL_FColor
+  (define-ftype SDL_FColor
+    (struct [r float]
+            [g float]
+            [b float]
+            [a float]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPULoadOp
+  (define-ftype-enum SDL_GPULoadOp unsigned-32
+    [SDL_GPU_LOADOP_LOAD]
+    [SDL_GPU_LOADOP_CLEAR]
+    [SDL_GPU_LOADOP_DONT_CARE])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUStoreOp
+  (define-ftype-enum SDL_GPUStoreOp unsigned-32
+    [SDL_GPU_STOREOP_STORE]
+    [SDL_GPU_STOREOP_DONT_CARE]
+    [SDL_GPU_STOREOP_RESOLVE]
+    [SDL_GPU_STOREOP_RESOLVE_AND_STORE])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUColorTargetInfo
+  (define-ftype SDL_GPUColorTargetInfo
+    (struct [texture               (* SDL_GPUTexture)]
+            [mip_level             unsigned-32]
+            [layer_or_depth_plane  unsigned-32]
+            [clear_color           SDL_FColor]
+            [load_op               SDL_GPULoadOp]
+            [store_op              SDL_GPULoadOp]
+            [resolve_texture       (* SDL_GPUTexture)]
+            [resolve_mip_level     unsigned-32]
+            [resolve_layer         unsigned-32]
+            [cycle                 bool]
+            [cycle_resolve_texture bool]
+            [_                     unsigned-8]
+            [_                     unsigned-8]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUDepthStencilTargetInfo
+  (define-ftype SDL_GPUDepthStencilTargetInfo
+    (struct [texture               (* SDL_GPUTexture)]
+            [clear_depth           float]
+            [load_op               SDL_GPULoadOp]
+            [store_op              SDL_GPUStoreOp]
+            [stencil_load_op       SDL_GPULoadOp]
+            [stencil_store_op      SDL_GPUStoreOp]
+            [cycle                 bool]
+            [clear_stencil         unsigned-8]
+            [mip_level             unsigned-8]
+            [layer                 unsigned-8]))
+
   ; https://wiki.libsdl.org/SDL3/SDL_Init
   (define-foreign-procedure SDL_Init (SDL_InitFlags) bool)
 
@@ -498,6 +574,17 @@
   ; https://wiki.libsdl.org/SDL3/SDL_SubmitGPUCommandBuffer
   (define-foreign-procedure SDL_SubmitGPUCommandBuffer ((* SDL_GPUCommandBuffer)) bool)
 
+  (define-ftype SDL_GPUTexture* (* SDL_GPUTexture))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_WaitAndAcquireGPUSwapchainTexture
+  (define-foreign-procedure SDL_WaitAndAcquireGPUSwapchainTexture ((* SDL_GPUCommandBuffer) (* SDL_Window) (* SDL_GPUTexture*) uptr uptr) bool)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_BeginGPURenderPass
+  (define-foreign-procedure SDL_BeginGPURenderPass ((* SDL_GPUCommandBuffer) (* SDL_GPUColorTargetInfo) unsigned-32 (* SDL_GPUDepthStencilTargetInfo)) (* SDL_GPURenderPass))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_EndGPURenderPass
+  (define-foreign-procedure SDL_EndGPURenderPass ((* SDL_GPURenderPass)) void)
+
   ; https://wiki.libsdl.org/SDL3/FrontPage
   (define (load-sdl3-shared-object)
     (load-shared-object "libSDL3.so")
@@ -516,4 +603,7 @@
     (assert (foreign-entry? "SDL_ReleaseWindowFromGPUDevice"))
     (assert (foreign-entry? "SDL_GetWindowSizeInPixels"))
     (assert (foreign-entry? "SDL_AcquireGPUCommandBuffer"))
-    (assert (foreign-entry? "SDL_SubmitGPUCommandBuffer"))))
+    (assert (foreign-entry? "SDL_SubmitGPUCommandBuffer"))
+    (assert (foreign-entry? "SDL_WaitAndAcquireGPUSwapchainTexture"))
+    (assert (foreign-entry? "SDL_BeginGPURenderPass"))
+    (assert (foreign-entry? "SDL_EndGPURenderPass"))))

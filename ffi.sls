@@ -3,7 +3,8 @@
 (library (ffi)
   (export bool
           ftype-alloc
-          free-ftype
+          ftype-calloc
+          ftype-free
           define-ftype-enum
           define-foreign-procedure)
 
@@ -16,8 +17,24 @@
       [(_ ftype) (ftype-alloc 1 ftype)]
       [(_ length ftype) (make-ftype-pointer ftype (foreign-alloc (* length (ftype-sizeof ftype))))]))
 
-  (define (free-ftype ftype)
+  (define (ftype-free ftype)
     (foreign-free (ftype-pointer-address ftype)))
+
+  (define get-calloc (delay (foreign-procedure "calloc" (size_t size_t) uptr)))
+
+  (define (calloc length size)
+    (meta-cond
+      [(= (optimize-level) 0)
+        (assert (fixnum? length))
+        (assert (fxpositive? length))
+        (assert (fixnum? size))
+        (assert (fxpositive? size))])
+    ((get-calloc) length size))
+
+  (define-syntax ftype-calloc
+    (syntax-rules ()
+      [(_ ftype) (ftype-calloc 1 ftype)]
+      [(_ length ftype) (make-ftype-pointer ftype (calloc length (ftype-sizeof ftype)))]))
 
   (define-syntax (define-ftype-enum code)
     (syntax-case code ()
@@ -48,4 +65,10 @@
                             (iota (length #'(param-type ...))))])
             #`(begin
                 (define get-foreign-procedure (delay (foreign-procedure name-str (param-type ...) res-type)))
-                (define (name-sym #,@arg-syms) ((get-foreign-procedure) #,@arg-syms)))))])))
+                (define (name-sym #,@arg-syms) ((get-foreign-procedure) #,@arg-syms)))))]))
+
+  (load-shared-object #f)
+
+  (meta-cond
+    [(= (optimize-level) 0)
+      (assert (foreign-entry? "calloc"))]))
