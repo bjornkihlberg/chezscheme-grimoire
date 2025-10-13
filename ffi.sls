@@ -2,12 +2,22 @@
 
 (library (ffi)
   (export bool
+          ftype-alloc
+          free-ftype
           define-ftype-enum
           define-foreign-procedure)
 
   (import (chezscheme))
 
   (define-ftype bool unsigned-8)
+
+  (define-syntax ftype-alloc
+    (syntax-rules ()
+      [(_ ftype) (ftype-alloc 1 ftype)]
+      [(_ length ftype) (make-ftype-pointer ftype (foreign-alloc (* length (ftype-sizeof ftype))))]))
+
+  (define (free-ftype ftype)
+    (foreign-free (ftype-pointer-address ftype)))
 
   (define-syntax (define-ftype-enum code)
     (syntax-case code ()
