@@ -44,9 +44,11 @@
   (define-syntax begin0
     (syntax-rules ()
       [(_ body body* ...)
-        (let ([result body])
-          body* ...
-          result)]))
+        (call-with-values
+          (lambda () body)
+          (lambda results
+            body* ...
+            (apply values results)))]))
 
   (define-syntax let/defer
     (syntax-rules ()
