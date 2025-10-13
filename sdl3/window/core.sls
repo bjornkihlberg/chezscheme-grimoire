@@ -5,6 +5,7 @@
 
           SDL_Window
           SDL_GPUDevice
+          SDL_GPUCommandBuffer
 
           SDL_Init
           SDL_Quit
@@ -20,6 +21,8 @@
           SDL_ClaimWindowForGPUDevice
           SDL_ReleaseWindowFromGPUDevice
           SDL_GetWindowSizeInPixels
+          SDL_AcquireGPUCommandBuffer
+          SDL_SubmitGPUCommandBuffer
 
           SDL_GPUShaderFormat
           SDL_GPU_SHADERFORMAT_SPIRV
@@ -191,6 +194,9 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUDevice
   (define-ftype SDL_GPUDevice (struct))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUCommandBuffer
+  (define-ftype SDL_GPUCommandBuffer (struct))
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUShaderFormat
   (define-ftype-enum SDL_GPUShaderFormat unsigned-32
@@ -486,6 +492,12 @@
   ; https://wiki.libsdl.org/SDL3/SDL_GetWindowSizeInPixels
   (define-foreign-procedure SDL_GetWindowSizeInPixels ((* SDL_Window) (* int) (* int)) bool)
 
+  ; https://wiki.libsdl.org/SDL3/SDL_AcquireGPUCommandBuffer
+  (define-foreign-procedure SDL_AcquireGPUCommandBuffer ((* SDL_GPUDevice)) (* SDL_GPUCommandBuffer))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_SubmitGPUCommandBuffer
+  (define-foreign-procedure SDL_SubmitGPUCommandBuffer ((* SDL_GPUCommandBuffer)) bool)
+
   ; https://wiki.libsdl.org/SDL3/FrontPage
   (define (load-sdl3-shared-object)
     (load-shared-object "libSDL3.so")
@@ -502,4 +514,6 @@
     (assert (foreign-entry? "SDL_DestroyGPUDevice"))
     (assert (foreign-entry? "SDL_ClaimWindowForGPUDevice"))
     (assert (foreign-entry? "SDL_ReleaseWindowFromGPUDevice"))
-    (assert (foreign-entry? "SDL_GetWindowSizeInPixels"))))
+    (assert (foreign-entry? "SDL_GetWindowSizeInPixels"))
+    (assert (foreign-entry? "SDL_AcquireGPUCommandBuffer"))
+    (assert (foreign-entry? "SDL_SubmitGPUCommandBuffer"))))
