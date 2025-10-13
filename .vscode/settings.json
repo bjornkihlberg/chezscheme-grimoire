@@ -4,5 +4,8 @@
   "explorer.fileNesting.patterns": {
     "*.scm": "${capture}.so",
     "*.sls": "${capture}.so",
-  }
+  },
+  "files.exclude": {
+    "**/*.so": true,
+  },
 }
