@@ -1,0 +1,41 @@
+#!chezscheme
+
+(library (ffi)
+  (export bool
+          define-ftype-enum
+          define-foreign-procedure)
+
+  (import (chezscheme))
+
+  (define-ftype bool unsigned-8)
+
+  (define-syntax (define-ftype-enum code)
+    (syntax-case code ()
+      [(_ name repr clause clause* ...)
+        #`(begin
+            (define-ftype name repr)
+            #,(let loop ([i 0] [clause+ #'(clause clause* ...)])
+                (syntax-case clause+ ()
+                  [() #'(begin)]
+                  [([field-name] k/v* ...)
+                    #`(begin
+                        (define-syntax field-name (identifier-syntax #,i))
+                        #,(loop (add1 i) #'(k/v* ...)))]
+                  [([field-name val-expr] k/v* ...)
+                    #`(begin
+                        (define-syntax field-name (identifier-syntax val-expr))
+                        #,(loop (add1 (datum val-expr)) #'(k/v* ...)))])))]))
+
+  (define-syntax (define-foreign-procedure code)
+    (syntax-case code ()
+      [(m name-sym (param-type ...) res-type)
+        #`(m name-sym #,(symbol->string (datum name-sym)) (param-type ...) res-type)]
+      [(_ name-sym name-str (param-type ...) res-type)
+        (begin
+          (unless (symbol? (datum name-sym)) (syntax-error #'name-sym "\x1B;[31mexpected foreign name literal to be symbol\x1B;[0m but got"))
+          (let ([arg-syms (map
+                            (lambda (i) (datum->syntax #'name-sym (gensym (format "arg-~a" i))))
+                            (iota (length #'(param-type ...))))])
+            #`(begin
+                (define get-foreign-procedure (delay (foreign-procedure name-str (param-type ...) res-type)))
+                (define (name-sym #,@arg-syms) ((get-foreign-procedure) #,@arg-syms)))))])))
