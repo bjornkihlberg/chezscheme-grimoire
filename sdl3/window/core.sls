@@ -3,13 +3,6 @@
 (library (sdl3 window core)
   (export load-sdl3-shared-object
 
-          SDL_Window
-          SDL_GPUDevice
-          SDL_GPUCommandBuffer
-          SDL_GPUTexture
-          SDL_GPURenderPass
-          SDL_GPUTexture*
-
           SDL_Init
           SDL_Quit
           SDL_CreateWindow
@@ -30,6 +23,88 @@
           SDL_BeginGPURenderPass
           SDL_EndGPURenderPass
           SDL_GetGPUSwapchainTextureFormat
+          SDL_CreateGPUShader
+          SDL_ReleaseGPUShader
+          SDL_CreateGPUGraphicsPipeline
+          SDL_ReleaseGPUGraphicsPipeline
+          SDL_BindGPUGraphicsPipeline
+          SDL_CreateGPUBuffer
+          SDL_ReleaseGPUBuffer
+          SDL_CreateGPUTransferBuffer
+          SDL_ReleaseGPUTransferBuffer
+          SDL_MapGPUTransferBuffer
+          SDL_UnmapGPUTransferBuffer
+          SDL_BeginGPUCopyPass
+          SDL_EndGPUCopyPass
+          SDL_UploadToGPUBuffer
+          SDL_BindGPUVertexBuffers
+          SDL_BindGPUIndexBuffer
+          SDL_DrawGPUPrimitives
+          SDL_DrawGPUIndexedPrimitives
+          SDL_DrawGPUIndexedPrimitivesIndirect
+          SDL_PushGPUVertexUniformData
+          SDL_CreateGPUTexture
+          SDL_ReleaseGPUTexture
+          SDL_UploadToGPUTexture
+          SDL_CreateGPUSampler
+          SDL_ReleaseGPUSampler
+          SDL_BindGPUFragmentSamplers
+          SDL_GenerateMipmapsForGPUTexture
+
+          SDL_GPUTexture*
+
+          SDL_Window
+          SDL_GPUDevice
+          SDL_GPUCommandBuffer
+          SDL_GPUTexture
+          SDL_GPURenderPass
+          SDL_GPUShader
+          SDL_GPUGraphicsPipeline
+          SDL_GPUBuffer
+          SDL_GPUTransferBuffer
+          SDL_GPUCopyPass
+          SDL_GPUSampler
+          SDL_WindowID
+          SDL_KeyboardID
+          SDL_MouseID
+          SDL_MouseButtonFlags
+          SDL_Scancode
+          SDL_Keycode
+          SDL_Keymod
+          SDL_KeyboardEvent
+          SDL_MouseMotionEvent
+          SDL_MouseButtonEvent
+          SDL_MouseWheelEvent
+          SDL_Event
+          SDL_FColor
+          SDL_GPUColorTargetInfo
+          SDL_GPUDepthStencilTargetInfo
+          SDL_PropertiesID
+          SDL_GPUShaderCreateInfo
+          SDL_GPUStencilOpState
+          SDL_GPUDepthStencilState
+          SDL_GPUColorComponentFlags
+          SDL_GPUColorTargetBlendState
+          SDL_GPUColorTargetDescription
+          SDL_GPUGraphicsPipelineTargetInfo
+          SDL_GPURasterizerState
+          SDL_GPUMultisampleState
+          SDL_GPUVertexAttribute
+          SDL_GPUVertexBufferDescription
+          SDL_GPUVertexInputState
+          SDL_GPUGraphicsPipelineCreateInfo
+          SDL_GPUBufferUsageFlags
+          SDL_GPUBufferCreateInfo
+          SDL_GPUTransferBufferCreateInfo
+          SDL_GPUBufferRegion
+          SDL_GPUTransferBufferLocation
+          SDL_GPUBufferBinding
+          SDL_GPUTextureUsageFlags
+          SDL_GPUTextureCreateInfo
+          SDL_GPUTextureRegion
+          SDL_GPUTextureTransferInfo
+          SDL_GPUSamplerCreateInfo
+          SDL_GPUTextureSamplerBinding
 
           SDL_GPUShaderFormat
           SDL_GPU_SHADERFORMAT_SPIRV
@@ -209,11 +284,146 @@
           SDL_GPU_STOREOP_RESOLVE
           SDL_GPU_STOREOP_RESOLVE_AND_STORE
 
-          SDL_Event
-          SDL_FColor
+          SDL_GPUShaderStage
+          SDL_GPU_SHADERSTAGE_VERTEX
+          SDL_GPU_SHADERSTAGE_FRAGMENT
 
-          SDL_GPUColorTargetInfo
-          SDL_GPUDepthStencilTargetInfo)
+          SDL_GPUStencilOp
+          SDL_GPU_STENCILOP_INVALID
+          SDL_GPU_STENCILOP_KEEP
+          SDL_GPU_STENCILOP_ZERO
+          SDL_GPU_STENCILOP_REPLACE
+          SDL_GPU_STENCILOP_INCREMENT_AND_CLAMP
+          SDL_GPU_STENCILOP_DECREMENT_AND_CLAMP
+          SDL_GPU_STENCILOP_INVERT
+          SDL_GPU_STENCILOP_INCREMENT_AND_WRAP
+          SDL_GPU_STENCILOP_DECREMENT_AND_WRAP
+
+          SDL_GPUCompareOp
+          SDL_GPU_COMPAREOP_INVALID
+          SDL_GPU_COMPAREOP_NEVER
+          SDL_GPU_COMPAREOP_LESS
+          SDL_GPU_COMPAREOP_EQUAL
+          SDL_GPU_COMPAREOP_LESS_OR_EQUAL
+          SDL_GPU_COMPAREOP_GREATER
+          SDL_GPU_COMPAREOP_NOT_EQUAL
+          SDL_GPU_COMPAREOP_GREATER_OR_EQUAL
+          SDL_GPU_COMPAREOP_ALWAYS
+
+          SDL_GPUBlendFactor
+          SDL_GPU_BLENDFACTOR_INVALID
+          SDL_GPU_BLENDFACTOR_ZERO
+          SDL_GPU_BLENDFACTOR_ONE
+          SDL_GPU_BLENDFACTOR_SRC_COLOR
+          SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_COLOR
+          SDL_GPU_BLENDFACTOR_DST_COLOR
+          SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_COLOR
+          SDL_GPU_BLENDFACTOR_SRC_ALPHA
+          SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA
+          SDL_GPU_BLENDFACTOR_DST_ALPHA
+          SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_ALPHA
+          SDL_GPU_BLENDFACTOR_CONSTANT_COLOR
+          SDL_GPU_BLENDFACTOR_ONE_MINUS_CONSTANT_COLOR
+          SDL_GPU_BLENDFACTOR_SRC_ALPHA_SATURATE
+
+          SDL_GPUBlendOp
+          SDL_GPU_BLENDOP_INVALID
+          SDL_GPU_BLENDOP_ADD
+          SDL_GPU_BLENDOP_SUBTRACT
+          SDL_GPU_BLENDOP_REVERSE_SUBTRACT
+          SDL_GPU_BLENDOP_MIN
+          SDL_GPU_BLENDOP_MAX
+
+          SDL_GPUCullMode
+          SDL_GPU_CULLMODE_NONE
+          SDL_GPU_CULLMODE_FRONT
+          SDL_GPU_CULLMODE_BACK
+
+          SDL_GPUFillMode
+          SDL_GPU_FILLMODE_FILL
+          SDL_GPU_FILLMODE_LINE
+
+          SDL_GPUFrontFace
+          SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE
+          SDL_GPU_FRONTFACE_CLOCKWISE
+
+          SDL_GPUSampleCount
+          SDL_GPU_SAMPLECOUNT_1
+          SDL_GPU_SAMPLECOUNT_2
+          SDL_GPU_SAMPLECOUNT_4
+          SDL_GPU_SAMPLECOUNT_8
+
+          SDL_GPUVertexElementFormat
+          SDL_GPU_VERTEXELEMENTFORMAT_INVALID
+          SDL_GPU_VERTEXELEMENTFORMAT_INT
+          SDL_GPU_VERTEXELEMENTFORMAT_INT2
+          SDL_GPU_VERTEXELEMENTFORMAT_INT3
+          SDL_GPU_VERTEXELEMENTFORMAT_INT4
+          SDL_GPU_VERTEXELEMENTFORMAT_UINT
+          SDL_GPU_VERTEXELEMENTFORMAT_UINT2
+          SDL_GPU_VERTEXELEMENTFORMAT_UINT3
+          SDL_GPU_VERTEXELEMENTFORMAT_UINT4
+          SDL_GPU_VERTEXELEMENTFORMAT_FLOAT
+          SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2
+          SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3
+          SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4
+          SDL_GPU_VERTEXELEMENTFORMAT_BYTE2
+          SDL_GPU_VERTEXELEMENTFORMAT_BYTE4
+          SDL_GPU_VERTEXELEMENTFORMAT_UBYTE2
+          SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4
+          SDL_GPU_VERTEXELEMENTFORMAT_BYTE2_NORM
+          SDL_GPU_VERTEXELEMENTFORMAT_BYTE4_NORM
+          SDL_GPU_VERTEXELEMENTFORMAT_UBYTE2_NORM
+          SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM
+          SDL_GPU_VERTEXELEMENTFORMAT_SHORT2
+          SDL_GPU_VERTEXELEMENTFORMAT_SHORT4
+          SDL_GPU_VERTEXELEMENTFORMAT_USHORT2
+          SDL_GPU_VERTEXELEMENTFORMAT_USHORT4
+          SDL_GPU_VERTEXELEMENTFORMAT_SHORT2_NORM
+          SDL_GPU_VERTEXELEMENTFORMAT_SHORT4_NORM
+          SDL_GPU_VERTEXELEMENTFORMAT_USHORT2_NORM
+          SDL_GPU_VERTEXELEMENTFORMAT_USHORT4_NORM
+          SDL_GPU_VERTEXELEMENTFORMAT_HALF2
+          SDL_GPU_VERTEXELEMENTFORMAT_HALF4
+
+          SDL_GPUVertexInputRate
+          SDL_GPU_VERTEXINPUTRATE_VERTEX
+          SDL_GPU_VERTEXINPUTRATE_INSTANCE
+
+          SDL_GPUPrimitiveType
+          SDL_GPU_PRIMITIVETYPE_TRIANGLELIST
+          SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP
+          SDL_GPU_PRIMITIVETYPE_LINELIST
+          SDL_GPU_PRIMITIVETYPE_LINESTRIP
+          SDL_GPU_PRIMITIVETYPE_POINTLIST
+
+          SDL_GPUTransferBufferUsage
+          SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD
+          SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD
+
+          SDL_GPUIndexElementSize
+          SDL_GPU_INDEXELEMENTSIZE_16BIT
+          SDL_GPU_INDEXELEMENTSIZE_32BIT
+
+          SDL_GPUTextureType
+          SDL_GPU_TEXTURETYPE_2D
+          SDL_GPU_TEXTURETYPE_2D_ARRAY
+          SDL_GPU_TEXTURETYPE_3D
+          SDL_GPU_TEXTURETYPE_CUBE
+          SDL_GPU_TEXTURETYPE_CUBE_ARRAY
+
+          SDL_GPUSamplerAddressMode
+          SDL_GPU_SAMPLERADDRESSMODE_REPEAT
+          SDL_GPU_SAMPLERADDRESSMODE_MIRRORED_REPEAT
+          SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE
+
+          SDL_GPUSamplerMipmapMode
+          SDL_GPU_SAMPLERMIPMAPMODE_NEAREST
+          SDL_GPU_SAMPLERMIPMAPMODE_LINEAR
+
+          SDL_GPUFilter
+          SDL_GPU_FILTER_NEAREST
+          SDL_GPU_FILTER_LINEAR)
 
   (import (chezscheme)
           (only (ffi)
@@ -235,6 +445,24 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPURenderPass
   (define-ftype SDL_GPURenderPass (struct))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUShader
+  (define-ftype SDL_GPUShader (struct))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUGraphicsPipeline
+  (define-ftype SDL_GPUGraphicsPipeline (struct))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUBuffer
+  (define-ftype SDL_GPUBuffer (struct))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUTransferBuffer
+  (define-ftype SDL_GPUTransferBuffer (struct))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUCopyPass
+  (define-ftype SDL_GPUCopyPass (struct))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUSampler
+  (define-ftype SDL_GPUSampler (struct))
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUShaderFormat
   (define-ftype-enum SDL_GPUShaderFormat unsigned-32
@@ -409,22 +637,22 @@
     [SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT    62])
 
   ; https://wiki.libsdl.org/SDL3/SDL_WindowID
-  (define-ftype SDL_WindowID unsigned-32)
+  (define-ftype SDL_WindowID            unsigned-32)
 
   ; https://wiki.libsdl.org/SDL3/SDL_KeyboardID
-  (define-ftype SDL_KeyboardID unsigned-32)
+  (define-ftype SDL_KeyboardID          unsigned-32)
 
   ; https://wiki.libsdl.org/SDL3/SDL_MouseID
-  (define-ftype SDL_MouseID unsigned-32)
+  (define-ftype SDL_MouseID             unsigned-32)
 
   ; https://wiki.libsdl.org/SDL3/SDL_MouseButtonFlags
   (define-ftype SDL_MouseButtonFlags
-    (bits [left-button unsigned 1]
-          [middle-button unsigned 1]
-          [right-button unsigned 1]
-          [x1-button unsigned 1]
-          [x2-button unsigned 1]
-          [_ unsigned 27]))
+    (bits [left-button                  unsigned 1]
+          [middle-button                unsigned 1]
+          [right-button                 unsigned 1]
+          [x1-button                    unsigned 1]
+          [x2-button                    unsigned 1]
+          [_                            unsigned 27]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_Scancode
   (define-ftype SDL_Scancode unsigned-32)
@@ -437,67 +665,67 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_KeyboardEvent
   (define-ftype SDL_KeyboardEvent
-    (struct [type      SDL_EventType]
-            [reserved  unsigned-32]
-            [timestamp unsigned-64]
-            [windowID  SDL_WindowID]
-            [which     SDL_KeyboardID]
-            [scancode  SDL_Scancode]
-            [key       SDL_Keycode]
-            [mod       SDL_Keymod]
-            [raw       unsigned-16]
-            [down      unsigned-8]
-            [repeat    unsigned-8]))
+    (struct [type                       SDL_EventType]
+            [reserved                   unsigned-32]
+            [timestamp                  unsigned-64]
+            [windowID                   SDL_WindowID]
+            [which                      SDL_KeyboardID]
+            [scancode                   SDL_Scancode]
+            [key                        SDL_Keycode]
+            [mod                        SDL_Keymod]
+            [raw                        unsigned-16]
+            [down                       unsigned-8]
+            [repeat                     unsigned-8]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_MouseMotionEvent
   (define-ftype SDL_MouseMotionEvent
-    (struct [type      SDL_EventType]
-            [reserved  unsigned-32]
-            [timestamp unsigned-64]
-            [windowID  SDL_WindowID]
-            [which     SDL_MouseID]
-            [state     SDL_MouseButtonFlags]
-            [x         float]
-            [y         float]
-            [xrel      float]
-            [yrel      float]))
+    (struct [type                       SDL_EventType]
+            [reserved                   unsigned-32]
+            [timestamp                  unsigned-64]
+            [windowID                   SDL_WindowID]
+            [which                      SDL_MouseID]
+            [state                      SDL_MouseButtonFlags]
+            [x                          float]
+            [y                          float]
+            [xrel                       float]
+            [yrel                       float]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_MouseButtonEvent
   (define-ftype SDL_MouseButtonEvent
-    (struct [type      SDL_EventType]
-            [reserved  unsigned-32]
-            [timestamp unsigned-64]
-            [windowID  SDL_WindowID]
-            [which     SDL_MouseID]
-            [button    unsigned-8]
-            [down      unsigned-8]
-            [clicks    unsigned-8]
-            [_         unsigned-8]
-            [x         float]
-            [y         float]))
+    (struct [type                       SDL_EventType]
+            [reserved                   unsigned-32]
+            [timestamp                  unsigned-64]
+            [windowID                   SDL_WindowID]
+            [which                      SDL_MouseID]
+            [button                     unsigned-8]
+            [down                       unsigned-8]
+            [clicks                     unsigned-8]
+            [_                          unsigned-8]
+            [x                          float]
+            [y                          float]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_MouseWheelEvent
   (define-ftype SDL_MouseWheelEvent
-    (struct [type      SDL_EventType]
-            [reserved  unsigned-32]
-            [timestamp unsigned-64]
-            [windowID  SDL_WindowID]
-            [which     SDL_MouseID]
-            [x         float]
-            [y         float]
-            [direction unsigned-32]
-            [mouse_x   float]
-            [mouse_y   float]))
+    (struct [type                       SDL_EventType]
+            [reserved                   unsigned-32]
+            [timestamp                  unsigned-64]
+            [windowID                   SDL_WindowID]
+            [which                      SDL_MouseID]
+            [x                          float]
+            [y                          float]
+            [direction                  unsigned-32]
+            [mouse_x                    float]
+            [mouse_y                    float]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_Event
   (define-ftype SDL_Event
     (union
-      [type    SDL_EventType]
-      [key     SDL_KeyboardEvent]
-      [motion   SDL_MouseMotionEvent]
-      [button   SDL_MouseButtonEvent]
-      [wheel    SDL_MouseWheelEvent]
-      [padding (array 128 unsigned-8)]))
+      [type                             SDL_EventType]
+      [key                              SDL_KeyboardEvent]
+      [motion                           SDL_MouseMotionEvent]
+      [button                           SDL_MouseButtonEvent]
+      [wheel                            SDL_MouseWheelEvent]
+      [padding                          (array 128 unsigned-8)]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_FColor
   (define-ftype SDL_FColor
@@ -521,32 +749,424 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUColorTargetInfo
   (define-ftype SDL_GPUColorTargetInfo
-    (struct [texture               (* SDL_GPUTexture)]
-            [mip_level             unsigned-32]
-            [layer_or_depth_plane  unsigned-32]
-            [clear_color           SDL_FColor]
-            [load_op               SDL_GPULoadOp]
-            [store_op              SDL_GPULoadOp]
-            [resolve_texture       (* SDL_GPUTexture)]
-            [resolve_mip_level     unsigned-32]
-            [resolve_layer         unsigned-32]
-            [cycle                 bool]
-            [cycle_resolve_texture bool]
-            [_                     unsigned-8]
-            [_                     unsigned-8]))
+    (struct [texture                    (* SDL_GPUTexture)]
+            [mip_level                  unsigned-32]
+            [layer_or_depth_plane       unsigned-32]
+            [clear_color                SDL_FColor]
+            [load_op                    SDL_GPULoadOp]
+            [store_op                   SDL_GPULoadOp]
+            [resolve_texture            (* SDL_GPUTexture)]
+            [resolve_mip_level          unsigned-32]
+            [resolve_layer              unsigned-32]
+            [cycle                      bool]
+            [cycle_resolve_texture      bool]
+            [_                          unsigned-8]
+            [_                          unsigned-8]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUDepthStencilTargetInfo
   (define-ftype SDL_GPUDepthStencilTargetInfo
-    (struct [texture               (* SDL_GPUTexture)]
-            [clear_depth           float]
-            [load_op               SDL_GPULoadOp]
-            [store_op              SDL_GPUStoreOp]
-            [stencil_load_op       SDL_GPULoadOp]
-            [stencil_store_op      SDL_GPUStoreOp]
-            [cycle                 bool]
-            [clear_stencil         unsigned-8]
-            [mip_level             unsigned-8]
-            [layer                 unsigned-8]))
+    (struct [texture                    (* SDL_GPUTexture)]
+            [clear_depth                float]
+            [load_op                    SDL_GPULoadOp]
+            [store_op                   SDL_GPUStoreOp]
+            [stencil_load_op            SDL_GPULoadOp]
+            [stencil_store_op           SDL_GPUStoreOp]
+            [cycle                      bool]
+            [clear_stencil              unsigned-8]
+            [mip_level                  unsigned-8]
+            [layer                      unsigned-8]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_PropertiesID
+  (define-ftype SDL_PropertiesID unsigned-32)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUShaderStage
+  (define-ftype-enum SDL_GPUShaderStage unsigned-32
+    [SDL_GPU_SHADERSTAGE_VERTEX]
+    [SDL_GPU_SHADERSTAGE_FRAGMENT])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUShaderCreateInfo
+  (define-ftype SDL_GPUShaderCreateInfo
+    (struct [code_size                  size_t]
+            [code                       (* unsigned-8)]
+            [entrypoint                 (* char)]
+            [format                     SDL_GPUShaderFormat]
+            [stage                      SDL_GPUShaderStage]
+            [num_samplers               unsigned-32]
+            [num_storage_textures       unsigned-32]
+            [num_storage_buffers        unsigned-32]
+            [num_uniform_buffers        unsigned-32]
+            [props                      SDL_PropertiesID]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUStencilOp
+  (define-ftype-enum SDL_GPUStencilOp unsigned-32
+    [SDL_GPU_STENCILOP_INVALID]
+    [SDL_GPU_STENCILOP_KEEP]
+    [SDL_GPU_STENCILOP_ZERO]
+    [SDL_GPU_STENCILOP_REPLACE]
+    [SDL_GPU_STENCILOP_INCREMENT_AND_CLAMP]
+    [SDL_GPU_STENCILOP_DECREMENT_AND_CLAMP]
+    [SDL_GPU_STENCILOP_INVERT]
+    [SDL_GPU_STENCILOP_INCREMENT_AND_WRAP]
+    [SDL_GPU_STENCILOP_DECREMENT_AND_WRAP])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUCompareOp
+  (define-ftype-enum SDL_GPUCompareOp unsigned-32
+    [SDL_GPU_COMPAREOP_INVALID]
+    [SDL_GPU_COMPAREOP_NEVER]
+    [SDL_GPU_COMPAREOP_LESS]
+    [SDL_GPU_COMPAREOP_EQUAL]
+    [SDL_GPU_COMPAREOP_LESS_OR_EQUAL]
+    [SDL_GPU_COMPAREOP_GREATER]
+    [SDL_GPU_COMPAREOP_NOT_EQUAL]
+    [SDL_GPU_COMPAREOP_GREATER_OR_EQUAL]
+    [SDL_GPU_COMPAREOP_ALWAYS])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUStencilOpState
+  (define-ftype SDL_GPUStencilOpState
+    (struct [fail_op                    SDL_GPUStencilOp]
+            [pass_op                    SDL_GPUStencilOp]
+            [depth_fail_op              SDL_GPUStencilOp]
+            [compare_op                 SDL_GPUCompareOp]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUDepthStencilState
+  (define-ftype SDL_GPUDepthStencilState
+    (struct [compare_op                 SDL_GPUCompareOp]
+            [back_stencil_state         SDL_GPUStencilOpState]
+            [front_stencil_state        SDL_GPUStencilOpState]
+            [compare_mask               unsigned-8]
+            [write_mask                 unsigned-8]
+            [enable_depth_test          bool]
+            [enable_depth_write         bool]
+            [enable_stencil_test        bool]
+            [_                          unsigned-8]
+            [_                          unsigned-8]
+            [_                          unsigned-8]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUColorComponentFlags
+  (define-ftype SDL_GPUColorComponentFlags
+    (bits [r                            unsigned 1]
+          [g                            unsigned 1]
+          [b                            unsigned 1]
+          [a                            unsigned 1]
+          [_                            unsigned 4]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUBlendFactor
+  (define-ftype-enum SDL_GPUBlendFactor unsigned-32
+    [SDL_GPU_BLENDFACTOR_INVALID]
+    [SDL_GPU_BLENDFACTOR_ZERO]
+    [SDL_GPU_BLENDFACTOR_ONE]
+    [SDL_GPU_BLENDFACTOR_SRC_COLOR]
+    [SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_COLOR]
+    [SDL_GPU_BLENDFACTOR_DST_COLOR]
+    [SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_COLOR]
+    [SDL_GPU_BLENDFACTOR_SRC_ALPHA]
+    [SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA]
+    [SDL_GPU_BLENDFACTOR_DST_ALPHA]
+    [SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_ALPHA]
+    [SDL_GPU_BLENDFACTOR_CONSTANT_COLOR]
+    [SDL_GPU_BLENDFACTOR_ONE_MINUS_CONSTANT_COLOR]
+    [SDL_GPU_BLENDFACTOR_SRC_ALPHA_SATURATE])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUBlendOp
+  (define-ftype-enum SDL_GPUBlendOp unsigned-32
+    [SDL_GPU_BLENDOP_INVALID]
+    [SDL_GPU_BLENDOP_ADD]
+    [SDL_GPU_BLENDOP_SUBTRACT]
+    [SDL_GPU_BLENDOP_REVERSE_SUBTRACT]
+    [SDL_GPU_BLENDOP_MIN]
+    [SDL_GPU_BLENDOP_MAX])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUColorTargetBlendState
+  (define-ftype SDL_GPUColorTargetBlendState
+    (struct [src_color_blendfactor      SDL_GPUBlendFactor]
+            [dst_color_blendfactor      SDL_GPUBlendFactor]
+            [color_blend_op             SDL_GPUBlendOp]
+            [src_alpha_blendfactor      SDL_GPUBlendFactor]
+            [dst_alpha_blendfactor      SDL_GPUBlendFactor]
+            [alpha_blend_op             SDL_GPUBlendOp]
+            [color_write_mask           SDL_GPUColorComponentFlags]
+            [enable_blend               bool]
+            [enable_color_write_mask    bool]
+            [_                          unsigned-8]
+            [_                          unsigned-8]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUColorTargetDescription
+  (define-ftype SDL_GPUColorTargetDescription
+    (struct [format                     SDL_GPUTextureFormat]
+            [blend_state                SDL_GPUColorTargetBlendState]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUGraphicsPipelineTargetInfo
+  (define-ftype SDL_GPUGraphicsPipelineTargetInfo
+    (struct [color_target_descriptions  (* SDL_GPUColorTargetDescription)]
+            [num_color_targets          unsigned-32]
+            [depth_stencil_format       SDL_GPUTextureFormat]
+            [has_depth_stencil_target   bool]
+            [_                          unsigned-8]
+            [_                          unsigned-8]
+            [_                          unsigned-8]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUCullMode
+  (define-ftype-enum SDL_GPUCullMode unsigned-32
+    [SDL_GPU_CULLMODE_NONE]
+    [SDL_GPU_CULLMODE_FRONT]
+    [SDL_GPU_CULLMODE_BACK])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUFillMode
+  (define-ftype-enum SDL_GPUFillMode unsigned-32
+    [SDL_GPU_FILLMODE_FILL]
+    [SDL_GPU_FILLMODE_LINE])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUFrontFace
+  (define-ftype-enum SDL_GPUFrontFace unsigned-32
+    [SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE]
+    [SDL_GPU_FRONTFACE_CLOCKWISE])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPURasterizerState
+  (define-ftype SDL_GPURasterizerState
+    (struct [fill_mode                  SDL_GPUFillMode]
+            [cull_mode                  SDL_GPUCullMode]
+            [front_face                 SDL_GPUFrontFace]
+            [depth_bias_constant_factor float]
+            [depth_bias_clamp           float]
+            [depth_bias_slope_factor    float]
+            [enable_depth_bias          bool]
+            [enable_depth_clip          bool]
+            [_                          unsigned-8]
+            [_                          unsigned-8]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUSampleCount
+  (define-ftype-enum SDL_GPUSampleCount unsigned-32
+    [SDL_GPU_SAMPLECOUNT_1]
+    [SDL_GPU_SAMPLECOUNT_2]
+    [SDL_GPU_SAMPLECOUNT_4]
+    [SDL_GPU_SAMPLECOUNT_8])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUMultisampleState
+  (define-ftype SDL_GPUMultisampleState
+    (struct [sample_count               SDL_GPUSampleCount]
+            [sample_mask                unsigned-32]
+            [enable_mask                bool]
+            [enable_alpha_to_coverage   bool]
+            [_                          unsigned-8]
+            [_                          unsigned-8]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUVertexElementFormat
+  (define-ftype-enum SDL_GPUVertexElementFormat unsigned-32
+    [SDL_GPU_VERTEXELEMENTFORMAT_INVALID]
+    [SDL_GPU_VERTEXELEMENTFORMAT_INT]
+    [SDL_GPU_VERTEXELEMENTFORMAT_INT2]
+    [SDL_GPU_VERTEXELEMENTFORMAT_INT3]
+    [SDL_GPU_VERTEXELEMENTFORMAT_INT4]
+    [SDL_GPU_VERTEXELEMENTFORMAT_UINT]
+    [SDL_GPU_VERTEXELEMENTFORMAT_UINT2]
+    [SDL_GPU_VERTEXELEMENTFORMAT_UINT3]
+    [SDL_GPU_VERTEXELEMENTFORMAT_UINT4]
+    [SDL_GPU_VERTEXELEMENTFORMAT_FLOAT]
+    [SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2]
+    [SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3]
+    [SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4]
+    [SDL_GPU_VERTEXELEMENTFORMAT_BYTE2]
+    [SDL_GPU_VERTEXELEMENTFORMAT_BYTE4]
+    [SDL_GPU_VERTEXELEMENTFORMAT_UBYTE2]
+    [SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4]
+    [SDL_GPU_VERTEXELEMENTFORMAT_BYTE2_NORM]
+    [SDL_GPU_VERTEXELEMENTFORMAT_BYTE4_NORM]
+    [SDL_GPU_VERTEXELEMENTFORMAT_UBYTE2_NORM]
+    [SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM]
+    [SDL_GPU_VERTEXELEMENTFORMAT_SHORT2]
+    [SDL_GPU_VERTEXELEMENTFORMAT_SHORT4]
+    [SDL_GPU_VERTEXELEMENTFORMAT_USHORT2]
+    [SDL_GPU_VERTEXELEMENTFORMAT_USHORT4]
+    [SDL_GPU_VERTEXELEMENTFORMAT_SHORT2_NORM]
+    [SDL_GPU_VERTEXELEMENTFORMAT_SHORT4_NORM]
+    [SDL_GPU_VERTEXELEMENTFORMAT_USHORT2_NORM]
+    [SDL_GPU_VERTEXELEMENTFORMAT_USHORT4_NORM]
+    [SDL_GPU_VERTEXELEMENTFORMAT_HALF2]
+    [SDL_GPU_VERTEXELEMENTFORMAT_HALF4])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUVertexAttribute
+  (define-ftype SDL_GPUVertexAttribute
+    (struct [location                   unsigned-32]
+            [buffer_slot                unsigned-32]
+            [format                     SDL_GPUVertexElementFormat]
+            [offset                     unsigned-32]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUVertexInputRate
+  (define-ftype-enum SDL_GPUVertexInputRate unsigned-32
+    [SDL_GPU_VERTEXINPUTRATE_VERTEX]
+    [SDL_GPU_VERTEXINPUTRATE_INSTANCE])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUVertexBufferDescription
+  (define-ftype SDL_GPUVertexBufferDescription
+    (struct [slot                       unsigned-32]
+            [pitch                      unsigned-32]
+            [input_rate                 SDL_GPUVertexInputRate]
+            [instance_step_rate         unsigned-32]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUVertexInputState
+  (define-ftype SDL_GPUVertexInputState
+    (struct [vertex_buffer_descriptions (* SDL_GPUVertexBufferDescription)]
+            [num_vertex_buffers         unsigned-32]
+            [vertex_attributes          (* SDL_GPUVertexAttribute)]
+            [num_vertex_attributes      unsigned-32]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUPrimitiveType
+  (define-ftype-enum SDL_GPUPrimitiveType unsigned-32
+    [SDL_GPU_PRIMITIVETYPE_TRIANGLELIST]
+    [SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP]
+    [SDL_GPU_PRIMITIVETYPE_LINELIST]
+    [SDL_GPU_PRIMITIVETYPE_LINESTRIP]
+    [SDL_GPU_PRIMITIVETYPE_POINTLIST])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUGraphicsPipelineCreateInfo
+  (define-ftype SDL_GPUGraphicsPipelineCreateInfo
+    (struct [vertex_shader              (* SDL_GPUShader)]
+            [fragment_shader            (* SDL_GPUShader)]
+            [vertex_input_state         SDL_GPUVertexInputState]
+            [primitive_type             SDL_GPUPrimitiveType]
+            [rasterizer_state           SDL_GPURasterizerState]
+            [multisample_state          SDL_GPUMultisampleState]
+            [depth_stencil_state        SDL_GPUDepthStencilState]
+            [target_info                SDL_GPUGraphicsPipelineTargetInfo]
+            [props                      SDL_PropertiesID]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUBufferUsageFlags
+  (define-ftype SDL_GPUBufferUsageFlags
+    (bits [vertex                       unsigned 1]
+          [index                        unsigned 1]
+          [indirect                     unsigned 1]
+          [graphics-storage-read        unsigned 1]
+          [compute-storage-read         unsigned 1]
+          [compute-storage-write        unsigned 1]
+          [_                            unsigned 26]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUBufferCreateInfo
+  (define-ftype SDL_GPUBufferCreateInfo
+    (struct [usage                      SDL_GPUBufferUsageFlags]
+            [size                       unsigned-32]
+            [props                      SDL_PropertiesID]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUTransferBufferUsage
+  (define-ftype-enum SDL_GPUTransferBufferUsage unsigned-32
+    [SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD]
+    [SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUTransferBufferCreateInfo
+  (define-ftype SDL_GPUTransferBufferCreateInfo
+    (struct [usage                      SDL_GPUTransferBufferUsage]
+            [size                       unsigned-32]
+            [props                      SDL_PropertiesID]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUBufferRegion
+  (define-ftype SDL_GPUBufferRegion
+    (struct [buffer                     (* SDL_GPUBuffer)]
+            [offset                     unsigned-32]
+            [size                       unsigned-32]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUTransferBufferLocation
+  (define-ftype SDL_GPUTransferBufferLocation
+    (struct [transfer_buffer            (* SDL_GPUTransferBuffer)]
+            [offset                     unsigned-32]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUBufferBinding
+  (define-ftype SDL_GPUBufferBinding
+    (struct [buffer                     (* SDL_GPUBuffer)]
+            [offset                     unsigned-32]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUIndexElementSize
+  (define-ftype-enum SDL_GPUIndexElementSize unsigned-32
+    [SDL_GPU_INDEXELEMENTSIZE_16BIT]
+    [SDL_GPU_INDEXELEMENTSIZE_32BIT])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUTextureUsageFlags
+  (define-ftype SDL_GPUTextureUsageFlags
+    (bits [sampler                      unsigned 1]
+          [color-target                 unsigned 1]
+          [depth-stencil-target         unsigned 1]
+          [graphics-storage-read        unsigned 1]
+          [compute-storage-read         unsigned 1]
+          [compute-storage-write        unsigned 1]
+          [compute-storage-read/write   unsigned 1]
+          [_                            unsigned 25]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUTextureType
+  (define-ftype-enum SDL_GPUTextureType unsigned-32
+    [SDL_GPU_TEXTURETYPE_2D]
+    [SDL_GPU_TEXTURETYPE_2D_ARRAY]
+    [SDL_GPU_TEXTURETYPE_3D]
+    [SDL_GPU_TEXTURETYPE_CUBE]
+    [SDL_GPU_TEXTURETYPE_CUBE_ARRAY])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUTextureCreateInfo
+  (define-ftype SDL_GPUTextureCreateInfo
+    (struct [type                       SDL_GPUTextureType]
+            [format                     SDL_GPUTextureFormat]
+            [usage                      SDL_GPUTextureUsageFlags]
+            [width                      unsigned-32]
+            [height                     unsigned-32]
+            [layer_count_or_depth       unsigned-32]
+            [num_levels                 unsigned-32]
+            [sample_count               SDL_GPUSampleCount]
+            [props                      SDL_PropertiesID]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUTextureRegion
+  (define-ftype SDL_GPUTextureRegion
+    (struct [texture                    (* SDL_GPUTexture)]
+            [mip_level                  unsigned-32]
+            [layer                      unsigned-32]
+            [x                          unsigned-32]
+            [y                          unsigned-32]
+            [z                          unsigned-32]
+            [w                          unsigned-32]
+            [h                          unsigned-32]
+            [d                          unsigned-32]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUTextureTransferInfo
+  (define-ftype SDL_GPUTextureTransferInfo
+    (struct [transfer_buffer            (* SDL_GPUTransferBuffer)]
+            [offset                     unsigned-32]
+            [pixels_per_row             unsigned-32]
+            [rows_per_layer             unsigned-32]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUSamplerAddressMode
+  (define-ftype-enum SDL_GPUSamplerAddressMode unsigned-32
+    [SDL_GPU_SAMPLERADDRESSMODE_REPEAT]
+    [SDL_GPU_SAMPLERADDRESSMODE_MIRRORED_REPEAT]
+    [SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUSamplerMipmapMode
+  (define-ftype-enum SDL_GPUSamplerMipmapMode unsigned-32
+    [SDL_GPU_SAMPLERMIPMAPMODE_NEAREST]
+    [SDL_GPU_SAMPLERMIPMAPMODE_LINEAR])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUFilter
+  (define-ftype-enum SDL_GPUFilter unsigned-32
+    [SDL_GPU_FILTER_NEAREST]
+    [SDL_GPU_FILTER_LINEAR])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUSamplerCreateInfo
+  (define-ftype SDL_GPUSamplerCreateInfo
+    (struct [min_filter                 SDL_GPUFilter]
+            [mag_filter                 SDL_GPUFilter]
+            [mipmap_mode                SDL_GPUSamplerMipmapMode]
+            [address_mode_u             SDL_GPUSamplerAddressMode]
+            [address_mode_v             SDL_GPUSamplerAddressMode]
+            [address_mode_w             SDL_GPUSamplerAddressMode]
+            [mip_lod_bias               float]
+            [max_anisotropy             float]
+            [compare_op                 SDL_GPUCompareOp]
+            [min_lod                    float]
+            [max_lod                    float]
+            [enable_anisotropy          bool]
+            [enable_compare             bool]
+            [_                          unsigned-8]
+            [_                          unsigned-8]
+            [props                      SDL_PropertiesID]))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUTextureSamplerBinding
+  (define-ftype SDL_GPUTextureSamplerBinding
+    (struct [texture                    (* SDL_GPUTexture)]
+            [sampler                    (* SDL_GPUSampler)]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_Init
   (define-foreign-procedure SDL_Init (SDL_InitFlags) bool)
@@ -610,6 +1230,87 @@
   ; https://wiki.libsdl.org/SDL3/SDL_GetGPUSwapchainTextureFormat
   (define-foreign-procedure SDL_GetGPUSwapchainTextureFormat ((* SDL_GPUDevice) (* SDL_Window)) SDL_GPUTextureFormat)
 
+  ; https://wiki.libsdl.org/SDL3/SDL_CreateGPUShader
+  (define-foreign-procedure SDL_CreateGPUShader ((* SDL_GPUDevice) (* SDL_GPUShaderCreateInfo)) (* SDL_GPUShader))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_ReleaseGPUShader
+  (define-foreign-procedure SDL_ReleaseGPUShader ((* SDL_GPUDevice) (* SDL_GPUShader)) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_CreateGPUGraphicsPipeline
+  (define-foreign-procedure SDL_CreateGPUGraphicsPipeline ((* SDL_GPUDevice) (* SDL_GPUGraphicsPipelineCreateInfo)) (* SDL_GPUGraphicsPipeline))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_ReleaseGPUGraphicsPipeline
+  (define-foreign-procedure SDL_ReleaseGPUGraphicsPipeline ((* SDL_GPUDevice) (* SDL_GPUGraphicsPipeline)) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_BindGPUGraphicsPipeline
+  (define-foreign-procedure SDL_BindGPUGraphicsPipeline ((* SDL_GPURenderPass) (* SDL_GPUGraphicsPipeline)) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_CreateGPUBuffer
+  (define-foreign-procedure SDL_CreateGPUBuffer ((* SDL_GPUDevice) (* SDL_GPUBufferCreateInfo)) (* SDL_GPUBuffer))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_ReleaseGPUBuffer
+  (define-foreign-procedure SDL_ReleaseGPUBuffer ((* SDL_GPUDevice) (* SDL_GPUBuffer)) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_CreateGPUTransferBuffer
+  (define-foreign-procedure SDL_CreateGPUTransferBuffer ((* SDL_GPUDevice) (* SDL_GPUTransferBufferCreateInfo)) (* SDL_GPUTransferBuffer))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_ReleaseGPUTransferBuffer
+  (define-foreign-procedure SDL_ReleaseGPUTransferBuffer ((* SDL_GPUDevice) (* SDL_GPUTransferBuffer)) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_MapGPUTransferBuffer
+  (define-foreign-procedure SDL_MapGPUTransferBuffer ((* SDL_GPUDevice) (* SDL_GPUTransferBuffer) bool) void*)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_UnmapGPUTransferBuffer
+  (define-foreign-procedure SDL_UnmapGPUTransferBuffer ((* SDL_GPUDevice) (* SDL_GPUTransferBuffer)) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_BeginGPUCopyPass
+  (define-foreign-procedure SDL_BeginGPUCopyPass ((* SDL_GPUCommandBuffer)) (* SDL_GPUCopyPass))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_EndGPUCopyPass
+  (define-foreign-procedure SDL_EndGPUCopyPass ((* SDL_GPUCopyPass)) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_UploadToGPUBuffer
+  (define-foreign-procedure SDL_UploadToGPUBuffer ((* SDL_GPUCopyPass) (* SDL_GPUTransferBufferLocation) (* SDL_GPUBufferRegion) bool) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_BindGPUVertexBuffers
+  (define-foreign-procedure SDL_BindGPUVertexBuffers ((* SDL_GPURenderPass) unsigned-32 (* SDL_GPUBufferBinding) unsigned-32) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_BindGPUIndexBuffer
+  (define-foreign-procedure SDL_BindGPUIndexBuffer ((* SDL_GPURenderPass) (* SDL_GPUBufferBinding) SDL_GPUIndexElementSize) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_DrawGPUPrimitives
+  (define-foreign-procedure SDL_DrawGPUPrimitives ((* SDL_GPURenderPass) unsigned-32 unsigned-32 unsigned-32 unsigned-32) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_DrawGPUIndexedPrimitives
+  (define-foreign-procedure SDL_DrawGPUIndexedPrimitives ((* SDL_GPURenderPass) unsigned-32 unsigned-32 unsigned-32 integer-32 unsigned-32) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_DrawGPUIndexedPrimitivesIndirect
+  (define-foreign-procedure SDL_DrawGPUIndexedPrimitivesIndirect ((* SDL_GPURenderPass) (* SDL_GPUBuffer) unsigned-32 unsigned-32) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_PushGPUVertexUniformData
+  (define-foreign-procedure SDL_PushGPUVertexUniformData ((* SDL_GPUCommandBuffer) unsigned-32 u8* unsigned-32) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_CreateGPUTexture
+  (define-foreign-procedure SDL_CreateGPUTexture ((* SDL_GPUDevice) (* SDL_GPUTextureCreateInfo)) (* SDL_GPUTexture))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_ReleaseGPUTexture
+  (define-foreign-procedure SDL_ReleaseGPUTexture ((* SDL_GPUDevice) (* SDL_GPUTexture)) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_UploadToGPUTexture
+  (define-foreign-procedure SDL_UploadToGPUTexture ((* SDL_GPUCopyPass) (* SDL_GPUTextureTransferInfo) (* SDL_GPUTextureRegion) bool) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_CreateGPUSampler
+  (define-foreign-procedure SDL_CreateGPUSampler ((* SDL_GPUDevice) (* SDL_GPUSamplerCreateInfo)) (* SDL_GPUSampler))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_ReleaseGPUSampler
+  (define-foreign-procedure SDL_ReleaseGPUSampler ((* SDL_GPUDevice) (* SDL_GPUSampler)) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_BindGPUFragmentSamplers
+  (define-foreign-procedure SDL_BindGPUFragmentSamplers ((* SDL_GPURenderPass) unsigned-32 (* SDL_GPUTextureSamplerBinding) unsigned-32) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GenerateMipmapsForGPUTexture
+  (define-foreign-procedure SDL_GenerateMipmapsForGPUTexture ((* SDL_GPUCommandBuffer) (* SDL_GPUTexture)) void)
+
   ; https://wiki.libsdl.org/SDL3/FrontPage
   (define (load-sdl3-shared-object)
     (load-shared-object "libSDL3.so")
@@ -632,4 +1333,31 @@
     (assert (foreign-entry? "SDL_WaitAndAcquireGPUSwapchainTexture"))
     (assert (foreign-entry? "SDL_BeginGPURenderPass"))
     (assert (foreign-entry? "SDL_EndGPURenderPass"))
-    (assert (foreign-entry? "SDL_GetGPUSwapchainTextureFormat"))))
+    (assert (foreign-entry? "SDL_GetGPUSwapchainTextureFormat"))
+    (assert (foreign-entry? "SDL_CreateGPUShader"))
+    (assert (foreign-entry? "SDL_ReleaseGPUShader"))
+    (assert (foreign-entry? "SDL_CreateGPUGraphicsPipeline"))
+    (assert (foreign-entry? "SDL_ReleaseGPUGraphicsPipeline"))
+    (assert (foreign-entry? "SDL_BindGPUGraphicsPipeline"))
+    (assert (foreign-entry? "SDL_CreateGPUBuffer"))
+    (assert (foreign-entry? "SDL_ReleaseGPUBuffer"))
+    (assert (foreign-entry? "SDL_CreateGPUTransferBuffer"))
+    (assert (foreign-entry? "SDL_ReleaseGPUTransferBuffer"))
+    (assert (foreign-entry? "SDL_MapGPUTransferBuffer"))
+    (assert (foreign-entry? "SDL_UnmapGPUTransferBuffer"))
+    (assert (foreign-entry? "SDL_BeginGPUCopyPass"))
+    (assert (foreign-entry? "SDL_EndGPUCopyPass"))
+    (assert (foreign-entry? "SDL_UploadToGPUBuffer"))
+    (assert (foreign-entry? "SDL_BindGPUVertexBuffers"))
+    (assert (foreign-entry? "SDL_BindGPUIndexBuffer"))
+    (assert (foreign-entry? "SDL_DrawGPUPrimitives"))
+    (assert (foreign-entry? "SDL_DrawGPUIndexedPrimitives"))
+    (assert (foreign-entry? "SDL_DrawGPUIndexedPrimitivesIndirect"))
+    (assert (foreign-entry? "SDL_PushGPUVertexUniformData"))
+    (assert (foreign-entry? "SDL_CreateGPUTexture"))
+    (assert (foreign-entry? "SDL_ReleaseGPUTexture"))
+    (assert (foreign-entry? "SDL_UploadToGPUTexture"))
+    (assert (foreign-entry? "SDL_CreateGPUSampler"))
+    (assert (foreign-entry? "SDL_ReleaseGPUSampler"))
+    (assert (foreign-entry? "SDL_BindGPUFragmentSamplers"))
+    (assert (foreign-entry? "SDL_GenerateMipmapsForGPUTexture"))))
