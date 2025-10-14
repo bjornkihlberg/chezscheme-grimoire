@@ -5,12 +5,61 @@
           ~>
           ~~>
           displayln
+          displayln-red
+          displayln-green
+          displayln-yellow
+          displayln-blue
+          displayln-purple
+          displayln-cyan
+          displayln-grey
           begin0
           let/defer)
 
   (import (chezscheme))
 
   (define (displayln x) (display x) (newline))
+
+  (define (displayln-red x)
+    (display "\x1B;[31m")
+    (display x)
+    (display "\x1B;[0m")
+    (newline))
+
+  (define (displayln-green x)
+    (display "\x1B;[32m")
+    (display x)
+    (display "\x1B;[0m")
+    (newline))
+
+  (define (displayln-yellow x)
+    (display "\x1B;[33m")
+    (display x)
+    (display "\x1B;[0m")
+    (newline))
+
+  (define (displayln-blue x)
+    (display "\x1B;[34m")
+    (display x)
+    (display "\x1B;[0m")
+    (newline))
+
+  (define (displayln-purple x)
+    (display "\x1B;[35m")
+    (display x)
+    (display "\x1B;[0m")
+    (newline))
+
+  (define (displayln-cyan x)
+    (display "\x1B;[36m")
+    (display x)
+    (display "\x1B;[0m")
+    (newline))
+
+  (define (displayln-grey x)
+    (display "\x1B;[37m")
+    (display x)
+    (display "\x1B;[0m")
+    (newline))
 
   (define-syntax (~> code)
     (syntax-case code ()
