@@ -29,6 +29,7 @@
           SDL_WaitAndAcquireGPUSwapchainTexture
           SDL_BeginGPURenderPass
           SDL_EndGPURenderPass
+          SDL_GetGPUSwapchainTextureFormat
 
           SDL_GPUShaderFormat
           SDL_GPU_SHADERFORMAT_SPIRV
@@ -186,6 +187,16 @@
           SDL_INIT_EVENTS
           SDL_INIT_SENSOR
           SDL_INIT_CAMERA
+
+          SDL_GPUTextureFormat
+          SDL_GPU_TEXTUREFORMAT_INVALID
+          SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM
+          SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM
+          SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB
+          SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB
+          SDL_GPU_TEXTUREFORMAT_D16_UNORM
+          SDL_GPU_TEXTUREFORMAT_D32_FLOAT
+          SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT
 
           SDL_GPULoadOp
           SDL_GPU_LOADOP_LOAD
@@ -386,6 +397,17 @@
     [SDL_INIT_SENSOR                            #x00008000]
     [SDL_INIT_CAMERA                            #x00010000])
 
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUTextureFormat
+  (define-ftype-enum SDL_GPUTextureFormat unsigned-32
+    [SDL_GPU_TEXTUREFORMAT_INVALID              0]
+    [SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM       4]
+    [SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM       12]
+    [SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB  52]
+    [SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB  53]
+    [SDL_GPU_TEXTUREFORMAT_D16_UNORM            58]
+    [SDL_GPU_TEXTUREFORMAT_D32_FLOAT            60]
+    [SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT    62])
+
   ; https://wiki.libsdl.org/SDL3/SDL_WindowID
   (define-ftype SDL_WindowID unsigned-32)
 
@@ -585,6 +607,9 @@
   ; https://wiki.libsdl.org/SDL3/SDL_EndGPURenderPass
   (define-foreign-procedure SDL_EndGPURenderPass ((* SDL_GPURenderPass)) void)
 
+  ; https://wiki.libsdl.org/SDL3/SDL_GetGPUSwapchainTextureFormat
+  (define-foreign-procedure SDL_GetGPUSwapchainTextureFormat ((* SDL_GPUDevice) (* SDL_Window)) SDL_GPUTextureFormat)
+
   ; https://wiki.libsdl.org/SDL3/FrontPage
   (define (load-sdl3-shared-object)
     (load-shared-object "libSDL3.so")
@@ -606,4 +631,5 @@
     (assert (foreign-entry? "SDL_SubmitGPUCommandBuffer"))
     (assert (foreign-entry? "SDL_WaitAndAcquireGPUSwapchainTexture"))
     (assert (foreign-entry? "SDL_BeginGPURenderPass"))
-    (assert (foreign-entry? "SDL_EndGPURenderPass"))))
+    (assert (foreign-entry? "SDL_EndGPURenderPass"))
+    (assert (foreign-entry? "SDL_GetGPUSwapchainTextureFormat"))))

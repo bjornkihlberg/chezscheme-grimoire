@@ -50,6 +50,11 @@
     [fields handle]
     [opaque #t])
 
+  (export sdl3-texture-format?)
+  (define-record-type sdl3-texture-format
+    [fields value]
+    [opaque #t])
+
   (export (rename [make-sdl3-color sdl3-color])
           sdl3-color-red
           sdl3-color-green
@@ -209,8 +214,8 @@
   (export with-window)
   (define (with-window width height on-window)
     (define (err msg) (error 'with-window msg))
-    (unless (and (procedure? on-window) (logbit? 2 (procedure-arity-mask on-window)))
-      (err "expected on-window to be an arity 2 procedure"))
+    (unless (and (procedure? on-window) (logbit? 3 (procedure-arity-mask on-window)))
+      (err "expected on-window to be an arity 3 procedure"))
     (load-sdl3-shared-object)
     (when (zero? (SDL_Init SDL_INIT_VIDEO)) (err "unable to initialize sdl3"))
     (let ([window #f]
@@ -236,7 +241,11 @@
                       (ftype-free width-fptr)
                       (ftype-free height-fptr))))
           (parameterize ([window-width width] [window-height height])
-            (on-window window gpu-device)))
+            (on-window window gpu-device
+              (make-sdl3-texture-format
+                (SDL_GetGPUSwapchainTextureFormat
+                  (sdl3-gpu-device-handle gpu-device)
+                  (sdl3-window-handle window))))))
         (delay (begin (when window-claimed?
                         (SDL_ReleaseWindowFromGPUDevice (sdl3-gpu-device-handle gpu-device) (sdl3-window-handle window))
                         (set! window-claimed? #f))
