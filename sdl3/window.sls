@@ -184,7 +184,7 @@
           (let ([handle (SDL_BeginGPURenderPass
                         (sdl3-gpu-command-buffer-handle gpu-command-buffer)
                         color-targets-fptr n
-                        (if depth-target todo (make-ftype-pointer SDL_GPUDepthStencilTargetInfo 0)))])
+                        (if depth-target todo (ftype-null SDL_GPUDepthStencilTargetInfo)))])
             (ftype-free color-targets-fptr)
             (if (ftype-pointer-null? handle)
                 (error 'begin-gpu-render-pass "unable to begin render pass")
@@ -193,6 +193,18 @@
   (export end-gpu-render-pass)
   (define (end-gpu-render-pass gpu-render-pass)
     (SDL_EndGPURenderPass (sdl3-gpu-render-pass-handle gpu-render-pass)))
+
+  (export poll-event?)
+  (define (poll-event?) (= (SDL_PollEvent (ftype-null SDL_Event)) 1))
+
+  (export poll-event!)
+  (define (poll-event!)
+    (let ([event-fptr (ftype-calloc SDL_Event)])
+      (begin0 (and (= (SDL_PollEvent event-fptr) 1)
+                (let ([event-type (ftype-ref SDL_Event (type) event-fptr)])
+                  (cond [(equal? event-type SDL_EVENT_QUIT) '(quit)]
+                        [else `(unknown ,event-type)])))
+              (ftype-free event-fptr))))
 
   (export with-window)
   (define (with-window width height on-window)
