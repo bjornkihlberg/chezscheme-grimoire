@@ -1,69 +1,131 @@
 #!chezscheme
 
 (library (sdl3 window)
-  (export sdl3-window?
-          sdl3-gpu-device?
-          sdl3-gpu-command-buffer?
-          sdl3-gpu-texture?
-          sdl3-gpu-texture-handle
-          window-title
-          with-window
-          get-window-width
-          get-window-height
-          acquire-gpu-command-buffer
-          submit-gpu-command-buffer
-          wait-and-acquire-gpu-swapchain-texture
-          begin-gpu-render-pass
-          end-gpu-render-pass)
+  (export)
 
   (import (chezscheme)
           (sdl3 window core)
           (utilities)
-          (ffi))
+          (ffi)
+          (dbg))
 
   (define window-width (make-parameter #f))
 
   (define window-height (make-parameter #f))
 
+  (export window-title)
   (define window-title
     (make-parameter "SDL3"
         (lambda (t) (or (and (string? t) t)
                         (errorf 'window-title "expected string but got ~s" t)))))
 
+  (export get-window-width)
   (define (get-window-width) (window-width))
 
+  (export get-window-height)
   (define (get-window-height) (window-height))
 
+  (export sdl3-window?)
   (define-record-type sdl3-window
     [fields (mutable handle)]
     [opaque #t])
 
+  (export sdl3-gpu-device?)
   (define-record-type sdl3-gpu-device
     [fields (mutable handle)]
     [opaque #t])
 
+  (export sdl3-gpu-command-buffer?)
   (define-record-type sdl3-gpu-command-buffer
     [fields handle]
     [opaque #t])
 
+  (export sdl3-gpu-texture?)
   (define-record-type sdl3-gpu-texture
     [fields handle]
     [opaque #t])
 
+  (export sdl3-gpu-render-pass?)
   (define-record-type sdl3-gpu-render-pass
     [fields handle]
     [opaque #t])
 
+  (export (rename [make-sdl3-color sdl3-color])
+          sdl3-color-red
+          sdl3-color-green
+          sdl3-color-blue
+          sdl3-color-alpha)
+  (define-record-type sdl3-color
+    [fields red green blue alpha]
+    [protocol (lambda (new)
+                (rec make
+                  (case-lambda
+                    [() (make 0.0 0.0 0.0)]
+                    [(r g b) (make r g b 1.0)]
+                    [(r g b a)
+                      (meta-cond
+                        [(= (optimize-level) 0)
+                          (unless (<= 0.0 r 1.0) (errorf 'make-sdl3-color "expected (<= 0.0 r 1.0) but got ~s" r))
+                          (unless (<= 0.0 g 1.0) (errorf 'make-sdl3-color "expected (<= 0.0 g 1.0) but got ~s" g))
+                          (unless (<= 0.0 b 1.0) (errorf 'make-sdl3-color "expected (<= 0.0 b 1.0) but got ~s" b))
+                          (unless (<= 0.0 a 1.0) (errorf 'make-sdl3-color "expected (<= 0.0 a 1.0) but got ~s" a))])
+                      (new r g b a)])))])
+
+  (export (rename [make-sdl3-gpu-color-target-info sdl3-gpu-color-target-info])
+          sdl3-gpu-color-target-info?
+          sdl3-gpu-color-target-info-clear-color
+          sdl3-gpu-color-target-info-load-operation
+          sdl3-gpu-color-target-info-store-operation)
+  (define-record-type sdl3-gpu-color-target-info
+    [fields clear-color load-operation store-operation]
+    [protocol (lambda (new)
+                (rec make
+                  (case-lambda
+                    [() (make (make-sdl3-color))]
+                    [(clear-color) (make clear-color 'clear)]
+                    [(clear-color load-operation) (make clear-color load-operation 'store)]
+                    [(clear-color load-operation store-operation)
+                      (meta-cond
+                        [(= (optimize-level) 0)
+                          (unless (sdl3-color? clear-color)
+                            (errorf 'make-sdl3-gpu-color-target-info "expected (sdl3-color? clear-color) but got ~s" clear-color))
+                          (unless (memq load-operation '(load clear #f))
+                            (errorf 'make-sdl3-gpu-color-target-info "expected (memq load-operation '(load clear #f)) but got ~s" load-operation))
+                          (unless (memq store-operation '(store #f resolve resolve-and-store))
+                            (errorf 'make-sdl3-gpu-color-target-info "expected (memq store-operation '(store #f resolve resolve-and-store)) but got ~s" store-operation))])
+                      (new clear-color load-operation store-operation)])))])
+
+  (export (rename [make-sdl3-gpu-color-target sdl3-gpu-color-target])
+          sdl3-gpu-color-target?
+          sdl3-gpu-color-target-information)
+  (define-record-type sdl3-gpu-color-target
+    [fields texture information]
+    [protocol (lambda (new)
+                (rec make
+                  (case-lambda
+                    [(texture) (make texture (make-sdl3-gpu-color-target-info))]
+                    [(texture information)
+                      (meta-cond
+                        [(= (optimize-level) 0)
+                          (unless (sdl3-gpu-texture? texture)
+                            (errorf 'make-sdl3-gpu-color-target "expected (sdl3-gpu-texture? texture) but got ~s" texture))
+                          (unless (sdl3-gpu-color-target-info? information)
+                            (errorf 'make-sdl3-gpu-color-target "expected (sdl3-gpu-color-target-info? information) but got ~s" information))])
+                      (new texture information)])))])
+
+  (export acquire-gpu-command-buffer)
   (define (acquire-gpu-command-buffer gpu-device)
     (let ([handle (SDL_AcquireGPUCommandBuffer (sdl3-gpu-device-handle gpu-device))])
       (if (ftype-pointer-null? handle)
           (error 'acquire-gpu-command-buffer "unable to acquire command buffer")
           (make-sdl3-gpu-command-buffer handle))))
 
+  (export submit-gpu-command-buffer)
   (define (submit-gpu-command-buffer gpu-command-buffer)
     (when (zero? (SDL_SubmitGPUCommandBuffer (sdl3-gpu-command-buffer-handle gpu-command-buffer)))
       (errorf 'submit-gpu-command-buffer "unable to submit ~s" gpu-command-buffer)))
 
+  (export wait-and-acquire-gpu-swapchain-texture)
   (define (wait-and-acquire-gpu-swapchain-texture gpu-command-buffer window)
     (let ([gpu-texture-fptr (ftype-alloc SDL_GPUTexture*)])
       (if (zero? (SDL_WaitAndAcquireGPUSwapchainTexture
@@ -74,22 +136,65 @@
           (begin0 (make-sdl3-gpu-texture (ftype-ref SDL_GPUTexture* () gpu-texture-fptr))
                   (ftype-free gpu-texture-fptr)))))
 
+  (export begin-gpu-render-pass)
   (define begin-gpu-render-pass
     (case-lambda
-      [(gpu-command-buffer color-targets) (begin-gpu-render-pass gpu-command-buffer color-targets 1)]
-      [(gpu-command-buffer color-targets n) (begin-gpu-render-pass gpu-command-buffer color-targets n #f)]
-      [(gpu-command-buffer color-targets n depth-target)
-        (let ([handle (SDL_BeginGPURenderPass
+      [(gpu-command-buffer color-targets) (begin-gpu-render-pass gpu-command-buffer color-targets #f)]
+      [(gpu-command-buffer color-targets depth-target)
+        (meta-cond
+          [(= (optimize-level) 0)
+            (unless (sdl3-gpu-command-buffer? gpu-command-buffer)
+              (errorf 'begin-gpu-render-pass "expected (sdl3-gpu-command-buffer? gpu-command-buffer) but got ~s" gpu-command-buffer))
+            (unless (vector? color-targets)
+              (errorf 'begin-gpu-render-pass "expected (vector? color-targets) but got ~s" color-targets))
+            (if (>= (vector-length color-targets) 1)
+                (do ([index (sub1 (vector-length color-targets)) (sub1 index)])
+                    ((negative? index))
+                  (unless (sdl3-gpu-color-target? (vector-ref color-targets index))
+                    (errorf 'begin-gpu-render-pass "expected (sdl3-gpu-color-target? color-targets[~s]) but got ~s" index (vector-ref color-targets index))))
+                (errorf 'begin-gpu-render-pass "expected (>= (vector-length color-targets) 1) but got ~s" (vector-length color-targets)))
+            (unless (sdl3-gpu-command-buffer? gpu-command-buffer)
+              (errorf 'begin-gpu-render-pass "expected (sdl3-gpu-command-buffer? gpu-command-buffer) but got ~s" gpu-command-buffer))
+            (when depth-target todo)])
+        (let* ([n (vector-length color-targets)] [color-targets-fptr (ftype-calloc n SDL_GPUColorTargetInfo)])
+          (do ([index (sub1 n) (sub1 index)])
+              ((negative? index))
+            (let*  ([color-target (vector-ref color-targets index)]
+                    [color-target-information (sdl3-gpu-color-target-information color-target)]
+                    [clear-color (sdl3-gpu-color-target-info-clear-color color-target-information)])
+              (ftype-set! SDL_GPUColorTargetInfo (texture)       color-targets-fptr index
+                (sdl3-gpu-texture-handle (sdl3-gpu-color-target-texture color-target)))
+              (ftype-set! SDL_GPUColorTargetInfo (clear_color r) color-targets-fptr index (sdl3-color-red   clear-color))
+              (ftype-set! SDL_GPUColorTargetInfo (clear_color g) color-targets-fptr index (sdl3-color-green clear-color))
+              (ftype-set! SDL_GPUColorTargetInfo (clear_color b) color-targets-fptr index (sdl3-color-blue  clear-color))
+              (ftype-set! SDL_GPUColorTargetInfo (clear_color a) color-targets-fptr index (sdl3-color-alpha clear-color))
+              (ftype-set! SDL_GPUColorTargetInfo (load_op)       color-targets-fptr index
+                (case (sdl3-gpu-color-target-info-load-operation color-target-information)
+                  [load  SDL_GPU_LOADOP_LOAD]
+                  [clear SDL_GPU_LOADOP_CLEAR]
+                  [#f    SDL_GPU_LOADOP_DONT_CARE]
+                  [else  (assert-unreachable)]))
+              (ftype-set! SDL_GPUColorTargetInfo (store_op)      color-targets-fptr index
+                (case (sdl3-gpu-color-target-info-store-operation color-target-information)
+                  [store             SDL_GPU_STOREOP_STORE]
+                  [#f                SDL_GPU_STOREOP_DONT_CARE]
+                  [resolve           SDL_GPU_STOREOP_RESOLVE]
+                  [resolve-and-store SDL_GPU_STOREOP_RESOLVE_AND_STORE]
+                  [else  (assert-unreachable)]))))
+          (let ([handle (SDL_BeginGPURenderPass
                         (sdl3-gpu-command-buffer-handle gpu-command-buffer)
-                        color-targets n
-                        (or depth-target (make-ftype-pointer SDL_GPUDepthStencilTargetInfo 0)))])
-          (if (ftype-pointer-null? handle)
-              (error 'begin-gpu-render-pass "unable to begin render pass")
-              (make-sdl3-gpu-render-pass handle)))]))
+                        color-targets-fptr n
+                        (if depth-target todo (make-ftype-pointer SDL_GPUDepthStencilTargetInfo 0)))])
+            (ftype-free color-targets-fptr)
+            (if (ftype-pointer-null? handle)
+                (error 'begin-gpu-render-pass "unable to begin render pass")
+                (make-sdl3-gpu-render-pass handle))))]))
 
+  (export end-gpu-render-pass)
   (define (end-gpu-render-pass gpu-render-pass)
     (SDL_EndGPURenderPass (sdl3-gpu-render-pass-handle gpu-render-pass)))
 
+  (export with-window)
   (define (with-window width height on-window)
     (define (err msg) (error 'with-window msg))
     (unless (and (procedure? on-window) (logbit? 2 (procedure-arity-mask on-window)))
