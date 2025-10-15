@@ -19,6 +19,8 @@
           SDL_GetWindowSizeInPixels
           SDL_AcquireGPUCommandBuffer
           SDL_SubmitGPUCommandBuffer
+          SDL_SubmitGPUCommandBufferAndAcquireFence
+          SDL_WaitForGPUFences
           SDL_WaitAndAcquireGPUSwapchainTexture
           SDL_BeginGPURenderPass
           SDL_EndGPURenderPass
@@ -51,11 +53,13 @@
           SDL_BindGPUFragmentSamplers
           SDL_GenerateMipmapsForGPUTexture
 
+          SDL_GPUFence*
           SDL_GPUTexture*
 
           SDL_Window
           SDL_GPUDevice
           SDL_GPUCommandBuffer
+          SDL_GPUFence
           SDL_GPUTexture
           SDL_GPURenderPass
           SDL_GPUShader
@@ -439,6 +443,9 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUCommandBuffer
   (define-ftype SDL_GPUCommandBuffer (struct))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUFence
+  (define-ftype SDL_GPUFence (struct))
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUTexture
   (define-ftype SDL_GPUTexture (struct))
@@ -1215,6 +1222,14 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_SubmitGPUCommandBuffer
   (define-foreign-procedure SDL_SubmitGPUCommandBuffer ((* SDL_GPUCommandBuffer)) bool)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_SubmitGPUCommandBufferAndAcquireFence
+  (define-foreign-procedure SDL_SubmitGPUCommandBufferAndAcquireFence ((* SDL_GPUCommandBuffer)) (* SDL_GPUFence))
+
+  (define-ftype SDL_GPUFence* (* SDL_GPUFence))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_WaitForGPUFences
+  (define-foreign-procedure SDL_WaitForGPUFences ((* SDL_GPUDevice) bool (* SDL_GPUFence*) unsigned-32) bool)
 
   (define-ftype SDL_GPUTexture* (* SDL_GPUTexture))
 
