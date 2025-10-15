@@ -1,7 +1,7 @@
 #!chezscheme
 
 (library (sdl3 window)
-  (export)
+  (export (rename [SDL_GetTicks get-ticks]))
 
   (import (chezscheme)
           (sdl3 window core)
@@ -210,10 +210,6 @@
                   (cond [(equal? event-type SDL_EVENT_QUIT) '(quit)]
                         [else `(unknown ,event-type)])))
               (ftype-free event-fptr))))
-
-  (export get-ticks)
-  (define (get-ticks)
-    (SDL_GetTicks))
 
   (export with-window)
   (define (with-window width height on-window)
