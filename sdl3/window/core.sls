@@ -21,6 +21,7 @@
           SDL_SubmitGPUCommandBuffer
           SDL_SubmitGPUCommandBufferAndAcquireFence
           SDL_WaitForGPUFences
+          SDL_ReleaseGPUFence
           SDL_WaitAndAcquireGPUSwapchainTexture
           SDL_BeginGPURenderPass
           SDL_EndGPURenderPass
@@ -1230,6 +1231,9 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_WaitForGPUFences
   (define-foreign-procedure SDL_WaitForGPUFences ((* SDL_GPUDevice) bool (* SDL_GPUFence*) unsigned-32) bool)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_ReleaseGPUFence
+  (define-foreign-procedure SDL_ReleaseGPUFence ((* SDL_GPUDevice) (* SDL_GPUFence)) void)
 
   (define-ftype SDL_GPUTexture* (* SDL_GPUTexture))
 

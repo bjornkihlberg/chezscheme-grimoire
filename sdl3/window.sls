@@ -39,7 +39,12 @@
 
   (export sdl3-gpu-command-buffer?)
   (define-record-type sdl3-gpu-command-buffer
-    [fields handle]
+    [fields (mutable handle)]
+    [opaque #t])
+
+  (export sdl3-gpu-fence?)
+  (define-record-type sdl3-gpu-fence
+    [fields (mutable handle) (mutable awaited?)]
     [opaque #t])
 
   (export sdl3-gpu-texture?)
@@ -137,6 +142,12 @@
 
   (export acquire-gpu-command-buffer)
   (define (acquire-gpu-command-buffer gpu-device)
+    (meta-cond
+      [(= (optimize-level) 0)
+        (unless (sdl3-gpu-device? gpu-device)
+          (errorf 'wait-for-gpu-fences "expected (sdl3-gpu-device? gpu-device) but got ~s" gpu-device))
+        (unless (sdl3-gpu-device-handle gpu-device)
+          (errorf 'wait-for-gpu-fences "expected (sdl3-gpu-device-handle gpu-device) but got ~s" gpu-device))])
     (let ([handle (SDL_AcquireGPUCommandBuffer (sdl3-gpu-device-handle gpu-device))])
       (if (ftype-pointer-null? handle)
           (error 'acquire-gpu-command-buffer "unable to acquire command buffer")
@@ -144,8 +155,73 @@
 
   (export submit-gpu-command-buffer)
   (define (submit-gpu-command-buffer gpu-command-buffer)
-    (when (zero? (SDL_SubmitGPUCommandBuffer (sdl3-gpu-command-buffer-handle gpu-command-buffer)))
-      (errorf 'submit-gpu-command-buffer "unable to submit ~s" gpu-command-buffer)))
+    (meta-cond
+      [(= (optimize-level) 0)
+        (unless (sdl3-gpu-command-buffer? gpu-command-buffer)
+          (errorf 'submit-gpu-command-buffer "expected (sdl3-gpu-command-buffer? gpu-command-buffer) but got ~s" gpu-command-buffer))
+        (unless (sdl3-gpu-command-buffer-handle gpu-command-buffer)
+          (errorf 'submit-gpu-command-buffer "~s is submitted" gpu-command-buffer))])
+    (if (zero? (SDL_SubmitGPUCommandBuffer (sdl3-gpu-command-buffer-handle gpu-command-buffer)))
+        (errorf 'submit-gpu-command-buffer "unable to submit ~s" gpu-command-buffer)
+        (sdl3-gpu-command-buffer-handle-set! gpu-command-buffer #f)))
+
+  (export submit-gpu-command-buffer-and-acquire-fence)
+  (define (submit-gpu-command-buffer-and-acquire-fence gpu-command-buffer)
+    (meta-cond
+      [(= (optimize-level) 0)
+        (unless (sdl3-gpu-command-buffer? gpu-command-buffer)
+          (errorf 'submit-gpu-command-buffer-and-acquire-fence "expected (sdl3-gpu-command-buffer? gpu-command-buffer) but got ~s" gpu-command-buffer))
+        (unless (sdl3-gpu-command-buffer-handle gpu-command-buffer)
+          (errorf 'submit-gpu-command-buffer-and-acquire-fence "~s is submitted" gpu-command-buffer))])
+    (let ([handle (SDL_SubmitGPUCommandBufferAndAcquireFence (sdl3-gpu-command-buffer-handle gpu-command-buffer))])
+      (when (ftype-pointer-null? handle) (error 'submit-gpu-command-buffer-and-acquire-fence "unable to acquire fence"))
+      (sdl3-gpu-command-buffer-handle-set! gpu-command-buffer #f)
+      (make-sdl3-gpu-fence handle #f)))
+
+  (export wait-for-gpu-fences)
+  (define wait-for-gpu-fences
+    (case-lambda
+      [(gpu-device gpu-fences) (wait-for-gpu-fences gpu-device #t gpu-fences)]
+      [(gpu-device wait-all? gpu-fences)
+        (meta-cond
+          [(= (optimize-level) 0)
+            (unless (sdl3-gpu-device? gpu-device)
+              (errorf 'wait-for-gpu-fences "expected (sdl3-gpu-device? gpu-device) but got ~s" gpu-device))
+            (unless (sdl3-gpu-device-handle gpu-device)
+              (errorf 'wait-for-gpu-fences "expected (sdl3-gpu-device-handle gpu-device) but got ~s" gpu-device))
+            (unless (boolean? wait-all?)
+              (errorf 'wait-for-gpu-fences "expected (boolean? wait-all?) but got ~s" wait-all?))
+            (unless (and (list? gpu-fences) (pair? gpu-fences))
+              (errorf 'wait-for-gpu-fences "expected (and (list? gpu-fences) (pair? gpu-fences)) but got ~s" gpu-fences))
+            (for-each
+              (lambda (gpu-fence)
+                (unless (sdl3-gpu-fence? gpu-fence)
+                  (errorf 'wait-for-gpu-fences "expected (sdl3-gpu-fence? (list-ref gpu-fence i)) but got ~s" gpu-fence))
+                (unless (sdl3-gpu-fence-handle gpu-fence)
+                  (errorf 'wait-for-gpu-fences "~s is released" gpu-fence))
+                (when (sdl3-gpu-fence-awaited? gpu-fence)
+                  (errorf 'wait-for-gpu-fences "~s is already awaited" gpu-fence)))
+              gpu-fences)])
+        (let* ([n (length gpu-fences)] [gpu-fences-fptr (ftype-calloc n SDL_GPUFence*)])
+          (do ([i 0 (add1 i)] [gpu-fences gpu-fences (cdr gpu-fences)])
+              ((null? gpu-fences) (assert (= i n)))
+            (ftype-set! SDL_GPUFence* () gpu-fences-fptr i (sdl3-gpu-fence-handle (car gpu-fences))))
+          (if (zero? (SDL_WaitForGPUFences (sdl3-gpu-device-handle gpu-device) (if wait-all? 1 0) gpu-fences-fptr n))
+              (error 'wait-for-gpu-fences "unable to wait for fences")
+              (for-each (lambda (gpu-fence) (sdl3-gpu-fence-awaited?-set! gpu-fence #t)) gpu-fences)))]))
+
+  (define (release-gpu-fence gpu-device gpu-fence)
+    (meta-cond
+      [(= (optimize-level) 0)
+        (unless (sdl3-gpu-device? gpu-device)
+          (errorf 'release-gpu-fence "expected (sdl3-gpu-device? gpu-device) but got ~s" gpu-device))
+        (unless (sdl3-gpu-device-handle gpu-device)
+          (errorf 'release-gpu-fence "expected (sdl3-gpu-device-handle gpu-device) but got ~s" gpu-device))
+        (unless (sdl3-gpu-fence? gpu-fence)
+          (errorf 'release-gpu-fence "expected (sdl3-gpu-fence? gpu-fence) but got ~s" gpu-fence))
+        (unless (sdl3-gpu-fence-handle gpu-fence)
+          (errorf 'release-gpu-fence "~s is already released" gpu-fence))])
+    (SDL_ReleaseGPUFence (sdl3-gpu-device-handle gpu-device) (sdl3-gpu-fence-handle gpu-fence)))
 
   (export wait-and-acquire-gpu-swapchain-texture)
   (define (wait-and-acquire-gpu-swapchain-texture gpu-command-buffer window)
@@ -167,6 +243,8 @@
           [(= (optimize-level) 0)
             (unless (sdl3-gpu-command-buffer? gpu-command-buffer)
               (errorf 'begin-gpu-render-pass "expected (sdl3-gpu-command-buffer? gpu-command-buffer) but got ~s" gpu-command-buffer))
+            (unless (sdl3-gpu-command-buffer-handle gpu-command-buffer)
+              (errorf 'begin-gpu-render-pass "~s is submitted" gpu-command-buffer))
             (unless (vector? color-targets)
               (errorf 'begin-gpu-render-pass "expected (vector? color-targets) but got ~s" color-targets))
             (if (>= (vector-length color-targets) 1)
@@ -175,8 +253,6 @@
                   (unless (sdl3-gpu-color-target? (vector-ref color-targets index))
                     (errorf 'begin-gpu-render-pass "expected (sdl3-gpu-color-target? color-targets[~s]) but got ~s" index (vector-ref color-targets index))))
                 (errorf 'begin-gpu-render-pass "expected (>= (vector-length color-targets) 1) but got ~s" (vector-length color-targets)))
-            (unless (sdl3-gpu-command-buffer? gpu-command-buffer)
-              (errorf 'begin-gpu-render-pass "expected (sdl3-gpu-command-buffer? gpu-command-buffer) but got ~s" gpu-command-buffer))
             (when depth-target todo)])
         (let* ([n (vector-length color-targets)] [color-targets-fptr (ftype-calloc n SDL_GPUColorTargetInfo)])
           (do ([index (sub1 n) (sub1 index)])
@@ -359,7 +435,9 @@
     (meta-cond
       [(= (optimize-level) 0)
         (unless (sdl3-gpu-command-buffer? gpu-command-buffer)
-          (errorf 'unmap-gpu-transfer-buffer "expected (sdl3-gpu-command-buffer? gpu-command-buffer) but got ~s" gpu-command-buffer))])
+          (errorf 'begin-gpu-copy-pass "expected (sdl3-gpu-command-buffer? gpu-command-buffer) but got ~s" gpu-command-buffer))
+        (unless (sdl3-gpu-command-buffer-handle gpu-command-buffer)
+          (errorf 'begin-gpu-copy-pass "~s is submitted" gpu-command-buffer))])
     (make-sdl3-gpu-copy-pass (SDL_BeginGPUCopyPass (sdl3-gpu-command-buffer-handle gpu-command-buffer))))
 
   (export end-gpu-copy-pass)
@@ -367,7 +445,7 @@
     (meta-cond
       [(= (optimize-level) 0)
         (unless (sdl3-gpu-copy-pass? gpu-copy-pass)
-          (errorf 'unmap-gpu-transfer-buffer "expected (sdl3-gpu-copy-pass? gpu-copy-pass) but got ~s" gpu-copy-pass))])
+          (errorf 'end-gpu-copy-pass "expected (sdl3-gpu-copy-pass? gpu-copy-pass) but got ~s" gpu-copy-pass))])
     (SDL_EndGPUCopyPass (sdl3-gpu-copy-pass-handle gpu-copy-pass)))
 
   (export upload-to-gpu-buffer)
