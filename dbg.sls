@@ -27,17 +27,17 @@
             [id (identifier? #'id)
               (if ann
                 (let-values ([(file line column) (locate-source-object-source (annotation-source ann) #t #f)])
-                  (format #t "\x001B;[34mtodo found in ~s on line ~s, character ~s\x001B;[0m\n" file line column)
+                  (format #t "\x1B;[34mtodo: found in ~s on line ~s, character ~s\x1B;[0m\n" file line column)
                   #`(let ([loc (format "in ~s on line ~s, character ~s" #,file #,line #,column)])
-                      (assertion-violationf 'todo "\x001B;[31mreached ~a\x001B;[0m" loc)))
-                #'(assertion-violation 'todo "\x001B;[31mreached\x001B;[0m"))]
+                      (assertion-violationf 'todo "\x1B;[31mreached ~a\x1B;[0m" loc)))
+                #'(assertion-violation 'todo "\x1B;[31mreached\x1B;[0m"))]
             [(m id _) (free-identifier=? #'m #'set!) (syntax-violation 'todo "can't mutate immutable expression" code #'id)]
             [(_ msg irritant* ...)
               (begin
                 (unless (string? (datum msg)) (syntax-violation 'todo "expected string but got" code #'msg))
                 (if ann
                   (let-values ([(file line column) (locate-source-object-source (annotation-source ann) #t #f)])
-                    (format #t "\x001B;[34mtodo found in ~s on line ~s, character ~s: \x001B;[35m~a\x001B;[0m\n" file line column (apply format (datum msg) (datum (irritant* ...))))
+                    (format #t "\x1B;[34mtodo: found in ~s on line ~s, character ~s: \x1B;[35m~a\x1B;[0m\n" file line column (apply format (datum msg) (datum (irritant* ...))))
                     #`(let ([loc (format "in ~s on line ~s, character ~s" #,file #,line #,column)])
-                        (assertion-violationf 'todo "\x001B;[31mreached ~a: ~a\x001B;[0m" loc (format msg irritant* ...))))
-                  #'(assertion-violationf 'todo "\x001B;[31mreached: ~a: ~a\x001B;[0m" (format msg irritant* ...))))]))))))
+                        (assertion-violationf 'todo "\x1B;[31mreached ~a: ~a\x1B;[0m" loc (format msg irritant* ...))))
+                  #'(assertion-violationf 'todo "\x1B;[31mreached: ~a: ~a\x1B;[0m" (format msg irritant* ...))))]))))))
