@@ -210,6 +210,7 @@
               (error 'wait-for-gpu-fences "unable to wait for fences")
               (for-each (lambda (gpu-fence) (sdl3-gpu-fence-awaited?-set! gpu-fence #t)) gpu-fences)))]))
 
+  (export release-gpu-fence)
   (define (release-gpu-fence gpu-device gpu-fence)
     (meta-cond
       [(= (optimize-level) 0)
