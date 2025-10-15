@@ -67,6 +67,11 @@
     [fields (mutable handle) (mutable mapped?) usage size]
     [opaque #t])
 
+  (export sdl3-gpu-copy-pass?)
+  (define-record-type sdl3-gpu-copy-pass
+    [fields (mutable handle)]
+    [opaque #t])
+
   (export (rename [make-sdl3-color sdl3-color])
           sdl3-color-red
           sdl3-color-green
@@ -348,6 +353,22 @@
           (errorf 'unmap-gpu-transfer-buffer "~s is not mapped" gpu-transfer-buffer))])
     (SDL_UnmapGPUTransferBuffer (sdl3-gpu-device-handle gpu-device) (sdl3-gpu-transfer-buffer-handle gpu-transfer-buffer))
     (sdl3-gpu-transfer-buffer-mapped?-set! gpu-transfer-buffer #f))
+
+  (export begin-gpu-copy-pass)
+  (define (begin-gpu-copy-pass gpu-command-buffer)
+    (meta-cond
+      [(= (optimize-level) 0)
+        (unless (sdl3-gpu-command-buffer? gpu-command-buffer)
+          (errorf 'unmap-gpu-transfer-buffer "expected (sdl3-gpu-command-buffer? gpu-command-buffer) but got ~s" gpu-command-buffer))])
+    (make-sdl3-gpu-copy-pass (SDL_BeginGPUCopyPass (sdl3-gpu-command-buffer-handle gpu-command-buffer))))
+
+  (export end-gpu-copy-pass)
+  (define (end-gpu-copy-pass gpu-copy-pass)
+    (meta-cond
+      [(= (optimize-level) 0)
+        (unless (sdl3-gpu-copy-pass? gpu-copy-pass)
+          (errorf 'unmap-gpu-transfer-buffer "expected (sdl3-gpu-copy-pass? gpu-copy-pass) but got ~s" gpu-copy-pass))])
+    (SDL_EndGPUCopyPass (sdl3-gpu-copy-pass-handle gpu-copy-pass)))
 
   (export poll-event?)
   (define (poll-event?) (= (SDL_PollEvent (ftype-null SDL_Event)) 1))
