@@ -211,6 +211,10 @@
                         [else `(unknown ,event-type)])))
               (ftype-free event-fptr))))
 
+  (export get-ticks)
+  (define (get-ticks)
+    (SDL_GetTicks))
+
   (export with-window)
   (define (with-window width height on-window)
     (define (err msg) (error 'with-window msg))
