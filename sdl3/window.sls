@@ -62,9 +62,9 @@
     [fields (mutable handle) usages size]
     [opaque #t])
 
-  (export sdl3-gpu-transfer-buffer? sdl3-gpu-transfer-buffer-usage sdl3-gpu-transfer-buffer-size)
+  (export sdl3-gpu-transfer-buffer? sdl3-gpu-transfer-buffer-mapped? sdl3-gpu-transfer-buffer-usage sdl3-gpu-transfer-buffer-size)
   (define-record-type sdl3-gpu-transfer-buffer
-    [fields (mutable handle) usage size]
+    [fields (mutable handle) (mutable mapped?) usage size]
     [opaque #t])
 
   (export (rename [make-sdl3-color sdl3-color])
@@ -294,7 +294,7 @@
           (let ([handle (SDL_CreateGPUTransferBuffer (sdl3-gpu-device-handle gpu-device) create-info-fptr)])
             (ftype-free create-info-fptr)
             (when (ftype-pointer-null? handle) (error 'create-gpu-transfer-buffer "unable to create gpu transfer buffer"))
-            (let ([result (make-sdl3-gpu-transfer-buffer handle usage size)])
+            (let ([result (make-sdl3-gpu-transfer-buffer handle #f usage size)])
               (let ([rs (release-stack)]) (release-stack (delay (begin (when (sdl3-gpu-transfer-buffer-handle result) (release-gpu-transfer-buffer gpu-device result)) (rs)))))
               result)))]))
 
@@ -312,6 +312,42 @@
           (errorf 'release-gpu-transfer-buffer "~s is released" gpu-transfer-buffer))])
     (SDL_ReleaseGPUTransferBuffer (sdl3-gpu-device-handle gpu-device) (sdl3-gpu-transfer-buffer-handle gpu-transfer-buffer))
     (sdl3-gpu-transfer-buffer-handle-set! gpu-transfer-buffer #f))
+
+  (export map-gpu-transfer-buffer)
+  (define (map-gpu-transfer-buffer gpu-device gpu-transfer-buffer)
+    (meta-cond
+      [(= (optimize-level) 0)
+        (unless (sdl3-gpu-device? gpu-device)
+          (errorf 'map-gpu-transfer-buffer "expected (sdl3-gpu-device? gpu-device) but got ~s" gpu-device))
+        (unless (sdl3-gpu-device-handle gpu-device)
+          (errorf 'map-gpu-transfer-buffer "~s is released" gpu-device))
+        (unless (sdl3-gpu-transfer-buffer? gpu-transfer-buffer)
+          (errorf 'map-gpu-transfer-buffer "expected (sdl3-gpu-transfer-buffer? gpu-transfer-buffer) but got ~s" gpu-transfer-buffer))
+        (unless (sdl3-gpu-transfer-buffer-handle gpu-transfer-buffer)
+          (errorf 'map-gpu-transfer-buffer "~s is released" gpu-transfer-buffer))
+        (when (sdl3-gpu-transfer-buffer-mapped? gpu-transfer-buffer)
+          (errorf 'map-gpu-transfer-buffer "~s is already mapped" gpu-transfer-buffer))])
+    (let ([result (SDL_MapGPUTransferBuffer (sdl3-gpu-device-handle gpu-device) (sdl3-gpu-transfer-buffer-handle gpu-transfer-buffer))])
+      (when (zero? result) (error 'map-gpu-transfer-buffer "unable to map transfer buffer"))
+      (sdl3-gpu-transfer-buffer-mapped?-set! gpu-transfer-buffer #t)
+      result))
+
+  (export unmap-gpu-transfer-buffer)
+  (define (unmap-gpu-transfer-buffer gpu-device gpu-transfer-buffer)
+    (meta-cond
+      [(= (optimize-level) 0)
+        (unless (sdl3-gpu-device? gpu-device)
+          (errorf 'unmap-gpu-transfer-buffer "expected (sdl3-gpu-device? gpu-device) but got ~s" gpu-device))
+        (unless (sdl3-gpu-device-handle gpu-device)
+          (errorf 'unmap-gpu-transfer-buffer "~s is released" gpu-device))
+        (unless (sdl3-gpu-transfer-buffer? gpu-transfer-buffer)
+          (errorf 'unmap-gpu-transfer-buffer "expected (sdl3-gpu-transfer-buffer? gpu-transfer-buffer) but got ~s" gpu-transfer-buffer))
+        (unless (sdl3-gpu-transfer-buffer-handle gpu-transfer-buffer)
+          (errorf 'unmap-gpu-transfer-buffer "~s is released" gpu-transfer-buffer))
+        (unless (sdl3-gpu-transfer-buffer-mapped? gpu-transfer-buffer)
+          (errorf 'unmap-gpu-transfer-buffer "~s is not mapped" gpu-transfer-buffer))])
+    (SDL_UnmapGPUTransferBuffer (sdl3-gpu-device-handle gpu-device) (sdl3-gpu-transfer-buffer-handle gpu-transfer-buffer))
+    (sdl3-gpu-transfer-buffer-mapped?-set! gpu-transfer-buffer #f))
 
   (export poll-event?)
   (define (poll-event?) (= (SDL_PollEvent (ftype-null SDL_Event)) 1))
