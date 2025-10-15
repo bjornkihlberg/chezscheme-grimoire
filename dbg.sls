@@ -10,8 +10,8 @@
       [(_ e)
         (with-syntax ([me (cond [(syntax->annotation #'e) =>
                                   (lambda (ann) (let-values ([(file line column) (locate-source-object-source (annotation-source ann) #t #f)])
-                                                  #`(format #t "\x001B;[33mdbg in ~s on line ~s, character ~s\x001B;[0m:" #,file #,line #,column)))]
-                                [else #'(format #t "\x001B;[33mdbg\x001B;[0m:")])])
+                                                  #`(format #t "\x1B;[33mdbg in ~s on line ~s, character ~s\x1B;[0m:" #,file #,line #,column)))]
+                                [else #'(format #t "\x1B;[33mdbg\x1B;[0m:")])])
           #'(call-with-values
               (lambda () e)
               (case-lambda
