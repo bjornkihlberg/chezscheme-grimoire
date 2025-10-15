@@ -55,6 +55,11 @@
     [fields value]
     [opaque #t])
 
+  (export sdl3-gpu-buffer? sdl3-gpu-buffer-usages sdl3-gpu-buffer-size)
+  (define-record-type sdl3-gpu-buffer
+    [fields (mutable handle) usages size]
+    [opaque #t])
+
   (export (rename [make-sdl3-color sdl3-color])
           sdl3-color-red
           sdl3-color-green
@@ -199,6 +204,65 @@
   (define (end-gpu-render-pass gpu-render-pass)
     (SDL_EndGPURenderPass (sdl3-gpu-render-pass-handle gpu-render-pass)))
 
+  (export create-gpu-buffer)
+  (define (create-gpu-buffer gpu-device usages data)
+    (meta-cond
+      [(= (optimize-level) 0)
+        (unless (sdl3-gpu-device? gpu-device)
+          (errorf 'create-gpu-buffer "expected (sdl3-gpu-device? gpu-device) but got ~s" gpu-device))
+        (unless (sdl3-gpu-device-handle gpu-device)
+          (errorf 'create-gpu-buffer "~s is released" gpu-device))
+        (unless (list? usages)
+          (errorf 'create-gpu-buffer "expected (list? usages) but got ~s" usages))
+        (for-each
+          (lambda (usage)
+            (unless (memq usage '(vertex index indirect graphics-storage-read compute-storage-read compute-storage-write))
+              (errorf 'create-gpu-buffer "expected (memq (list-ref usages i) '(vertex index indirect graphics-storage-read compute-storage-read compute-storage-write)) but got ~s" usage)))
+          usages)
+        (unless (bytevector? data)
+          (errorf 'create-gpu-buffer "expected (bytevector? data) but got ~s" data))
+        (unless (positive? (bytevector-length data))
+          (error 'create-gpu-buffer "expected (positive? (bytevector-length data))"))
+        (unless (zero? (mod (bytevector-length data) 4))
+          (errorf 'create-gpu-buffer "expected (zero? (mod (bytevector-length data) 4)) but got ~s" (mod (bytevector-length data) 4)))])
+    (let ([gpu-buffer-create-info-fptr #f])
+      (dynamic-wind
+        (delay (unless gpu-buffer-create-info-fptr (set! gpu-buffer-create-info-fptr (ftype-calloc SDL_GPUBufferCreateInfo))))
+        (lambda ()
+          (assert gpu-buffer-create-info-fptr)
+          (ftype-set! SDL_GPUBufferCreateInfo (size) gpu-buffer-create-info-fptr (bytevector-length data))
+          (for-each
+            (lambda (usage)
+              (case usage
+                [vertex                (ftype-set! SDL_GPUBufferCreateInfo (usage vertex               ) gpu-buffer-create-info-fptr 1)]
+                [index                 (ftype-set! SDL_GPUBufferCreateInfo (usage index                ) gpu-buffer-create-info-fptr 1)]
+                [indirect              (ftype-set! SDL_GPUBufferCreateInfo (usage indirect             ) gpu-buffer-create-info-fptr 1)]
+                [graphics-storage-read (ftype-set! SDL_GPUBufferCreateInfo (usage graphics-storage-read) gpu-buffer-create-info-fptr 1)]
+                [compute-storage-read  (ftype-set! SDL_GPUBufferCreateInfo (usage compute-storage-read ) gpu-buffer-create-info-fptr 1)]
+                [compute-storage-write (ftype-set! SDL_GPUBufferCreateInfo (usage compute-storage-write) gpu-buffer-create-info-fptr 1)]
+                [else (assert-unreachable)]))
+            usages)
+          (let ([handle (SDL_CreateGPUBuffer (sdl3-gpu-device-handle gpu-device) gpu-buffer-create-info-fptr)])
+            (if (ftype-pointer-null? handle)
+                (error 'create-gpu-buffer "unable to create gpu buffer")
+                (make-sdl3-gpu-buffer handle usages (bytevector-length data)))))
+        (delay (when gpu-buffer-create-info-fptr (ftype-free gpu-buffer-create-info-fptr) (set! gpu-buffer-create-info-fptr #f))))))
+
+  (export release-gpu-buffer)
+  (define (release-gpu-buffer gpu-device gpu-buffer)
+    (meta-cond
+      [(= (optimize-level) 0)
+        (unless (sdl3-gpu-device? gpu-device)
+          (errorf 'release-gpu-buffer "expected (sdl3-gpu-device? gpu-device) but got ~s" gpu-device))
+        (unless (sdl3-gpu-device-handle gpu-device)
+          (errorf 'release-gpu-buffer "~s is released" gpu-device))
+        (unless (sdl3-gpu-buffer? gpu-buffer)
+          (errorf 'release-gpu-buffer "expected (sdl3-gpu-buffer? gpu-buffer) but got ~s" gpu-buffer))
+        (unless (sdl3-gpu-buffer-handle gpu-buffer)
+          (errorf 'release-gpu-buffer "~s is released" gpu-buffer))])
+    (SDL_ReleaseGPUBuffer (sdl3-gpu-device-handle gpu-device) (sdl3-gpu-buffer-handle gpu-buffer))
+    (sdl3-gpu-buffer-handle-set! gpu-buffer #f))
+
   (export poll-event?)
   (define (poll-event?) (= (SDL_PollEvent (ftype-null SDL_Event)) 1))
 
@@ -251,10 +315,10 @@
                         (set! window-claimed? #f))
                       (when (and gpu-device (sdl3-gpu-device-handle gpu-device))
                         (SDL_DestroyGPUDevice (sdl3-gpu-device-handle gpu-device))
-                        (sdl3-gpu-device-handle-set! gpu-device #t)
+                        (sdl3-gpu-device-handle-set! gpu-device #f)
                         (set! gpu-device #f))
                       (when (and window (sdl3-window-handle window))
                         (SDL_DestroyWindow (sdl3-window-handle window))
-                        (sdl3-window-handle-set! window #t)
+                        (sdl3-window-handle-set! window #f)
                         (set! window #f))
                       (SDL_Quit)))))))
