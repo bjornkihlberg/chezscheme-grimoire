@@ -294,7 +294,7 @@
     (SDL_EndGPURenderPass (sdl3-gpu-render-pass-handle gpu-render-pass)))
 
   (export create-gpu-buffer)
-  (define (create-gpu-buffer gpu-device usages data)
+  (define (create-gpu-buffer gpu-device usages size)
     (meta-cond
       [(= (optimize-level) 0)
         (unless (sdl3-gpu-device? gpu-device)
@@ -308,14 +308,12 @@
             (unless (memq usage '(vertex index indirect graphics-storage-read compute-storage-read compute-storage-write))
               (errorf 'create-gpu-buffer "expected (memq (list-ref usages i) '(vertex index indirect graphics-storage-read compute-storage-read compute-storage-write)) but got ~s" usage)))
           usages)
-        (unless (bytevector? data)
-          (errorf 'create-gpu-buffer "expected (bytevector? data) but got ~s" data))
-        (unless (positive? (bytevector-length data))
-          (error 'create-gpu-buffer "expected (positive? (bytevector-length data))"))
-        (unless (zero? (mod (bytevector-length data) 4))
-          (errorf 'create-gpu-buffer "expected (zero? (mod (bytevector-length data) 4)) but got ~s" (mod (bytevector-length data) 4)))])
+        (unless (and (integer? size) (exact? size) (positive? size))
+          (errorf 'create-gpu-buffer "expected (and (integer? size) (exact? size) (positive? size)) but got ~s" size))
+        (unless (zero? (mod size 4))
+          (errorf 'create-gpu-buffer "expected (zero? (mod size 4)) but got ~s" (mod size 4)))])
     (let ([create-info-fptr (ftype-calloc SDL_GPUBufferCreateInfo)])
-      (ftype-set! SDL_GPUBufferCreateInfo (size) create-info-fptr (bytevector-length data))
+      (ftype-set! SDL_GPUBufferCreateInfo (size) create-info-fptr size)
       (for-each
         (lambda (usage)
           (case usage
@@ -330,7 +328,7 @@
       (let ([handle (SDL_CreateGPUBuffer (sdl3-gpu-device-handle gpu-device) create-info-fptr)])
         (ftype-free create-info-fptr)
         (when (ftype-pointer-null? handle) (error 'create-gpu-buffer "unable to create gpu buffer"))
-        (let ([result (make-sdl3-gpu-buffer handle usages (bytevector-length data))])
+        (let ([result (make-sdl3-gpu-buffer handle usages size)])
           (let ([rs (release-stack)]) (release-stack (delay (begin (when (sdl3-gpu-buffer-handle result) (release-gpu-buffer gpu-device result)) (rs)))))
           result))))
 
@@ -494,25 +492,25 @@
           (unless (boolean? cycle)
             (errorf 'upload-to-gpu-buffer "expected (boolean? cycle) but got ~s" cycle))])
       (let ([src-offset (or src-offset 0)]
-            [dst-offset (or dst-offset 0)]
-            [size       (or size (min (- (sdl3-gpu-transfer-buffer-size gpu-transfer-buffer) dst-offset)
-                                      (- (sdl3-gpu-buffer-size gpu-buffer) src-offset)))])
-        (meta-cond
-          [(= (optimize-level) 0)
-            (unless (<= 0 size (- (sdl3-gpu-transfer-buffer-size gpu-transfer-buffer) dst-offset))
-              (error 'upload-to-gpu-buffer "expected (<= 0 size (- (sdl3-gpu-transfer-buffer-size gpu-transfer-buffer) dst-offset))"))
-            (unless (<= 0 size (- (sdl3-gpu-buffer-size gpu-buffer) src-offset))
-              (error 'upload-to-gpu-buffer "expected (<= 0 size (- (sdl3-gpu-buffer-size gpu-buffer) src-offset))"))])
-        (let ([src-fptr (ftype-calloc SDL_GPUTransferBufferLocation)]
-              [dst-fptr (ftype-calloc SDL_GPUBufferRegion)])
-          (ftype-set! SDL_GPUTransferBufferLocation (transfer_buffer) src-fptr (sdl3-gpu-transfer-buffer-handle gpu-transfer-buffer))
-          (ftype-set! SDL_GPUTransferBufferLocation (offset)          src-fptr src-offset)
-          (ftype-set! SDL_GPUBufferRegion           (buffer)          dst-fptr (sdl3-gpu-buffer-handle gpu-buffer))
-          (ftype-set! SDL_GPUBufferRegion           (offset)          dst-fptr dst-offset)
-          (ftype-set! SDL_GPUBufferRegion           (size)            dst-fptr size)
-          (SDL_UploadToGPUBuffer (sdl3-gpu-copy-pass-handle gpu-copy-pass) src-fptr dst-fptr (if cycle 1 0))
-          (ftype-free src-fptr)
-          (ftype-free dst-fptr)))))
+            [dst-offset (or dst-offset 0)])
+        (let ([size (or size (min (- (sdl3-gpu-transfer-buffer-size gpu-transfer-buffer) dst-offset)
+                                  (- (sdl3-gpu-buffer-size gpu-buffer) src-offset)))])
+          (meta-cond
+            [(= (optimize-level) 0)
+              (unless (<= 0 size (- (sdl3-gpu-transfer-buffer-size gpu-transfer-buffer) dst-offset))
+                (error 'upload-to-gpu-buffer "expected (<= 0 size (- (sdl3-gpu-transfer-buffer-size gpu-transfer-buffer) dst-offset))"))
+              (unless (<= 0 size (- (sdl3-gpu-buffer-size gpu-buffer) src-offset))
+                (error 'upload-to-gpu-buffer "expected (<= 0 size (- (sdl3-gpu-buffer-size gpu-buffer) src-offset))"))])
+          (let ([src-fptr (ftype-calloc SDL_GPUTransferBufferLocation)]
+                [dst-fptr (ftype-calloc SDL_GPUBufferRegion)])
+            (ftype-set! SDL_GPUTransferBufferLocation (transfer_buffer) src-fptr (sdl3-gpu-transfer-buffer-handle gpu-transfer-buffer))
+            (ftype-set! SDL_GPUTransferBufferLocation (offset)          src-fptr src-offset)
+            (ftype-set! SDL_GPUBufferRegion           (buffer)          dst-fptr (sdl3-gpu-buffer-handle gpu-buffer))
+            (ftype-set! SDL_GPUBufferRegion           (offset)          dst-fptr dst-offset)
+            (ftype-set! SDL_GPUBufferRegion           (size)            dst-fptr size)
+            (SDL_UploadToGPUBuffer (sdl3-gpu-copy-pass-handle gpu-copy-pass) src-fptr dst-fptr (if cycle 1 0))
+            (ftype-free src-fptr)
+            (ftype-free dst-fptr))))))
 
   (export poll-event?)
   (define (poll-event?) (= (SDL_PollEvent (ftype-null SDL_Event)) 1))
