@@ -13,6 +13,8 @@
 
   (define window-height (make-parameter #f))
 
+  (define release-stack (make-parameter #f))
+
   (export window-title)
   (define window-title
     (make-parameter "SDL3"
@@ -58,6 +60,11 @@
   (export sdl3-gpu-buffer? sdl3-gpu-buffer-usages sdl3-gpu-buffer-size)
   (define-record-type sdl3-gpu-buffer
     [fields (mutable handle) usages size]
+    [opaque #t])
+
+  (export sdl3-gpu-transfer-buffer? sdl3-gpu-transfer-buffer-usage sdl3-gpu-transfer-buffer-size)
+  (define-record-type sdl3-gpu-transfer-buffer
+    [fields (mutable handle) usage size]
     [opaque #t])
 
   (export (rename [make-sdl3-color sdl3-color])
@@ -225,28 +232,25 @@
           (error 'create-gpu-buffer "expected (positive? (bytevector-length data))"))
         (unless (zero? (mod (bytevector-length data) 4))
           (errorf 'create-gpu-buffer "expected (zero? (mod (bytevector-length data) 4)) but got ~s" (mod (bytevector-length data) 4)))])
-    (let ([gpu-buffer-create-info-fptr #f])
-      (dynamic-wind
-        (delay (unless gpu-buffer-create-info-fptr (set! gpu-buffer-create-info-fptr (ftype-calloc SDL_GPUBufferCreateInfo))))
-        (lambda ()
-          (assert gpu-buffer-create-info-fptr)
-          (ftype-set! SDL_GPUBufferCreateInfo (size) gpu-buffer-create-info-fptr (bytevector-length data))
-          (for-each
-            (lambda (usage)
-              (case usage
-                [vertex                (ftype-set! SDL_GPUBufferCreateInfo (usage vertex               ) gpu-buffer-create-info-fptr 1)]
-                [index                 (ftype-set! SDL_GPUBufferCreateInfo (usage index                ) gpu-buffer-create-info-fptr 1)]
-                [indirect              (ftype-set! SDL_GPUBufferCreateInfo (usage indirect             ) gpu-buffer-create-info-fptr 1)]
-                [graphics-storage-read (ftype-set! SDL_GPUBufferCreateInfo (usage graphics-storage-read) gpu-buffer-create-info-fptr 1)]
-                [compute-storage-read  (ftype-set! SDL_GPUBufferCreateInfo (usage compute-storage-read ) gpu-buffer-create-info-fptr 1)]
-                [compute-storage-write (ftype-set! SDL_GPUBufferCreateInfo (usage compute-storage-write) gpu-buffer-create-info-fptr 1)]
-                [else (assert-unreachable)]))
-            usages)
-          (let ([handle (SDL_CreateGPUBuffer (sdl3-gpu-device-handle gpu-device) gpu-buffer-create-info-fptr)])
-            (if (ftype-pointer-null? handle)
-                (error 'create-gpu-buffer "unable to create gpu buffer")
-                (make-sdl3-gpu-buffer handle usages (bytevector-length data)))))
-        (delay (when gpu-buffer-create-info-fptr (ftype-free gpu-buffer-create-info-fptr) (set! gpu-buffer-create-info-fptr #f))))))
+    (let ([create-info-fptr (ftype-calloc SDL_GPUBufferCreateInfo)])
+      (ftype-set! SDL_GPUBufferCreateInfo (size) create-info-fptr (bytevector-length data))
+      (for-each
+        (lambda (usage)
+          (case usage
+            [vertex                (ftype-set! SDL_GPUBufferCreateInfo (usage vertex               ) create-info-fptr 1)]
+            [index                 (ftype-set! SDL_GPUBufferCreateInfo (usage index                ) create-info-fptr 1)]
+            [indirect              (ftype-set! SDL_GPUBufferCreateInfo (usage indirect             ) create-info-fptr 1)]
+            [graphics-storage-read (ftype-set! SDL_GPUBufferCreateInfo (usage graphics-storage-read) create-info-fptr 1)]
+            [compute-storage-read  (ftype-set! SDL_GPUBufferCreateInfo (usage compute-storage-read ) create-info-fptr 1)]
+            [compute-storage-write (ftype-set! SDL_GPUBufferCreateInfo (usage compute-storage-write) create-info-fptr 1)]
+            [else (assert-unreachable)]))
+        usages)
+      (let ([handle (SDL_CreateGPUBuffer (sdl3-gpu-device-handle gpu-device) create-info-fptr)])
+        (ftype-free create-info-fptr)
+        (when (ftype-pointer-null? handle) (error 'create-gpu-buffer "unable to create gpu buffer"))
+        (let ([result (make-sdl3-gpu-buffer handle usages (bytevector-length data))])
+          (let ([rs (release-stack)]) (release-stack (delay (begin (when (sdl3-gpu-buffer-handle result) (release-gpu-buffer gpu-device result)) (rs)))))
+          result))))
 
   (export release-gpu-buffer)
   (define (release-gpu-buffer gpu-device gpu-buffer)
@@ -262,6 +266,52 @@
           (errorf 'release-gpu-buffer "~s is released" gpu-buffer))])
     (SDL_ReleaseGPUBuffer (sdl3-gpu-device-handle gpu-device) (sdl3-gpu-buffer-handle gpu-buffer))
     (sdl3-gpu-buffer-handle-set! gpu-buffer #f))
+
+  (export create-gpu-transfer-buffer)
+  (define create-gpu-transfer-buffer
+    (case-lambda
+      [(gpu-device size) (create-gpu-transfer-buffer gpu-device size 'upload)]
+      [(gpu-device size usage)
+        (meta-cond
+          [(= (optimize-level) 0)
+            (unless (sdl3-gpu-device? gpu-device)
+              (errorf 'create-gpu-transfer-buffer "expected (sdl3-gpu-device? gpu-device) but got ~s" gpu-device))
+            (unless (sdl3-gpu-device-handle gpu-device)
+              (errorf 'create-gpu-transfer-buffer "~s is released" gpu-device))
+            (unless (memq usage '(upload download))
+              (errorf 'create-gpu-transfer-buffer "expected (memq usage '(upload download)) but got ~s" usage))
+            (unless (positive? size)
+              (error 'create-gpu-transfer-buffer "expected (positive? size)"))
+            (unless (zero? (mod size 4))
+              (errorf 'create-gpu-transfer-buffer "expected (zero? (mod size 4)) but got ~s" (mod size 4)))])
+        (let ([create-info-fptr (ftype-calloc SDL_GPUTransferBufferCreateInfo)])
+          (ftype-set! SDL_GPUTransferBufferCreateInfo (usage) create-info-fptr
+            (case usage
+              [upload   SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD]
+              [download SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD]
+              [else (assert-unreachable)]))
+          (ftype-set! SDL_GPUTransferBufferCreateInfo (size) create-info-fptr size)
+          (let ([handle (SDL_CreateGPUTransferBuffer (sdl3-gpu-device-handle gpu-device) create-info-fptr)])
+            (ftype-free create-info-fptr)
+            (when (ftype-pointer-null? handle) (error 'create-gpu-transfer-buffer "unable to create gpu transfer buffer"))
+            (let ([result (make-sdl3-gpu-transfer-buffer handle usage size)])
+              (let ([rs (release-stack)]) (release-stack (delay (begin (when (sdl3-gpu-transfer-buffer-handle result) (release-gpu-transfer-buffer gpu-device result)) (rs)))))
+              result)))]))
+
+  (export release-gpu-transfer-buffer)
+  (define (release-gpu-transfer-buffer gpu-device gpu-transfer-buffer)
+    (meta-cond
+      [(= (optimize-level) 0)
+        (unless (sdl3-gpu-device? gpu-device)
+          (errorf 'release-gpu-transfer-buffer "expected (sdl3-gpu-device? gpu-device) but got ~s" gpu-device))
+        (unless (sdl3-gpu-device-handle gpu-device)
+          (errorf 'release-gpu-transfer-buffer "~s is released" gpu-device))
+        (unless (sdl3-gpu-transfer-buffer? gpu-transfer-buffer)
+          (errorf 'release-gpu-transfer-buffer "expected (sdl3-gpu-transfer-buffer? gpu-transfer-buffer) but got ~s" gpu-transfer-buffer))
+        (unless (sdl3-gpu-transfer-buffer-handle gpu-transfer-buffer)
+          (errorf 'release-gpu-transfer-buffer "~s is released" gpu-transfer-buffer))])
+    (SDL_ReleaseGPUTransferBuffer (sdl3-gpu-device-handle gpu-device) (sdl3-gpu-transfer-buffer-handle gpu-transfer-buffer))
+    (sdl3-gpu-transfer-buffer-handle-set! gpu-transfer-buffer #f))
 
   (export poll-event?)
   (define (poll-event?) (= (SDL_PollEvent (ftype-null SDL_Event)) 1))
@@ -285,40 +335,42 @@
     (let ([window #f]
           [gpu-device #f]
           [window-claimed? #f])
-      (dynamic-wind
-        (delay (begin (let ([handle (SDL_CreateWindow (window-title) width height SDL_WINDOW_VULKAN)])
-                        (if (ftype-pointer-null? handle)
-                            (err "unable to create window")
-                            (set! window (make-sdl3-window handle))))
-                      (let ([handle (SDL_CreateGPUDevice SDL_GPU_SHADERFORMAT_SPIRV 1 "vulkan")])
-                        (if (ftype-pointer-null? handle)
-                            (err "unable to create gpu device")
-                            (set! gpu-device (make-sdl3-gpu-device handle))))
-                      (if (zero? (SDL_ClaimWindowForGPUDevice (sdl3-gpu-device-handle gpu-device) (sdl3-window-handle window)))
-                          (err "unable to claim window for device")
-                          (set! window-claimed? #t))))
-        (lambda ()
-          (define-values (width height)
-            (let ([width-fptr (ftype-alloc int)] [height-fptr (ftype-alloc int)])
-              (assert (not (zero? (SDL_GetWindowSizeInPixels (sdl3-window-handle window) width-fptr height-fptr))))
-              (begin0 (values (ftype-ref int () width-fptr) (ftype-ref int () height-fptr))
-                      (ftype-free width-fptr)
-                      (ftype-free height-fptr))))
-          (parameterize ([window-width width] [window-height height])
-            (on-window window gpu-device
-              (make-sdl3-texture-format
-                (SDL_GetGPUSwapchainTextureFormat
-                  (sdl3-gpu-device-handle gpu-device)
-                  (sdl3-window-handle window))))))
-        (delay (begin (when window-claimed?
-                        (SDL_ReleaseWindowFromGPUDevice (sdl3-gpu-device-handle gpu-device) (sdl3-window-handle window))
-                        (set! window-claimed? #f))
-                      (when (and gpu-device (sdl3-gpu-device-handle gpu-device))
-                        (SDL_DestroyGPUDevice (sdl3-gpu-device-handle gpu-device))
-                        (sdl3-gpu-device-handle-set! gpu-device #f)
-                        (set! gpu-device #f))
-                      (when (and window (sdl3-window-handle window))
-                        (SDL_DestroyWindow (sdl3-window-handle window))
-                        (sdl3-window-handle-set! window #f)
-                        (set! window #f))
-                      (SDL_Quit)))))))
+      (parameterize ([release-stack void])
+        (dynamic-wind
+          (delay (begin (let ([handle (SDL_CreateWindow (window-title) width height SDL_WINDOW_VULKAN)])
+                          (if (ftype-pointer-null? handle)
+                              (err "unable to create window")
+                              (set! window (make-sdl3-window handle))))
+                        (let ([handle (SDL_CreateGPUDevice SDL_GPU_SHADERFORMAT_SPIRV 1 "vulkan")])
+                          (if (ftype-pointer-null? handle)
+                              (err "unable to create gpu device")
+                              (set! gpu-device (make-sdl3-gpu-device handle))))
+                        (if (zero? (SDL_ClaimWindowForGPUDevice (sdl3-gpu-device-handle gpu-device) (sdl3-window-handle window)))
+                            (err "unable to claim window for device")
+                            (set! window-claimed? #t))))
+          (lambda ()
+            (define-values (width height)
+              (let ([width-fptr (ftype-alloc int)] [height-fptr (ftype-alloc int)])
+                (assert (not (zero? (SDL_GetWindowSizeInPixels (sdl3-window-handle window) width-fptr height-fptr))))
+                (begin0 (values (ftype-ref int () width-fptr) (ftype-ref int () height-fptr))
+                        (ftype-free width-fptr)
+                        (ftype-free height-fptr))))
+            (parameterize ([window-width width] [window-height height])
+              (on-window window gpu-device
+                (make-sdl3-texture-format
+                  (SDL_GetGPUSwapchainTextureFormat
+                    (sdl3-gpu-device-handle gpu-device)
+                    (sdl3-window-handle window))))))
+          (delay (begin ((release-stack))
+                        (when window-claimed?
+                          (SDL_ReleaseWindowFromGPUDevice (sdl3-gpu-device-handle gpu-device) (sdl3-window-handle window))
+                          (set! window-claimed? #f))
+                        (when (and gpu-device (sdl3-gpu-device-handle gpu-device))
+                          (SDL_DestroyGPUDevice (sdl3-gpu-device-handle gpu-device))
+                          (sdl3-gpu-device-handle-set! gpu-device #f)
+                          (set! gpu-device #f))
+                        (when (and window (sdl3-window-handle window))
+                          (SDL_DestroyWindow (sdl3-window-handle window))
+                          (sdl3-window-handle-set! window #f)
+                          (set! window #f))
+                        (SDL_Quit))))))))
