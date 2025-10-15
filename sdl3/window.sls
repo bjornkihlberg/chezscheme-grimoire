@@ -370,6 +370,66 @@
           (errorf 'unmap-gpu-transfer-buffer "expected (sdl3-gpu-copy-pass? gpu-copy-pass) but got ~s" gpu-copy-pass))])
     (SDL_EndGPUCopyPass (sdl3-gpu-copy-pass-handle gpu-copy-pass)))
 
+  (export upload-to-gpu-buffer)
+  (define (upload-to-gpu-buffer gpu-copy-pass gpu-transfer-buffer gpu-buffer . kwargs)
+    (meta-cond
+        [(= (optimize-level) 0)
+          (unless (sdl3-gpu-copy-pass? gpu-copy-pass)
+            (errorf 'upload-to-gpu-buffer "expected (sdl3-gpu-copy-pass? gpu-copy-pass) but got ~s" gpu-copy-pass))
+          (unless (sdl3-gpu-transfer-buffer? gpu-transfer-buffer)
+            (errorf 'upload-to-gpu-buffer "expected (sdl3-gpu-transfer-buffer? gpu-transfer-buffer) but got ~s" gpu-transfer-buffer))
+          (unless (sdl3-gpu-transfer-buffer-handle gpu-transfer-buffer)
+            (errorf 'upload-to-gpu-buffer "~s is released" gpu-transfer-buffer))
+          (when (sdl3-gpu-transfer-buffer-mapped? gpu-transfer-buffer)
+            (errorf 'upload-to-gpu-buffer "~s is mapped" gpu-transfer-buffer))
+          (unless (sdl3-gpu-buffer? gpu-buffer)
+            (errorf 'upload-to-gpu-buffer "expected (sdl3-gpu-buffer? gpu-buffer) but got ~s" gpu-buffer))
+          (unless (sdl3-gpu-buffer-handle gpu-buffer)
+            (errorf 'upload-to-gpu-buffer "~s is released" gpu-buffer))])
+    (let ([src-offset (cond [(assq 'source-offset      kwargs) => cdr] [else #f])]
+          [dst-offset (cond [(assq 'destination-offset kwargs) => cdr] [else #f])]
+          [size       (cond [(assq 'size               kwargs) => cdr] [else #f])]
+          [cycle      (cond [(assq 'cycle              kwargs) => cdr] [else #f])])
+      (meta-cond
+        [(= (optimize-level) 0)
+          (when src-offset
+            (unless (and (integer? src-offset) (exact? src-offset))
+              (errorf 'upload-to-gpu-buffer "expected (and (integer? src-offset) (exact? src-offset)) but got ~s" src-offset))
+            (unless (positive? src-offset)
+              (errorf 'upload-to-gpu-buffer "expected (positive? src-offset) but got ~s" src-offset)))
+          (when dst-offset
+            (unless (and (integer? dst-offset) (exact? dst-offset))
+              (errorf 'upload-to-gpu-buffer "expected (and (integer? dst-offset) (exact? dst-offset)) but got ~s" dst-offset))
+            (unless (positive? dst-offset)
+              (errorf 'upload-to-gpu-buffer "expected (positive? dst-offset) but got ~s" dst-offset)))
+          (when size
+            (unless (and (integer? size) (exact? size))
+              (errorf 'upload-to-gpu-buffer "expected (and (integer? size) (exact? size)) but got ~s" size))
+            (unless (zero? (mod size 4))
+              (errorf 'upload-to-gpu-buffer "expected (zero? (mod size 4)) but got ~s" (mod size 4))))
+          (unless (boolean? cycle)
+            (errorf 'upload-to-gpu-buffer "expected (boolean? cycle) but got ~s" cycle))])
+      (let ([src-offset (or src-offset 0)]
+            [dst-offset (or dst-offset 0)]
+            [size       (or size (min (- (sdl3-gpu-transfer-buffer-size gpu-transfer-buffer) dst-offset)
+                                      (- (sdl3-gpu-buffer-size gpu-buffer) src-offset)))])
+        (meta-cond
+          [(= (optimize-level) 0)
+            (unless (<= 0 size (- (sdl3-gpu-transfer-buffer-size gpu-transfer-buffer) dst-offset))
+              (error 'upload-to-gpu-buffer "expected (<= 0 size (- (sdl3-gpu-transfer-buffer-size gpu-transfer-buffer) dst-offset))"))
+            (unless (<= 0 size (- (sdl3-gpu-buffer-size gpu-buffer) src-offset))
+              (error 'upload-to-gpu-buffer "expected (<= 0 size (- (sdl3-gpu-buffer-size gpu-buffer) src-offset))"))])
+        (let ([src-fptr (ftype-calloc SDL_GPUTransferBufferLocation)]
+              [dst-fptr (ftype-calloc SDL_GPUBufferRegion)])
+          (ftype-set! SDL_GPUTransferBufferLocation (transfer_buffer) src-fptr (sdl3-gpu-transfer-buffer-handle gpu-transfer-buffer))
+          (ftype-set! SDL_GPUTransferBufferLocation (offset)          src-fptr src-offset)
+          (ftype-set! SDL_GPUBufferRegion           (buffer)          dst-fptr (sdl3-gpu-buffer-handle gpu-buffer))
+          (ftype-set! SDL_GPUBufferRegion           (offset)          dst-fptr dst-offset)
+          (ftype-set! SDL_GPUBufferRegion           (size)            dst-fptr size)
+          (SDL_UploadToGPUBuffer (sdl3-gpu-copy-pass-handle gpu-copy-pass) src-fptr dst-fptr (if cycle 1 0))
+          (ftype-free src-fptr)
+          (ftype-free dst-fptr)))))
+
   (export poll-event?)
   (define (poll-event?) (= (SDL_PollEvent (ftype-null SDL_Event)) 1))
 
