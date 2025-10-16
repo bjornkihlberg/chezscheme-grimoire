@@ -733,7 +733,7 @@
       [motion                           SDL_MouseMotionEvent]
       [button                           SDL_MouseButtonEvent]
       [wheel                            SDL_MouseWheelEvent]
-      [padding                          (array 128 unsigned-8)]))
+      [_                                (array 128 unsigned-8)]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_FColor
   (define-ftype SDL_FColor
