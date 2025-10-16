@@ -109,8 +109,7 @@
           (lambda () release))]
       [(_ ([var acquire release] binding* ...) body body* ...)
         (let ([var #f])
-          (dynamic-wind void
-            (lambda ()
-              (set! var acquire)
-              (let/defer (binding* ...) body body* ...))
+          (dynamic-wind
+            (lambda () (unless var (set! var acquire)))
+            (lambda () (let/defer (binding* ...) body body* ...))
             (lambda () (when var release (set! var #f)))))])))
