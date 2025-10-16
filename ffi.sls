@@ -6,6 +6,7 @@
           ftype-alloc
           ftype-calloc
           ftype-free
+          ftype-offset
           define-ftype-enum
           define-foreign-procedure)
 
@@ -40,6 +41,10 @@
     (syntax-rules ()
       [(_ ftype) (ftype-calloc 1 ftype)]
       [(_ length ftype) (make-ftype-pointer ftype (calloc length (ftype-sizeof ftype)))]))
+
+  (define-syntax ftype-offset
+    (syntax-rules ()
+      [(_ ftype path) (ftype-pointer-address (ftype-&ref ftype path (ftype-null ftype)))]))
 
   (define-syntax (define-ftype-enum code)
     (syntax-case code ()
