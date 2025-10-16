@@ -99,17 +99,19 @@
             body* ...
             (apply values results)))]))
 
-  (define-syntax let/defer
-    (syntax-rules ()
-      [(_ () body body* ...) (let () body body* ...)]
-      [(_ ([acquire release] binding* ...) body body* ...)
-        (dynamic-wind
-          (lambda () acquire)
-          (lambda () (let/defer (binding* ...) body body* ...))
-          (lambda () release))]
-      [(_ ([var acquire release] binding* ...) body body* ...)
-        (let ([var #f])
-          (dynamic-wind
-            (lambda () (unless var (set! var acquire)))
-            (lambda () (let/defer (binding* ...) body body* ...))
-            (lambda () (when var release (set! var #f)))))])))
+  (define-syntax (let/defer code)
+    (syntax-case code ()
+      [(_ (binding/release binding/release* ...) body body* ...)
+        (let loop ([bindings/releases #'(binding/release binding/release* ...)] [vars '()] [bindings '()] [releases '()])
+          (if (null? bindings/releases)
+              #`(let (#,@vars)
+                  (dynamic-wind
+                    (lambda () #,@(reverse bindings))
+                    (lambda () body body* ...)
+                    (lambda () #,@releases)))
+              (syntax-case (car bindings/releases) ()
+                [(acquire release) (loop (cdr bindings/releases) vars (cons #'acquire bindings) (cons #'release releases))]
+                [(var acquire release)
+                  (if (identifier? #'var)
+                      (loop (cdr bindings/releases) (cons #'(var #f) vars) (cons #'(set! var acquire) bindings) (cons #'release releases))
+                      (syntax-violation 'let/defer "expected identifier but got" (car bindings/releases) #'var))])))])))
