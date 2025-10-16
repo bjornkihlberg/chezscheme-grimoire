@@ -13,6 +13,7 @@
           displayln-cyan
           displayln-grey
           begin0
+          let*/critical-defer
           let/defer)
 
   (import (chezscheme))
@@ -99,7 +100,7 @@
             body* ...
             (apply values results)))]))
 
-  (define-syntax (let/defer code)
+  (define-syntax (let*/critical-defer code)
     (syntax-case code ()
       [(_ (binding/release binding/release* ...) body body* ...)
         (let loop ([bindings/releases #'(binding/release binding/release* ...)] [vars '()] [bindings '()] [releases '()])
@@ -114,4 +115,21 @@
                 [(var acquire release)
                   (if (identifier? #'var)
                       (loop (cdr bindings/releases) (cons #'(var #f) vars) (cons #'(set! var acquire) bindings) (cons #'release releases))
-                      (syntax-violation 'let/defer "expected identifier but got" (car bindings/releases) #'var))])))])))
+                      (syntax-violation 'let*/critical-defer "expected identifier but got" (car bindings/releases) #'var))])))]))
+
+  (define-syntax (let/defer code)
+    (syntax-case code ()
+      [(_ () body body* ...) #'(let () body body* ...)]
+      [(_ ([acquire release] clause* ...) body body* ...)
+        #'(begin
+            acquire
+            (let ([result (let/defer (clause* ...) body body* ...)])
+              release
+              result))]
+      [(_ ([var acquire release] clause* ...) body body* ...)
+        (if (identifier? #'var)
+            #'(let ([var acquire])
+                (let ([result (let/defer (clause* ...) body body* ...)])
+                  release
+                  result))
+            (syntax-violation 'let/defer "expected identifier but got" code #'var))])))
