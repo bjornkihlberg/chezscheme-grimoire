@@ -1,6 +1,6 @@
 #!chezscheme
 
-(library (sdl3 window core)
+(library (sdl3 ffi)
   (export load-sdl3-shared-object
 
           SDL_Init
