@@ -762,7 +762,7 @@
             [layer_or_depth_plane       unsigned-32]
             [clear_color                SDL_FColor]
             [load_op                    SDL_GPULoadOp]
-            [store_op                   SDL_GPULoadOp]
+            [store_op                   SDL_GPUStoreOp]
             [resolve_texture            (* SDL_GPUTexture)]
             [resolve_mip_level          unsigned-32]
             [resolve_layer              unsigned-32]
