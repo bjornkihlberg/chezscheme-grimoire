@@ -21,6 +21,26 @@
           shaderc_compilation_status_transformation_error
           shaderc_compilation_status_configuration_error
 
+          shaderc_source_language
+          shaderc_source_language_glsl
+          shaderc_source_language_hlsl
+
+          shaderc_target_env
+          shaderc_target_env_vulkan
+
+          shaderc_spirv_version
+          shaderc_spirv_version_1_0
+          shaderc_spirv_version_1_1
+          shaderc_spirv_version_1_2
+          shaderc_spirv_version_1_3
+          shaderc_spirv_version_1_4
+          shaderc_spirv_version_1_5
+          shaderc_spirv_version_1_6
+
+          shaderc_compile_options_set_warnings_as_errors
+          shaderc_compile_options_set_source_language
+          shaderc_compile_options_set_target_env
+          shaderc_compile_options_set_target_spirv
           shaderc_compile_into_spv
           shaderc_result_release
           shaderc_result_get_compilation_status
@@ -54,6 +74,25 @@
     [shaderc_compilation_status_transformation_error 7]
     [shaderc_compilation_status_configuration_error  8])
 
+  ; Source language kind.
+  (define-ftype-enum shaderc_source_language unsigned-32
+    [shaderc_source_language_glsl]
+    [shaderc_source_language_hlsl])
+
+  ; SPIR-V under Vulkan semantics.
+  (define-ftype-enum shaderc_target_env unsigned-32
+    [shaderc_target_env_vulkan])
+
+  ; The known versions of SPIR-V.
+  (define-ftype-enum shaderc_spirv_version unsigned-32
+    [shaderc_spirv_version_1_0 #x010000]
+    [shaderc_spirv_version_1_1 #x010100]
+    [shaderc_spirv_version_1_2 #x010200]
+    [shaderc_spirv_version_1_3 #x010300]
+    [shaderc_spirv_version_1_4 #x010400]
+    [shaderc_spirv_version_1_5 #x010500]
+    [shaderc_spirv_version_1_6 #x010600])
+
   ; An opaque handle to an object that manages all compiler state.
   ; typedef struct shaderc_compiler* shaderc_compiler_t
   (define-ftype shaderc_compiler              (struct))
@@ -68,6 +107,45 @@
   ; typedef struct shaderc_compilation_result* shaderc_compilation_result_t;
   (define-ftype shaderc_compilation_result    (struct))
   (define-ftype shaderc_compilation_result_t  (* shaderc_compilation_result))
+
+  #|
+    Sets the compiler mode to treat all warnings as errors. Note the suppress-warnings mode overrides
+    this option, i.e. if both warning-as-errors and suppress-warnings modes are set, warnings will not
+    be emitted as error messages.
+  |#
+  ; void shaderc_compile_options_set_warnings_as_errors(shaderc_compile_options_t options)
+  (define-foreign-procedure shaderc_compile_options_set_warnings_as_errors (shaderc_compile_options_t) void)
+
+  #|
+    Sets the source language. The default is GLSL.
+  |#
+  ; void shaderc_compile_options_set_source_language(
+  ;    shaderc_compile_options_t options
+  ;   ,shaderc_source_language lang)
+  (define-foreign-procedure shaderc_compile_options_set_source_language (shaderc_compile_options_t shaderc_source_language) void)
+
+  #|
+    Sets the target shader environment, affecting which warnings or errors will be issued. The version
+    will be for distinguishing between different versions of the target environment. The version value
+    should be either 0 or a value listed in shaderc_env_version. The 0 value maps to Vulkan 1.0 if
+    target is Vulkan, and it maps to OpenGL 4.5 if target is OpenGL.
+  |#
+  ; void shaderc_compile_options_set_target_env(
+  ;    shaderc_compile_options_t options
+  ;   ,shaderc_target_env target
+  ;   ,uint32_t version)
+  (define-foreign-procedure shaderc_compile_options_set_target_env (shaderc_compile_options_t shaderc_target_env unsigned-32) void)
+
+  #|
+    Sets the target SPIR-V version. The generated module will use this version of SPIR-V. Each target
+    environment determines what versions of SPIR-V it can consume. Defaults to the highest version of
+    SPIR-V 1.0 which is required to be supported by the target environment. E.g. Default to SPIR-V
+    1.0 for Vulkan 1.0 and SPIR-V 1.3 for Vulkan 1.1.
+  |#
+  ; void shaderc_compile_options_set_target_spirv(
+  ;    shaderc_compile_options_t options
+  ;   ,shaderc_spirv_version version)
+  (define-foreign-procedure shaderc_compile_options_set_target_spirv (shaderc_compile_options_t shaderc_spirv_version) void)
 
   #|
     Takes a GLSL source string and the associated shader kind, input file
@@ -86,7 +164,7 @@
     The entry_point_name null-terminated string defines the name of the entry
     point to associate with this GLSL source. If the additional_options
     parameter is not null, then the compilation is modified by any options
-    present.  May be safely called from multiple threads without explicit
+    present. May be safely called from multiple threads without explicit
     synchronization. If there was failure in allocating the compiler object,
     null will be returned.
   |#
