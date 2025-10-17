@@ -28,6 +28,12 @@
           shaderc_target_env
           shaderc_target_env_vulkan
 
+          shaderc_env_version
+          shaderc_env_version_vulkan_1_0
+          shaderc_env_version_vulkan_1_1
+          shaderc_env_version_vulkan_1_2
+          shaderc_env_version_vulkan_1_3
+
           shaderc_spirv_version
           shaderc_spirv_version_1_0
           shaderc_spirv_version_1_1
@@ -82,6 +88,12 @@
   ; SPIR-V under Vulkan semantics.
   (define-ftype-enum shaderc_target_env unsigned-32
     [shaderc_target_env_vulkan])
+
+  (define-ftype-enum shaderc_env_version unsigned-32
+    [shaderc_env_version_vulkan_1_0 #x400000]
+    [shaderc_env_version_vulkan_1_1 #x401000]
+    [shaderc_env_version_vulkan_1_2 #x402000]
+    [shaderc_env_version_vulkan_1_3 #x403000])
 
   ; The known versions of SPIR-V.
   (define-ftype-enum shaderc_spirv_version unsigned-32
