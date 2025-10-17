@@ -2,6 +2,7 @@
 
 (library (ffi)
   (export bool
+          ftype-null->false
           ftype-null
           ftype-alloc
           ftype-calloc
@@ -13,6 +14,8 @@
   (import (chezscheme))
 
   (define-ftype bool unsigned-8)
+
+  (define (ftype-null->false fptr) (if (ftype-pointer-null? fptr) #f fptr))
 
   (define-syntax ftype-null
     (syntax-rules ()
