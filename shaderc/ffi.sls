@@ -254,6 +254,10 @@
 
   (define (load-shaderc-shared-object)
     (load-shared-object "libshaderc_shared.so")
+    (assert (foreign-entry? "shaderc_compile_options_set_warnings_as_errors"))
+    (assert (foreign-entry? "shaderc_compile_options_set_source_language"))
+    (assert (foreign-entry? "shaderc_compile_options_set_target_env"))
+    (assert (foreign-entry? "shaderc_compile_options_set_target_spirv"))
     (assert (foreign-entry? "shaderc_compile_into_spv"))
     (assert (foreign-entry? "shaderc_result_release"))
     (assert (foreign-entry? "shaderc_result_get_compilation_status"))
