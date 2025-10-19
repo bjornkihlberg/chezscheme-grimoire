@@ -10,7 +10,7 @@
 
   (define stage-enum-set (make-enumeration '(vertex fragment)))
 
-  (define (compile-shader stage source source-name)
+  (define (compile-shader stage source-name source)
     (unless (and (symbol? stage) (enum-set-member? stage stage-enum-set))
       (errorf 'compile-shader "expected stage to be 'vertex or 'fragment but got ~s" stage))
     (unless (or (string? source) (bytevector? source))
@@ -41,11 +41,15 @@
                                                           (error 'compile-shader "unable to generate a compilation result"))
                                                       (when compilation-result (shaderc_result_release compilation-result))])
           (if (equal? (shaderc_result_get_compilation_status compilation-result) shaderc_compilation_status_success)
-              (call-with-bytevector-output-port
-                (lambda (binary-output-port)
-                  (let ([n (shaderc_result_get_length compilation-result)]
-                        [bytes-fptr (make-ftype-pointer unsigned-8 (shaderc_result_get_bytes compilation-result))])
-                    (do ([i 0 (add1 i)])
-                        ((>= i n) (assert (= i n)))
-                      (put-u8 binary-output-port (ftype-ref unsigned-8 () bytes-fptr i))))))
-              (error 'compile-shader (shaderc_result_get_error_message compilation-result))))))))
+              (let ([bv (make-immobile-bytevector (shaderc_result_get_length compilation-result) #x00)]
+                    [bytes-fptr (make-ftype-pointer unsigned-8 (shaderc_result_get_bytes compilation-result))])
+                (assert (positive? (bytevector-length bv)))
+                (assert (zero? (mod (bytevector-length bv) 4)))
+                (do ([i 0 (add1 i)])
+                    ((>= i (bytevector-length bv))
+                      (assert (= i (bytevector-length bv)))
+                      bv)
+                  (bytevector-u8-set! bv i (ftype-ref unsigned-8 () bytes-fptr i))))
+              (error 'compile-shader (shaderc_result_get_error_message compilation-result)))))))
+
+  (load-shaderc-shared-object))
