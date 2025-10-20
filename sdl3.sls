@@ -222,6 +222,35 @@
                                     ((new (delay (SDL_ReleaseGPUGraphicsPipeline (cdr window/device) handle))) handle)))))))]
     [opaque #t])
 
+  (export (rename [make-gpu-transfer-buffer gpu-transfer-buffer])
+          gpu-transfer-buffer?
+          gpu-transfer-buffer-handle
+          gpu-transfer-buffer-size
+          gpu-transfer-buffer-usage)
+  (define-record-type gpu-transfer-buffer
+    [parent resource]
+    [fields handle size usage]
+    [protocol (lambda (new)
+                (rec make
+                  (case-lambda
+                    [(size) (make 'upload size)]
+                    [(usage size)
+                      (unless (fixnum? size) (errorf 'gpu-transfer-buffer "expected (fixnum? size) but got ~s" size))
+                      (unless (fxpositive? size) (errorf 'gpu-transfer-buffer "expected (fxpositive? size) but got ~s" size))
+                      (unless (memq usage '(download upload)) (errorf 'gpu-transfer-buffer "expected (memq usage '(download upload)) but got ~s" usage))
+                      (let ([window/device (or (window/device) (error 'gpu-transfer-buffer "GPU device has not been initialized"))])
+                        (let*/critical-defer ([create-info-fptr (ftype-calloc SDL_GPUTransferBufferCreateInfo)
+                                                                (ftype-free create-info-fptr)])
+                          (ftype-set! SDL_GPUTransferBufferCreateInfo (size)  create-info-fptr size)
+                          (ftype-set! SDL_GPUTransferBufferCreateInfo (usage) create-info-fptr
+                            (case usage
+                              [upload   SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD]
+                              [download SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD]
+                              [else (assert-unreachable)]))
+                          (let ([handle (or (ftype-null->false (SDL_CreateGPUTransferBuffer (cdr window/device) create-info-fptr))
+                                            (error 'gpu-transfer-buffer "unable to create gpu transfer buffer"))])
+                            ((new (delay (SDL_ReleaseGPUTransferBuffer (cdr window/device) handle))) handle size usage))))])))])
+
   (load-sdl3-shared-object)
 
   (record-writer (record-type-descriptor gpu-buffer)
@@ -230,4 +259,12 @@
       (wr (gpu-buffer-type r) textual-output-port)
       (put-char textual-output-port #\space)
       (wr (gpu-buffer-size r) textual-output-port)
+      (put-char textual-output-port #\>)))
+
+  (record-writer (record-type-descriptor gpu-transfer-buffer)
+    (lambda (r textual-output-port wr)
+      (put-string textual-output-port "#<gpu-transfer-buffer ")
+      (wr (gpu-transfer-buffer-usage r) textual-output-port)
+      (put-char textual-output-port #\space)
+      (wr (gpu-transfer-buffer-size r) textual-output-port)
       (put-char textual-output-port #\>))))
