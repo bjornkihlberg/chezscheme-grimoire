@@ -13,19 +13,20 @@
   (define window/device (make-parameter #f))
 
   (export with-window)
-  (define (with-window title width height f)
-    (cond [(window/device) (error 'with-window "called within the context of existing window")]
-          [else
-            (let*/critical-defer ([(SDL_Init SDL_INIT_VIDEO)                    (SDL_Quit)]
-                                  [window                                       (SDL_CreateWindow title width height SDL_WINDOW_VULKAN)
-                                                                                (SDL_DestroyWindow window)]
-                                  [device                                       (SDL_CreateGPUDevice SDL_GPU_SHADERFORMAT_SPIRV 1 "vulkan")
-                                                                                (if (zero? (SDL_WaitForGPUIdle device))
-                                                                                    (error 'with-window "unable to wait for gpu idle")
-                                                                                    (SDL_DestroyGPUDevice device))]
-                                  [(SDL_ClaimWindowForGPUDevice device window)  (SDL_ReleaseWindowFromGPUDevice device window)])
-              (parameterize ([window/device (cons window device)])
-                (f)))]))
+  (define-syntax with-window
+    (syntax-rules ()
+      [(_ title width height body body* ...)
+        (cond [(window/device) (error 'with-window "called within the context of existing window")]
+              [else (let*/critical-defer ([(SDL_Init SDL_INIT_VIDEO)                    (SDL_Quit)]
+                                          [window                                       (SDL_CreateWindow title width height SDL_WINDOW_VULKAN)
+                                                                                        (SDL_DestroyWindow window)]
+                                          [device                                       (SDL_CreateGPUDevice SDL_GPU_SHADERFORMAT_SPIRV 1 "vulkan")
+                                                                                        (if (zero? (SDL_WaitForGPUIdle device))
+                                                                                            (error 'with-window "unable to wait for gpu idle")
+                                                                                            (SDL_DestroyGPUDevice device))]
+                                          [(SDL_ClaimWindowForGPUDevice device window)  (SDL_ReleaseWindowFromGPUDevice device window)])
+                      (parameterize ([window/device (cons window device)])
+                        body body* ...))])]))
 
   (export (rename [make-gpu-buffer gpu-buffer])
           gpu-buffer?
@@ -283,16 +284,19 @@
           (thunk)))))
 
   (export with-command-buffer/fence)
-  (define (with-command-buffer/fence thunk)
-    (when (current-command-buffer) (error 'with-command-buffer/fence "cannot be invoked within the context of an existing command buffer"))
-    (let ([device (cdr (or (window/device) (error 'with-command-buffer/fence "gpu device has not been initialized")))])
-      (parameterize ([current-command-buffer  (or (ftype-null->false (SDL_AcquireGPUCommandBuffer device))
-                                                  (error 'with-command-buffer/fence "unable to acquire gpu command buffer"))])
-          (thunk)
-          (let ([boxed-handle (box  (or (ftype-null->false (SDL_SubmitGPUCommandBufferAndAcquireFence (current-command-buffer)))
-                                        (error 'with-command-buffer/fence "unable to submit gpu command buffer and acquire fence")))])
-            (make-gpu-fence (delay (let ([handle (unbox boxed-handle)]) (when handle (set-box! boxed-handle #f) (SDL_ReleaseGPUFence (cdr (assert (window/device))) handle))))
-                            boxed-handle)))))
+  (define-syntax with-command-buffer/fence
+    (syntax-rules ()
+      [(_ body body* ...)
+        (if (current-command-buffer)
+            (error 'with-command-buffer/fence "cannot be invoked within the context of an existing command buffer")
+            (let ([device (cdr (or (window/device) (error 'with-command-buffer/fence "gpu device has not been initialized")))])
+              (parameterize ([current-command-buffer  (or (ftype-null->false (SDL_AcquireGPUCommandBuffer device))
+                                                          (error 'with-command-buffer/fence "unable to acquire gpu command buffer"))])
+                  body body* ...
+                  (let ([boxed-handle (box  (or (ftype-null->false (SDL_SubmitGPUCommandBufferAndAcquireFence (current-command-buffer)))
+                                                (error 'with-command-buffer/fence "unable to submit gpu command buffer and acquire fence")))])
+                    (make-gpu-fence (delay (let ([handle (unbox boxed-handle)]) (when handle (set-box! boxed-handle #f) (SDL_ReleaseGPUFence (cdr (assert (window/device))) handle))))
+                                    boxed-handle)))))]))
 
   (export gpu-fence?)
   (define-record-type gpu-fence
@@ -318,13 +322,16 @@
   (define current-copy-pass (make-parameter #f))
 
   (export with-copy-pass)
-  (define (with-copy-pass thunk)
-    (when (current-copy-pass) (error 'with-copy-pass "cannot be invoked within the context of an existing copy pass"))
-    (let ([command-buffer (or (current-command-buffer) (error 'with-copy-pass "no gpu command buffer context"))])
-      (let/defer ([copy-pass  (SDL_BeginGPUCopyPass command-buffer)
-                              (SDL_EndGPUCopyPass copy-pass)])
-        (parameterize ([current-copy-pass copy-pass])
-          (thunk)))))
+  (define-syntax with-copy-pass
+    (syntax-rules ()
+      [(_ body body* ...)
+        (if (current-copy-pass)
+            (error 'with-copy-pass "cannot be invoked within the context of an existing copy pass")
+            (let ([command-buffer (or (current-command-buffer) (error 'with-copy-pass "no gpu command buffer context"))])
+              (let/defer ([copy-pass  (SDL_BeginGPUCopyPass command-buffer)
+                                      (SDL_EndGPUCopyPass copy-pass)])
+                (parameterize ([current-copy-pass copy-pass])
+                  body body* ...))))]))
 
   (export upload-to-gpu-buffer)
   (define/kwargs (upload-to-gpu-buffer transfer-buffer buffer
