@@ -28,6 +28,14 @@
                       (parameterize ([window/device (cons window device)])
                         body body* ...))])]))
 
+  (export poll-event!)
+  (define (poll-event!)
+    (use ([event-fptr (ftype-alloc SDL_Event)])
+      (and (positive? (SDL_PollEvent event-fptr))
+        (let ([event-type (ftype-ref SDL_Event (type) event-fptr)])
+          (cond [(equal? event-type SDL_EVENT_QUIT) '(quit)]
+                [else `(unknown ,event-type)])))))
+
   (export (rename [make-gpu-buffer gpu-buffer])
           gpu-buffer?
           gpu-buffer-handle
@@ -273,15 +281,18 @@
   (define current-command-buffer (make-parameter #f))
 
   (export with-async-command-buffer)
-  (define (with-async-command-buffer thunk)
-    (when (current-command-buffer) (error 'with-async-command-buffer "cannot be invoked within the context of an existing command buffer"))
-    (let ([device (cdr (or (window/device) (error 'with-async-command-buffer "gpu device has not been initialized")))])
-      (let*/critical-defer ([command-buffer (or (ftype-null->false (SDL_AcquireGPUCommandBuffer device))
-                                                (error 'with-async-command-buffer "unable to acquire gpu command buffer"))
-                                            (and  (zero? (SDL_SubmitGPUCommandBuffer command-buffer))
-                                                  (error 'with-async-command-buffer "unable to submit gpu command buffer"))])
-        (parameterize ([current-command-buffer command-buffer])
-          (thunk)))))
+  (define-syntax with-async-command-buffer
+    (syntax-rules ()
+      [(_ body body* ...)
+        (if (current-command-buffer)
+            (error 'with-async-command-buffer "cannot be invoked within the context of an existing command buffer")
+            (let ([device (cdr (or (window/device) (error 'with-async-command-buffer "gpu device has not been initialized")))])
+              (let/defer ([command-buffer (or (ftype-null->false (SDL_AcquireGPUCommandBuffer device))
+                                              (error 'with-async-command-buffer "unable to acquire gpu command buffer"))
+                                          (and  (zero? (SDL_SubmitGPUCommandBuffer command-buffer))
+                                                (error 'with-async-command-buffer "unable to submit gpu command buffer"))])
+                (parameterize ([current-command-buffer command-buffer])
+                  body body* ...))))]))
 
   (export with-command-buffer/fence)
   (define-syntax with-command-buffer/fence
