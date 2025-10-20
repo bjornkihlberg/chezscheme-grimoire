@@ -96,130 +96,130 @@
                     (when instance-buffer-description (unless (gpu-buffer-description? instance-buffer-description) (errorf 'gpu-graphics-pipeline "expected (gpu-buffer-description? instance-buffer-description) but got ~s" instance-buffer-description)))
                     (let ([vertex-buffer-description-count (if instance-buffer-description 2 1)]
                           [vertex-attribute-count (+ (length (gpu-buffer-description-attributes vertex-buffer-description)) (if instance-buffer-description (length (gpu-buffer-description-attributes instance-buffer-description)) 0))])
-                      (let/defer ([vertex-buffer-descriptions-fptr      (ftype-calloc vertex-buffer-description-count SDL_GPUVertexBufferDescription)
-                                                                        (ftype-free vertex-buffer-descriptions-fptr)]
-                                  [vertex-attributes-fptr               (ftype-calloc vertex-attribute-count SDL_GPUVertexAttribute)
-                                                                        (ftype-free vertex-attributes-fptr)]
-                                  [color-target-descriptions-fptr       (ftype-calloc 1 SDL_GPUColorTargetDescription)
-                                                                        (ftype-free color-target-descriptions-fptr)]
-                                  [vertex-shader                        (let/defer ([create-info-fptr (ftype-calloc SDL_GPUShaderCreateInfo)
-                                                                                                      (ftype-free create-info-fptr)]
-                                                                                    [entry-point-fptr (ftype-string->char*/null "main")
-                                                                                                      (ftype-free entry-point-fptr)])
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (code_size)            create-info-fptr (bytevector-length vertex-shader-code))
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (code)                 create-info-fptr (make-ftype-pointer unsigned-8 (object->reference-address vertex-shader-code)))
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (entrypoint)           create-info-fptr entry-point-fptr)
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (format)               create-info-fptr SDL_GPU_SHADERFORMAT_SPIRV)
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (stage)                create-info-fptr SDL_GPU_SHADERSTAGE_VERTEX)
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (num_samplers)         create-info-fptr 0)
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (num_storage_textures) create-info-fptr 0)
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (num_storage_buffers)  create-info-fptr 0)
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (num_uniform_buffers)  create-info-fptr 0)
-                                                                          (SDL_CreateGPUShader (cdr window/device) create-info-fptr))
-                                                                        (SDL_ReleaseGPUShader (cdr window/device) vertex-shader)]
-                                  [fragment-shader                      (let/defer ([create-info-fptr (ftype-calloc SDL_GPUShaderCreateInfo)
-                                                                                                      (ftype-free create-info-fptr)]
-                                                                                    [entry-point-fptr (ftype-string->char*/null "main")
-                                                                                                      (ftype-free entry-point-fptr)])
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (code_size)            create-info-fptr (bytevector-length fragment-shader-code))
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (code)                 create-info-fptr (make-ftype-pointer unsigned-8 (object->reference-address fragment-shader-code)))
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (entrypoint)           create-info-fptr entry-point-fptr)
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (format)               create-info-fptr SDL_GPU_SHADERFORMAT_SPIRV)
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (stage)                create-info-fptr SDL_GPU_SHADERSTAGE_FRAGMENT)
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (num_samplers)         create-info-fptr 0)
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (num_storage_textures) create-info-fptr 0)
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (num_storage_buffers)  create-info-fptr 0)
-                                                                          (ftype-set! SDL_GPUShaderCreateInfo (num_uniform_buffers)  create-info-fptr 0)
-                                                                          (SDL_CreateGPUShader (cdr window/device) create-info-fptr))
-                                                                        (SDL_ReleaseGPUShader (cdr window/device) fragment-shader)]
-                                  [create-info-fptr                     (ftype-calloc SDL_GPUGraphicsPipelineCreateInfo)
-                                                                        (ftype-free create-info-fptr)])
-                        (ftype-set! SDL_GPUVertexBufferDescription (slot)       vertex-buffer-descriptions-fptr 0 (gpu-buffer-description-slot  vertex-buffer-description))
-                        (ftype-set! SDL_GPUVertexBufferDescription (pitch)      vertex-buffer-descriptions-fptr 0 (gpu-buffer-description-pitch vertex-buffer-description))
-                        (ftype-set! SDL_GPUVertexBufferDescription (input_rate) vertex-buffer-descriptions-fptr 0 SDL_GPU_VERTEXINPUTRATE_VERTEX)
-                        (when instance-buffer-description
-                          (ftype-set! SDL_GPUVertexBufferDescription (slot)       vertex-buffer-descriptions-fptr 1 (gpu-buffer-description-slot  instance-buffer-description))
-                          (ftype-set! SDL_GPUVertexBufferDescription (pitch)      vertex-buffer-descriptions-fptr 1 (gpu-buffer-description-pitch instance-buffer-description))
-                          (ftype-set! SDL_GPUVertexBufferDescription (input_rate) vertex-buffer-descriptions-fptr 1 SDL_GPU_VERTEXINPUTRATE_INSTANCE))
-                        (do ([i 0 (add1 i)]
-                             [attributes (gpu-buffer-description-attributes vertex-buffer-description) (cdr attributes)]
-                             [offset 0 (+ offset (attribute-size (car attributes)))])
-                            ((null? attributes)
-                              (when instance-buffer-description
-                                (do ([i i (add1 i)]
-                                     [attributes (gpu-buffer-description-attributes instance-buffer-description) (cdr attributes)]
-                                     [offset 0 (+ offset (attribute-size (car attributes)))])
-                                    ((null? attributes) (assert (= i vertex-attribute-count)))
-                                  (ftype-set! SDL_GPUVertexAttribute (location)    vertex-attributes-fptr i i)
-                                  (ftype-set! SDL_GPUVertexAttribute (buffer_slot) vertex-attributes-fptr i (gpu-buffer-description-slot instance-buffer-description))
-                                  (ftype-set! SDL_GPUVertexAttribute (offset)      vertex-attributes-fptr i offset)
-                                  (ftype-set! SDL_GPUVertexAttribute (format)      vertex-attributes-fptr i
-                                    (case (car attributes)
-                                      [float SDL_GPU_VERTEXELEMENTFORMAT_FLOAT]
-                                      [vec2  SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2]
-                                      [vec3  SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3]
-                                      [vec4  SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4]
-                                      [else (assert-unreachable)])))))
-                          (ftype-set! SDL_GPUVertexAttribute (location)    vertex-attributes-fptr i i)
-                          (ftype-set! SDL_GPUVertexAttribute (buffer_slot) vertex-attributes-fptr i (gpu-buffer-description-slot vertex-buffer-description))
-                          (ftype-set! SDL_GPUVertexAttribute (offset)      vertex-attributes-fptr i offset)
-                          (ftype-set! SDL_GPUVertexAttribute (format)      vertex-attributes-fptr i
-                            (case (car attributes)
-                              [float SDL_GPU_VERTEXELEMENTFORMAT_FLOAT]
-                              [vec2  SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2]
-                              [vec3  SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3]
-                              [vec4  SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4]
-                              [else (assert-unreachable)])))
-                        (ftype-set! SDL_GPUColorTargetDescription (format)                              color-target-descriptions-fptr 0 (SDL_GetGPUSwapchainTextureFormat (cdr window/device) (car window/device)))
-                        (ftype-set! SDL_GPUColorTargetDescription (blend_state src_color_blendfactor)   color-target-descriptions-fptr 0 SDL_GPU_BLENDFACTOR_SRC_ALPHA)
-                        (ftype-set! SDL_GPUColorTargetDescription (blend_state dst_color_blendfactor)   color-target-descriptions-fptr 0 SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA)
-                        (ftype-set! SDL_GPUColorTargetDescription (blend_state color_blend_op)          color-target-descriptions-fptr 0 SDL_GPU_BLENDOP_ADD)
-                        (ftype-set! SDL_GPUColorTargetDescription (blend_state src_alpha_blendfactor)   color-target-descriptions-fptr 0 SDL_GPU_BLENDFACTOR_ONE)
-                        (ftype-set! SDL_GPUColorTargetDescription (blend_state dst_alpha_blendfactor)   color-target-descriptions-fptr 0 SDL_GPU_BLENDFACTOR_ZERO)
-                        (ftype-set! SDL_GPUColorTargetDescription (blend_state alpha_blend_op)          color-target-descriptions-fptr 0 SDL_GPU_BLENDOP_ADD)
-                        (ftype-set! SDL_GPUColorTargetDescription (blend_state color_write_mask r)      color-target-descriptions-fptr 0 0)
-                        (ftype-set! SDL_GPUColorTargetDescription (blend_state color_write_mask g)      color-target-descriptions-fptr 0 0)
-                        (ftype-set! SDL_GPUColorTargetDescription (blend_state color_write_mask b)      color-target-descriptions-fptr 0 0)
-                        (ftype-set! SDL_GPUColorTargetDescription (blend_state color_write_mask a)      color-target-descriptions-fptr 0 0)
-                        (ftype-set! SDL_GPUColorTargetDescription (blend_state enable_blend)            color-target-descriptions-fptr 0 0)
-                        (ftype-set! SDL_GPUColorTargetDescription (blend_state enable_color_write_mask) color-target-descriptions-fptr 0 0)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (vertex_shader)                                         create-info-fptr vertex-shader)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (fragment_shader)                                       create-info-fptr fragment-shader)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (vertex_input_state vertex_buffer_descriptions)         create-info-fptr vertex-buffer-descriptions-fptr)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (vertex_input_state num_vertex_buffers)                 create-info-fptr vertex-buffer-description-count)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (vertex_input_state vertex_attributes)                  create-info-fptr vertex-attributes-fptr)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (vertex_input_state num_vertex_attributes)              create-info-fptr vertex-attribute-count)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (primitive_type)                                        create-info-fptr SDL_GPU_PRIMITIVETYPE_TRIANGLELIST)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (rasterizer_state fill_mode)                            create-info-fptr SDL_GPU_FILLMODE_FILL)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (rasterizer_state cull_mode)                            create-info-fptr SDL_GPU_CULLMODE_NONE)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (rasterizer_state front_face)                           create-info-fptr SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (rasterizer_state depth_bias_constant_factor)           create-info-fptr 0.0)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (rasterizer_state depth_bias_clamp)                     create-info-fptr 1.0)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (rasterizer_state enable_depth_bias)                    create-info-fptr 0)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (rasterizer_state enable_depth_clip)                    create-info-fptr 0)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (multisample_state sample_count)                        create-info-fptr SDL_GPU_SAMPLECOUNT_1)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (multisample_state enable_alpha_to_coverage)            create-info-fptr 0)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state compare_op)                        create-info-fptr SDL_GPU_COMPAREOP_INVALID)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state back_stencil_state fail_op)        create-info-fptr SDL_GPU_STENCILOP_INVALID)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state back_stencil_state pass_op)        create-info-fptr SDL_GPU_STENCILOP_INVALID)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state back_stencil_state depth_fail_op)  create-info-fptr SDL_GPU_STENCILOP_INVALID)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state back_stencil_state compare_op)     create-info-fptr SDL_GPU_COMPAREOP_INVALID)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state front_stencil_state fail_op)       create-info-fptr SDL_GPU_STENCILOP_INVALID)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state front_stencil_state pass_op)       create-info-fptr SDL_GPU_STENCILOP_INVALID)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state front_stencil_state depth_fail_op) create-info-fptr SDL_GPU_STENCILOP_INVALID)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state front_stencil_state compare_op)    create-info-fptr SDL_GPU_COMPAREOP_INVALID)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state compare_mask)                      create-info-fptr #b00000000)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state write_mask)                        create-info-fptr #b00000000)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state enable_depth_test)                 create-info-fptr 0)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state enable_depth_write)                create-info-fptr 0)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state enable_stencil_test)               create-info-fptr 0)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (target_info color_target_descriptions)                 create-info-fptr color-target-descriptions-fptr)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (target_info num_color_targets)                         create-info-fptr 1)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (target_info depth_stencil_format)                      create-info-fptr SDL_GPU_TEXTUREFORMAT_D32_FLOAT)
-                        (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (target_info has_depth_stencil_target)                  create-info-fptr 0)
-                        (let ([handle (or (ftype-null->false (SDL_CreateGPUGraphicsPipeline (cdr window/device) create-info-fptr))
-                                          (error 'gpu-graphics-pipeline "unable to create gpu graphics pipeline"))])
-                          ((new (delay (SDL_ReleaseGPUGraphicsPipeline (cdr window/device) handle))) handle)))))))]
+                      (let*/critical-defer ([vertex-buffer-descriptions-fptr      (ftype-calloc vertex-buffer-description-count SDL_GPUVertexBufferDescription)
+                                                                                  (ftype-free vertex-buffer-descriptions-fptr)]
+                                            [vertex-attributes-fptr               (ftype-calloc vertex-attribute-count SDL_GPUVertexAttribute)
+                                                                                  (ftype-free vertex-attributes-fptr)]
+                                            [color-target-descriptions-fptr       (ftype-calloc 1 SDL_GPUColorTargetDescription)
+                                                                                  (ftype-free color-target-descriptions-fptr)]
+                                            [vertex-shader                        (let*/critical-defer ([create-info-fptr (ftype-calloc SDL_GPUShaderCreateInfo)
+                                                                                                                          (ftype-free create-info-fptr)]
+                                                                                                        [entry-point-fptr (ftype-string->char*/null "main")
+                                                                                                                          (ftype-free entry-point-fptr)])
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (code_size)            create-info-fptr (bytevector-length vertex-shader-code))
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (code)                 create-info-fptr (make-ftype-pointer unsigned-8 (object->reference-address vertex-shader-code)))
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (entrypoint)           create-info-fptr entry-point-fptr)
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (format)               create-info-fptr SDL_GPU_SHADERFORMAT_SPIRV)
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (stage)                create-info-fptr SDL_GPU_SHADERSTAGE_VERTEX)
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (num_samplers)         create-info-fptr 0)
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (num_storage_textures) create-info-fptr 0)
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (num_storage_buffers)  create-info-fptr 0)
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (num_uniform_buffers)  create-info-fptr 0)
+                                                                                    (SDL_CreateGPUShader (cdr window/device) create-info-fptr))
+                                                                                  (SDL_ReleaseGPUShader (cdr window/device) vertex-shader)]
+                                            [fragment-shader                      (let*/critical-defer ([create-info-fptr (ftype-calloc SDL_GPUShaderCreateInfo)
+                                                                                                                          (ftype-free create-info-fptr)]
+                                                                                                        [entry-point-fptr (ftype-string->char*/null "main")
+                                                                                                                          (ftype-free entry-point-fptr)])
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (code_size)            create-info-fptr (bytevector-length fragment-shader-code))
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (code)                 create-info-fptr (make-ftype-pointer unsigned-8 (object->reference-address fragment-shader-code)))
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (entrypoint)           create-info-fptr entry-point-fptr)
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (format)               create-info-fptr SDL_GPU_SHADERFORMAT_SPIRV)
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (stage)                create-info-fptr SDL_GPU_SHADERSTAGE_FRAGMENT)
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (num_samplers)         create-info-fptr 0)
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (num_storage_textures) create-info-fptr 0)
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (num_storage_buffers)  create-info-fptr 0)
+                                                                                    (ftype-set! SDL_GPUShaderCreateInfo (num_uniform_buffers)  create-info-fptr 0)
+                                                                                    (SDL_CreateGPUShader (cdr window/device) create-info-fptr))
+                                                                                  (SDL_ReleaseGPUShader (cdr window/device) fragment-shader)]
+                                            [create-info-fptr                     (ftype-calloc SDL_GPUGraphicsPipelineCreateInfo)
+                                                                                  (ftype-free create-info-fptr)])
+                                  (ftype-set! SDL_GPUVertexBufferDescription (slot)       vertex-buffer-descriptions-fptr 0 (gpu-buffer-description-slot  vertex-buffer-description))
+                                  (ftype-set! SDL_GPUVertexBufferDescription (pitch)      vertex-buffer-descriptions-fptr 0 (gpu-buffer-description-pitch vertex-buffer-description))
+                                  (ftype-set! SDL_GPUVertexBufferDescription (input_rate) vertex-buffer-descriptions-fptr 0 SDL_GPU_VERTEXINPUTRATE_VERTEX)
+                                  (when instance-buffer-description
+                                    (ftype-set! SDL_GPUVertexBufferDescription (slot)       vertex-buffer-descriptions-fptr 1 (gpu-buffer-description-slot  instance-buffer-description))
+                                    (ftype-set! SDL_GPUVertexBufferDescription (pitch)      vertex-buffer-descriptions-fptr 1 (gpu-buffer-description-pitch instance-buffer-description))
+                                    (ftype-set! SDL_GPUVertexBufferDescription (input_rate) vertex-buffer-descriptions-fptr 1 SDL_GPU_VERTEXINPUTRATE_INSTANCE))
+                                  (do ([i 0 (add1 i)]
+                                      [attributes (gpu-buffer-description-attributes vertex-buffer-description) (cdr attributes)]
+                                      [offset 0 (+ offset (attribute-size (car attributes)))])
+                                      ((null? attributes)
+                                        (when instance-buffer-description
+                                          (do ([i i (add1 i)]
+                                              [attributes (gpu-buffer-description-attributes instance-buffer-description) (cdr attributes)]
+                                              [offset 0 (+ offset (attribute-size (car attributes)))])
+                                              ((null? attributes) (assert (= i vertex-attribute-count)))
+                                            (ftype-set! SDL_GPUVertexAttribute (location)    vertex-attributes-fptr i i)
+                                            (ftype-set! SDL_GPUVertexAttribute (buffer_slot) vertex-attributes-fptr i (gpu-buffer-description-slot instance-buffer-description))
+                                            (ftype-set! SDL_GPUVertexAttribute (offset)      vertex-attributes-fptr i offset)
+                                            (ftype-set! SDL_GPUVertexAttribute (format)      vertex-attributes-fptr i
+                                              (case (car attributes)
+                                                [float SDL_GPU_VERTEXELEMENTFORMAT_FLOAT]
+                                                [vec2  SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2]
+                                                [vec3  SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3]
+                                                [vec4  SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4]
+                                                [else (assert-unreachable)])))))
+                                    (ftype-set! SDL_GPUVertexAttribute (location)    vertex-attributes-fptr i i)
+                                    (ftype-set! SDL_GPUVertexAttribute (buffer_slot) vertex-attributes-fptr i (gpu-buffer-description-slot vertex-buffer-description))
+                                    (ftype-set! SDL_GPUVertexAttribute (offset)      vertex-attributes-fptr i offset)
+                                    (ftype-set! SDL_GPUVertexAttribute (format)      vertex-attributes-fptr i
+                                      (case (car attributes)
+                                        [float SDL_GPU_VERTEXELEMENTFORMAT_FLOAT]
+                                        [vec2  SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2]
+                                        [vec3  SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3]
+                                        [vec4  SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4]
+                                        [else (assert-unreachable)])))
+                                  (ftype-set! SDL_GPUColorTargetDescription (format)                              color-target-descriptions-fptr 0 (SDL_GetGPUSwapchainTextureFormat (cdr window/device) (car window/device)))
+                                  (ftype-set! SDL_GPUColorTargetDescription (blend_state src_color_blendfactor)   color-target-descriptions-fptr 0 SDL_GPU_BLENDFACTOR_SRC_ALPHA)
+                                  (ftype-set! SDL_GPUColorTargetDescription (blend_state dst_color_blendfactor)   color-target-descriptions-fptr 0 SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA)
+                                  (ftype-set! SDL_GPUColorTargetDescription (blend_state color_blend_op)          color-target-descriptions-fptr 0 SDL_GPU_BLENDOP_ADD)
+                                  (ftype-set! SDL_GPUColorTargetDescription (blend_state src_alpha_blendfactor)   color-target-descriptions-fptr 0 SDL_GPU_BLENDFACTOR_ONE)
+                                  (ftype-set! SDL_GPUColorTargetDescription (blend_state dst_alpha_blendfactor)   color-target-descriptions-fptr 0 SDL_GPU_BLENDFACTOR_ZERO)
+                                  (ftype-set! SDL_GPUColorTargetDescription (blend_state alpha_blend_op)          color-target-descriptions-fptr 0 SDL_GPU_BLENDOP_ADD)
+                                  (ftype-set! SDL_GPUColorTargetDescription (blend_state color_write_mask r)      color-target-descriptions-fptr 0 0)
+                                  (ftype-set! SDL_GPUColorTargetDescription (blend_state color_write_mask g)      color-target-descriptions-fptr 0 0)
+                                  (ftype-set! SDL_GPUColorTargetDescription (blend_state color_write_mask b)      color-target-descriptions-fptr 0 0)
+                                  (ftype-set! SDL_GPUColorTargetDescription (blend_state color_write_mask a)      color-target-descriptions-fptr 0 0)
+                                  (ftype-set! SDL_GPUColorTargetDescription (blend_state enable_blend)            color-target-descriptions-fptr 0 0)
+                                  (ftype-set! SDL_GPUColorTargetDescription (blend_state enable_color_write_mask) color-target-descriptions-fptr 0 0)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (vertex_shader)                                         create-info-fptr vertex-shader)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (fragment_shader)                                       create-info-fptr fragment-shader)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (vertex_input_state vertex_buffer_descriptions)         create-info-fptr vertex-buffer-descriptions-fptr)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (vertex_input_state num_vertex_buffers)                 create-info-fptr vertex-buffer-description-count)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (vertex_input_state vertex_attributes)                  create-info-fptr vertex-attributes-fptr)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (vertex_input_state num_vertex_attributes)              create-info-fptr vertex-attribute-count)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (primitive_type)                                        create-info-fptr SDL_GPU_PRIMITIVETYPE_TRIANGLELIST)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (rasterizer_state fill_mode)                            create-info-fptr SDL_GPU_FILLMODE_FILL)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (rasterizer_state cull_mode)                            create-info-fptr SDL_GPU_CULLMODE_NONE)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (rasterizer_state front_face)                           create-info-fptr SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (rasterizer_state depth_bias_constant_factor)           create-info-fptr 0.0)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (rasterizer_state depth_bias_clamp)                     create-info-fptr 1.0)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (rasterizer_state enable_depth_bias)                    create-info-fptr 0)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (rasterizer_state enable_depth_clip)                    create-info-fptr 0)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (multisample_state sample_count)                        create-info-fptr SDL_GPU_SAMPLECOUNT_1)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (multisample_state enable_alpha_to_coverage)            create-info-fptr 0)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state compare_op)                        create-info-fptr SDL_GPU_COMPAREOP_INVALID)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state back_stencil_state fail_op)        create-info-fptr SDL_GPU_STENCILOP_INVALID)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state back_stencil_state pass_op)        create-info-fptr SDL_GPU_STENCILOP_INVALID)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state back_stencil_state depth_fail_op)  create-info-fptr SDL_GPU_STENCILOP_INVALID)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state back_stencil_state compare_op)     create-info-fptr SDL_GPU_COMPAREOP_INVALID)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state front_stencil_state fail_op)       create-info-fptr SDL_GPU_STENCILOP_INVALID)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state front_stencil_state pass_op)       create-info-fptr SDL_GPU_STENCILOP_INVALID)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state front_stencil_state depth_fail_op) create-info-fptr SDL_GPU_STENCILOP_INVALID)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state front_stencil_state compare_op)    create-info-fptr SDL_GPU_COMPAREOP_INVALID)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state compare_mask)                      create-info-fptr #b00000000)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state write_mask)                        create-info-fptr #b00000000)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state enable_depth_test)                 create-info-fptr 0)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state enable_depth_write)                create-info-fptr 0)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (depth_stencil_state enable_stencil_test)               create-info-fptr 0)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (target_info color_target_descriptions)                 create-info-fptr color-target-descriptions-fptr)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (target_info num_color_targets)                         create-info-fptr 1)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (target_info depth_stencil_format)                      create-info-fptr SDL_GPU_TEXTUREFORMAT_D32_FLOAT)
+                                  (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (target_info has_depth_stencil_target)                  create-info-fptr 0)
+                                  (let ([handle (or (ftype-null->false (SDL_CreateGPUGraphicsPipeline (cdr window/device) create-info-fptr))
+                                                    (error 'gpu-graphics-pipeline "unable to create gpu graphics pipeline"))])
+                                    ((new (delay (SDL_ReleaseGPUGraphicsPipeline (cdr window/device) handle))) handle)))))))]
     [opaque #t])
 
   (load-sdl3-shared-object)
