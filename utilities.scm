@@ -181,13 +181,19 @@
                   (lambda (code)
                     (syntax-case code ()
                       [id (identifier? #'id) #'implementation]
-                      [(set! id _) (syntax-violation 'f "may not be redefined" code #'id)]
+                      [(m id _) (free-identifier=? #'m #'set!) (syntax-violation 'f "may not be redefined" code #'id)]
                       [(_ argument* (... ...))
                         (let ([keywords/positions '#,(map (lambda (kw/position/value) (cons (car kw/position/value) (cadr kw/position/value))) kws/positions/values)]
                               [positions/values (map (lambda (position/datum) (cons (car position/datum) (datum->syntax #'f (cdr position/datum)))) '#,(map cdr kws/positions/values))])
                           (let-values ([(arguments positions/values) (arguments->positional-arguments-and-positions/values 'f keywords/positions positions/values #'(argument* (... ...)))])
                             #`(implementation
                                 #,@(let loop ([arguments arguments] [position 0] [acc '()])
-                                      (cond [(null? arguments) (reverse acc)]
+                                      (cond [(= position #,(length #'(formal* ...))) (reverse acc)]
                                             [(assq position positions/values) => (lambda (position/value) (loop arguments (add1 position) (cons (cdr position/value) acc)))]
+                                            [(null? arguments)
+                                              (syntax-violation 'f
+                                                (format "expected ~r positional argument~:p but got ~r"
+                                                  #,(- (length params) (length kws/positions/values))
+                                                  position)
+                                                code)]
                                             [else (loop (cdr arguments) (add1 position) (cons (car arguments) acc))])))))]))))))])))
