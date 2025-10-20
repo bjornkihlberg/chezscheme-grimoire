@@ -83,10 +83,12 @@
 
   (export (rename [make-gpu-graphics-pipeline gpu-graphics-pipeline])
           gpu-graphics-pipeline?
-          gpu-graphics-pipeline-handle)
+          gpu-graphics-pipeline-handle
+          gpu-graphics-pipeline-vertex-buffer-slot
+          gpu-graphics-pipeline-instance-buffer-slot)
   (define-record-type gpu-graphics-pipeline
     [parent resource]
-    [fields handle]
+    [fields handle vertex-buffer-slot instance-buffer-slot]
     [protocol (lambda (new)
                 (lambda (vertex-shader-code fragment-shader-code . kwargs)
                   (let ([window/device   (or (window/device) (error 'gpu-graphics-pipeline "GPU device has not been initialized"))]
@@ -219,7 +221,10 @@
                                   (ftype-set! SDL_GPUGraphicsPipelineCreateInfo (target_info has_depth_stencil_target)                  create-info-fptr 0)
                                   (let ([handle (or (ftype-null->false (SDL_CreateGPUGraphicsPipeline (cdr window/device) create-info-fptr))
                                                     (error 'gpu-graphics-pipeline "unable to create gpu graphics pipeline"))])
-                                    ((new (delay (SDL_ReleaseGPUGraphicsPipeline (cdr window/device) handle))) handle)))))))]
+                                    ((new (delay (SDL_ReleaseGPUGraphicsPipeline (cdr window/device) handle)))
+                                      handle
+                                      (gpu-buffer-description-slot vertex-buffer-description)
+                                      (and instance-buffer-description (gpu-buffer-description-slot instance-buffer-description)))))))))]
     [opaque #t])
 
   (export (rename [make-gpu-transfer-buffer gpu-transfer-buffer])
@@ -250,6 +255,16 @@
                           (let ([handle (or (ftype-null->false (SDL_CreateGPUTransferBuffer (cdr window/device) create-info-fptr))
                                             (error 'gpu-transfer-buffer "unable to create gpu transfer buffer"))])
                             ((new (delay (SDL_ReleaseGPUTransferBuffer (cdr window/device) handle))) handle size usage))))])))])
+
+  (export with-transfer-buffer-mapping)
+  (define (with-transfer-buffer-mapping buffer f)
+    (unless (gpu-transfer-buffer? buffer) (errorf 'with-transfer-buffer-mapping "expected (gpu-transfer-buffer? buffer) but got ~s" buffer))
+    (let ([window/device (or (window/device) (error 'gpu-transfer-buffer "GPU device has not been initialized"))])
+      (let*/critical-defer ([ptr  (SDL_MapGPUTransferBuffer   (cdr window/device) (gpu-transfer-buffer-handle buffer) 0)
+                                  (SDL_UnmapGPUTransferBuffer (cdr window/device) (gpu-transfer-buffer-handle buffer))])
+        (if (zero? ptr)
+            (error 'with-transfer-buffer-mapping "unable to map transfer buffer")
+            (f ptr)))))
 
   (load-sdl3-shared-object)
 
