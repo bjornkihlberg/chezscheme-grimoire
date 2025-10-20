@@ -7,7 +7,8 @@
           (resource)
           (sdl3 ffi)
           (utilities)
-          (ffi))
+          (ffi)
+          (dbg))
 
   (define window/device (make-parameter #f))
 
@@ -19,7 +20,9 @@
                                   [window                                       (SDL_CreateWindow title width height SDL_WINDOW_VULKAN)
                                                                                 (SDL_DestroyWindow window)]
                                   [device                                       (SDL_CreateGPUDevice SDL_GPU_SHADERFORMAT_SPIRV 1 "vulkan")
-                                                                                (SDL_DestroyGPUDevice device)]
+                                                                                (if (zero? (SDL_WaitForGPUIdle device))
+                                                                                    (error 'with-window "unable to wait for gpu idle")
+                                                                                    (SDL_DestroyGPUDevice device))]
                                   [(SDL_ClaimWindowForGPUDevice device window)  (SDL_ReleaseWindowFromGPUDevice device window)])
               (parameterize ([window/device (cons window device)])
                 (f)))]))
@@ -53,7 +56,7 @@
                               (let ([handle (or (ftype-null->false (SDL_CreateGPUBuffer (cdr window/device) create-info-fptr))
                                                 (error 'gpu-buffer "unable to create buffer"))])
                                 ((new (delay (SDL_ReleaseGPUBuffer (cdr window/device) handle))) handle type size))))]
-                        [else (error 'gpu-buffer "GPU device has not been initialized")])))])
+                        [else (error 'gpu-buffer "gpu device has not been initialized")])))])
 
   (define attribute-enum-set (make-enumeration '(float vec2 vec3 vec4)))
 
@@ -91,7 +94,7 @@
     [fields handle vertex-buffer-slot instance-buffer-slot]
     [protocol (lambda (new)
                 (lambda (vertex-shader-code fragment-shader-code . kwargs)
-                  (let ([window/device   (or (window/device) (error 'gpu-graphics-pipeline "GPU device has not been initialized"))]
+                  (let ([window/device   (or (window/device) (error 'gpu-graphics-pipeline "gpu device has not been initialized"))]
                         [vertex-buffer-description   (cond [(assq 'vertex-buffer-description   kwargs) => cdr] [else (error 'gpu-graphics-pipeline "missing kwarg 'vertex-buffer-description")])]
                         [instance-buffer-description (cond [(assq 'instance-buffer-description kwargs) => cdr] [else #f])])
                     (unless (gpu-buffer-description? vertex-buffer-description) (errorf 'gpu-graphics-pipeline "expected (gpu-buffer-description? vertex-buffer-description) but got ~s" vertex-buffer-description))
@@ -243,7 +246,7 @@
                       (unless (fixnum? size) (errorf 'gpu-transfer-buffer "expected (fixnum? size) but got ~s" size))
                       (unless (fxpositive? size) (errorf 'gpu-transfer-buffer "expected (fxpositive? size) but got ~s" size))
                       (unless (memq usage '(download upload)) (errorf 'gpu-transfer-buffer "expected (memq usage '(download upload)) but got ~s" usage))
-                      (let ([window/device (or (window/device) (error 'gpu-transfer-buffer "GPU device has not been initialized"))])
+                      (let ([window/device (or (window/device) (error 'gpu-transfer-buffer "gpu device has not been initialized"))])
                         (let*/critical-defer ([create-info-fptr (ftype-calloc SDL_GPUTransferBufferCreateInfo)
                                                                 (ftype-free create-info-fptr)])
                           (ftype-set! SDL_GPUTransferBufferCreateInfo (size)  create-info-fptr size)
@@ -259,13 +262,94 @@
   (export with-transfer-buffer-mapping)
   (define (with-transfer-buffer-mapping buffer f)
     (unless (gpu-transfer-buffer? buffer) (errorf 'with-transfer-buffer-mapping "expected (gpu-transfer-buffer? buffer) but got ~s" buffer))
-    (let ([window/device (or (window/device) (error 'gpu-transfer-buffer "GPU device has not been initialized"))])
+    (let ([window/device (or (window/device) (error 'gpu-transfer-buffer "gpu device has not been initialized"))])
       (let*/critical-defer ([ptr  (SDL_MapGPUTransferBuffer   (cdr window/device) (gpu-transfer-buffer-handle buffer) 0)
                                   (SDL_UnmapGPUTransferBuffer (cdr window/device) (gpu-transfer-buffer-handle buffer))])
         (if (zero? ptr)
             (error 'with-transfer-buffer-mapping "unable to map transfer buffer")
             (f ptr)))))
 
+  (define current-command-buffer (make-parameter #f))
+
+  (export with-async-command-buffer)
+  (define (with-async-command-buffer thunk)
+    (when (current-command-buffer) (error 'with-async-command-buffer "cannot be invoked within the context of an existing command buffer"))
+    (let ([device (cdr (or (window/device) (error 'with-async-command-buffer "gpu device has not been initialized")))])
+      (let*/critical-defer ([command-buffer (or (ftype-null->false (SDL_AcquireGPUCommandBuffer device))
+                                                (error 'with-async-command-buffer "unable to acquire gpu command buffer"))
+                                            (and  (zero? (SDL_SubmitGPUCommandBuffer command-buffer))
+                                                  (error 'with-async-command-buffer "unable to submit gpu command buffer"))])
+        (parameterize ([current-command-buffer command-buffer])
+          (thunk)))))
+
+  (export with-command-buffer/fence)
+  (define (with-command-buffer/fence thunk)
+    (when (current-command-buffer) (error 'with-command-buffer/fence "cannot be invoked within the context of an existing command buffer"))
+    (let ([device (cdr (or (window/device) (error 'with-command-buffer/fence "gpu device has not been initialized")))])
+      (parameterize ([current-command-buffer  (or (ftype-null->false (SDL_AcquireGPUCommandBuffer device))
+                                                  (error 'with-command-buffer/fence "unable to acquire gpu command buffer"))])
+          (thunk)
+          (let ([boxed-handle (box  (or (ftype-null->false (SDL_SubmitGPUCommandBufferAndAcquireFence (current-command-buffer)))
+                                        (error 'with-command-buffer/fence "unable to submit gpu command buffer and acquire fence")))])
+            (make-gpu-fence (delay (let ([handle (unbox boxed-handle)]) (when handle (set-box! boxed-handle #f) (SDL_ReleaseGPUFence (cdr (assert (window/device))) handle))))
+                            boxed-handle)))))
+
+  (export gpu-fence?)
+  (define-record-type gpu-fence
+    [parent resource]
+    [fields boxed-handle]
+    [opaque #t])
+
+  (export await-all-gpu-fences)
+  (define (await-all-gpu-fences fence . fences)
+    (for-each
+      (lambda (fence) (unless (gpu-fence? fence) (errorf 'await-all-gpu-fences "expected (gpu-fence? fence) but got ~s" fence)))
+      (cons fence fences))
+    (let ([device (cdr (or (window/device) (error 'await-all-gpu-fences "gpu device has not been initialized")))])
+      (let*  ([handles (map (lambda (fence) (or (unbox (gpu-fence-boxed-handle fence)) (errorf 'await-all-gpu-fences "~s is released" fence))) (cons fence fences))]
+              [n (length handles)])
+        (use ([fences-fptr (ftype-alloc n SDL_GPUFence*)])
+          (do ([i 0 (add1 i)] [handles handles (cdr handles)])
+              ((null? handles)
+                (assert (= i n))
+                (when (zero? (SDL_WaitForGPUFences device 1 fences-fptr n)) (error 'await-all-gpu-fences "unable to await gpu fences")))
+            (ftype-set! SDL_GPUFence* () fences-fptr i (car handles)))))))
+
+  (define current-copy-pass (make-parameter #f))
+
+  (export with-copy-pass)
+  (define (with-copy-pass thunk)
+    (when (current-copy-pass) (error 'with-copy-pass "cannot be invoked within the context of an existing copy pass"))
+    (let ([command-buffer (or (current-command-buffer) (error 'with-copy-pass "no gpu command buffer context"))])
+      (let/defer ([copy-pass  (SDL_BeginGPUCopyPass command-buffer)
+                              (SDL_EndGPUCopyPass copy-pass)])
+        (parameterize ([current-copy-pass copy-pass])
+          (thunk)))))
+
+  (export upload-to-gpu-buffer)
+  (define/kwargs (upload-to-gpu-buffer transfer-buffer buffer
+                    [#:source-offset src-offset 0]
+                    [#:destination-offset dst-offset 0]
+                    [#:size size #f])
+    (unless (gpu-transfer-buffer? transfer-buffer) (errorf 'upload-to-gpu-buffer "expected (gpu-transfer-buffer? transfer-buffer) but got ~s" transfer-buffer))
+    (unless (gpu-buffer? buffer) (errorf 'upload-to-gpu-buffer "expected (gpu-buffer? buffer) but got ~s" buffer))
+    (unless (and (integer? src-offset) (exact? src-offset)) (errorf 'upload-to-gpu-buffer "expected (and (integer? src-offset) (exact? src-offset)) but got ~s" src-offset))
+    (unless (<= 0 src-offset (sub1 (gpu-transfer-buffer-size transfer-buffer))) (error 'upload-to-gpu-buffer "expected (<= 0 src-offset (sub1 (gpu-transfer-buffer-size transfer-buffer)))"))
+    (unless (and (integer? dst-offset) (exact? dst-offset)) (errorf 'upload-to-gpu-buffer "expected (and (integer? dst-offset) (exact? dst-offset)) but got ~s" dst-offset))
+    (unless (<= 0 dst-offset (sub1 (gpu-buffer-size buffer))) (error 'upload-to-gpu-buffer "expected (<= 0 dst-offset (sub1 (gpu-buffer-size buffer)))"))
+    (let ([size (or size (min (- (gpu-transfer-buffer-size transfer-buffer) src-offset) (- (gpu-buffer-size buffer) dst-offset)))]
+          [copy-pass (or (current-copy-pass) (error 'upload-to-gpu-buffer "missing copy pass context"))])
+      (unless (and (integer? size) (exact? size) (positive? size)) (errorf 'upload-to-gpu-buffer "expected (and (integer? size) (exact? size) (positive? size)) but got ~s" size))
+      (unless (<= (+ size src-offset) (gpu-transfer-buffer-size transfer-buffer)) (error 'upload-to-gpu-buffer "expected (<= (+ size src-offset) (gpu-transfer-buffer-size transfer-buffer))"))
+      (unless (<= (+ size dst-offset) (gpu-buffer-size buffer)) (error 'upload-to-gpu-buffer "expected (<= (+ size dst-offset) (gpu-buffer-size buffer))"))
+      (use ([src-fptr (ftype-calloc SDL_GPUTransferBufferLocation)]
+            [dst-fptr (ftype-calloc SDL_GPUBufferRegion)])
+        (ftype-set! SDL_GPUTransferBufferLocation (transfer_buffer) src-fptr (gpu-transfer-buffer-handle transfer-buffer))
+        (ftype-set! SDL_GPUTransferBufferLocation (offset)          src-fptr src-offset)
+        (ftype-set! SDL_GPUBufferRegion (buffer) dst-fptr (gpu-buffer-handle buffer))
+        (ftype-set! SDL_GPUBufferRegion (offset) dst-fptr dst-offset)
+        (ftype-set! SDL_GPUBufferRegion (size)   dst-fptr size)
+        (SDL_UploadToGPUBuffer copy-pass src-fptr dst-fptr 0))))
 
   (load-sdl3-shared-object)
 
