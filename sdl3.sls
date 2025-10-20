@@ -266,6 +266,7 @@
             (error 'with-transfer-buffer-mapping "unable to map transfer buffer")
             (f ptr)))))
 
+
   (load-sdl3-shared-object)
 
   (record-writer (record-type-descriptor gpu-buffer)

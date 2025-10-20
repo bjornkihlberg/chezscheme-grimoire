@@ -14,7 +14,8 @@
           displayln-grey
           begin0
           let*/critical-defer
-          let/defer)
+          let/defer
+          define/kwargs)
 
   (import (chezscheme))
 
@@ -132,4 +133,61 @@
                 (let ([result (let/defer (clause* ...) body body* ...)])
                   release
                   result))
-            (syntax-violation 'let/defer "expected identifier but got" code #'var))])))
+            (syntax-violation 'let/defer "expected identifier but got" code #'var))]))
+
+  (meta define (keyword? x) (and (identifier? x) (gensym? (syntax->datum x))))
+
+  (meta define (formals->params-and-kws/positions/values params/kwparams)
+    (let loop ([params/kwparams params/kwparams] [args '()] [kws/positions/values '()] [position 0])
+      (if (null? params/kwparams)
+          (values (reverse args) kws/positions/values)
+          (syntax-case (car params/kwparams) ()
+            [id (identifier? #'id)
+              (if (memp (lambda (x) (free-identifier=? x #'id)) args)
+                  (syntax-violation 'define/kwargs "duplicate argument identifier" #'id)
+                  (loop (cdr params/kwparams) (cons #'id args) kws/positions/values (add1 position)))]
+            [[kw id value]
+              (cond [(not (keyword? #'kw))
+                      (syntax-violation 'define/kwargs "expected gensym identifier" #'kw)]
+                    [(assoc (symbol->string (datum kw)) kws/positions/values)
+                      (syntax-violation 'define/kwargs "duplicate keyword" #'kw)]
+                    [(not (identifier? #'id))
+                      (syntax-violation 'define/kwargs "expected identifier"#'id)]
+                    [(memp (lambda (x) (free-identifier=? x #'id)) args)
+                      (syntax-violation 'define/kwargs "duplicate argument identifier"#'id)]
+                    [else (loop (cdr params/kwparams) (cons #'id args) (cons (cons* (symbol->string (datum kw)) position #'value) kws/positions/values) (add1 position))])]
+            [else (syntax-violation 'define/kwargs "unexpected argument formal" (car params/kwparams))]))))
+
+  (meta define (arguments->positional-arguments-and-positions/values who keywords/positions positions/values arguments)
+    (let loop ([arguments arguments] [positional-arguments '()] [positions/values positions/values])
+      (cond [(null? arguments) (values (reverse positional-arguments) positions/values)]
+            [(and (keyword? (car arguments)) (assoc (symbol->string (syntax->datum (car arguments))) keywords/positions)) =>
+              (lambda (keyword/position)
+                (cond [(memp (lambda (x) (and (keyword? x) (string=? (car keyword/position) (symbol->string (syntax->datum x))))) (cdr arguments))
+                        (syntax-violation who "multiple occurences of keyword" (car arguments))]
+                      [(null? (cdr arguments))
+                        (syntax-violation who "keyword may not be last formal in procedure application" (car arguments))]
+                      [else (loop (cddr arguments) positional-arguments (cons (cons (cdr keyword/position) (cadr arguments)) positions/values))]))]
+            [else (loop (cdr arguments) (cons (car arguments) positional-arguments) positions/values)])))
+
+  (define-syntax (define/kwargs code)
+    (syntax-case code ()
+      [(_ (f formal* ...) body body* ...) (identifier? #'f)
+        (let-values ([(params kws/positions/values) (formals->params-and-kws/positions/values #'(formal* ...))])
+          #`(begin
+              (define (implementation #,@params) body body* ...)
+              (define-syntax f
+                (make-variable-transformer
+                  (lambda (code)
+                    (syntax-case code ()
+                      [id (identifier? #'id) #'implementation]
+                      [(set! id _) (syntax-violation 'f "may not be redefined" code #'id)]
+                      [(_ argument* (... ...))
+                        (let ([keywords/positions '#,(map (lambda (kw/position/value) (cons (car kw/position/value) (cadr kw/position/value))) kws/positions/values)]
+                              [positions/values (map (lambda (position/datum) (cons (car position/datum) (datum->syntax #'f (cdr position/datum)))) '#,(map cdr kws/positions/values))])
+                          (let-values ([(arguments positions/values) (arguments->positional-arguments-and-positions/values 'f keywords/positions positions/values #'(argument* (... ...)))])
+                            #`(implementation
+                                #,@(let loop ([arguments arguments] [position 0] [acc '()])
+                                      (cond [(null? arguments) (reverse acc)]
+                                            [(assq position positions/values) => (lambda (position/value) (loop arguments (add1 position) (cons (cdr position/value) acc)))]
+                                            [else (loop (cdr arguments) (add1 position) (cons (car arguments) acc))])))))]))))))])))
