@@ -14,6 +14,7 @@
           SDL_GetTicks
           SDL_CreateGPUDevice
           SDL_DestroyGPUDevice
+          SDL_WaitForGPUIdle
           SDL_ClaimWindowForGPUDevice
           SDL_ReleaseWindowFromGPUDevice
           SDL_GetWindowSizeInPixels
@@ -1208,6 +1209,9 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_DestroyGPUDevice
   (define-foreign-procedure SDL_DestroyGPUDevice ((* SDL_GPUDevice)) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_WaitForGPUIdle
+  (define-foreign-procedure SDL_WaitForGPUIdle ((* SDL_GPUDevice)) bool)
 
   ; https://wiki.libsdl.org/SDL3/SDL_ClaimWindowForGPUDevice
   (define-foreign-procedure SDL_ClaimWindowForGPUDevice ((* SDL_GPUDevice) (* SDL_Window)) bool)
