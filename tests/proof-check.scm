@@ -1,7 +1,7 @@
 #!chezscheme
 
 (import (chezscheme)
-        (dependent-types)
+        (proof-check)
         (dbg))
 
 (print-gensym 'pretty)

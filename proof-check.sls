@@ -1,6 +1,6 @@
 #!chezscheme
 
-(library (dependent-types)
+(library (proof-check)
   (export)
 
   (import (chezscheme)
