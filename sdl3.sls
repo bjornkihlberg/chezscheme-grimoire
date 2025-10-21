@@ -482,9 +482,30 @@
 
   (export bind-gpu-graphics-pipeline)
   (define (bind-gpu-graphics-pipeline graphics-pipeline)
-    (unless (gpu-graphics-pipeline? graphics-pipeline) (errorf 'with-render-pass "expected (gpu-graphics-pipeline? graphics-pipeline) but got ~s" graphics-pipeline))
-    (let ([render-pass (or (current-render-pass) (error 'with-render-pass "missing render pass context"))])
+    (unless (gpu-graphics-pipeline? graphics-pipeline) (errorf 'bind-gpu-graphics-pipeline "expected (gpu-graphics-pipeline? graphics-pipeline) but got ~s" graphics-pipeline))
+    (let ([render-pass (or (current-render-pass) (error 'bind-gpu-graphics-pipeline "missing render pass context"))])
       (SDL_BindGPUGraphicsPipeline render-pass (gpu-graphics-pipeline-handle graphics-pipeline))))
+
+  (export bind-gpu-vertex-buffers)
+  (define (bind-gpu-vertex-buffers first-slot buffer . buffers)
+    (unless (integer? first-slot) (errorf 'bind-gpu-vertex-buffers "expected (integer? first-slot) but got ~s" first-slot))
+    (unless (exact? first-slot) (errorf 'bind-gpu-vertex-buffers "expected (exact? first-slot) but got ~s" first-slot))
+    (unless (nonnegative? first-slot) (errorf 'bind-gpu-vertex-buffers "expected (nonnegative? first-slot) but got ~s" first-slot))
+    (for-each
+      (lambda (buffer)
+        (unless (pair? buffer) (errorf 'bind-gpu-vertex-buffers "expected (pair? buffer) but got ~s" buffer))
+        (unless (gpu-buffer? (car buffer)) (errorf 'bind-gpu-vertex-buffers "expected (gpu-buffer? (car buffer)) but got ~s" buffer))
+        (unless (eq? (gpu-buffer-type (car buffer)) 'vertex) (errorf 'bind-gpu-vertex-buffers "expected (eq? (gpu-buffer-type (car buffer)) 'vertex) but got ~s" buffer))
+        (unless (integer? (cdr buffer)) (errorf 'bind-gpu-vertex-buffers "expected (integer? (cdr buffer)) but got ~s" buffer))
+        (unless (exact? (cdr buffer)) (errorf 'bind-gpu-vertex-buffers "expected (exact? (cdr buffer)) but got ~s" buffer))
+        (unless (nonnegative? (cdr buffer)) (errorf 'bind-gpu-vertex-buffers "expected (nonnegative? (cdr buffer)) but got ~s" buffer)))
+      (cons buffer buffers))
+    (let ([render-pass (or (current-render-pass) (error 'bind-gpu-vertex-buffers "missing render pass context"))])
+      (use ([buffer-binding-fptr (ftype-alloc (add1 (length buffers)) SDL_GPUBufferBinding)])
+        (do ([i 0 (add1 i)] [buffers (cons buffer buffers) (cdr buffers)])
+            ((null? buffers) (SDL_BindGPUVertexBuffers render-pass first-slot buffer-binding-fptr i))
+          (ftype-set! SDL_GPUBufferBinding (buffer) buffer-binding-fptr 0 (gpu-buffer-handle (caar buffers)))
+          (ftype-set! SDL_GPUBufferBinding (offset) buffer-binding-fptr 0 (cdar buffers))))))
 
   (load-sdl3-shared-object)
 
