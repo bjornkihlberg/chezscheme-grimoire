@@ -6,7 +6,8 @@
           current-amb-generation
           amb-condition?
           on-backtrack!
-          delimit-amb)
+          delimit-amb
+          cut!)
 
   (import (chezscheme))
 
@@ -25,6 +26,8 @@
         (delay (begin (thunk) (amb-backtrack-point-0))))))
 
   (define (backtrack!) ((amb-backtrack-point)))
+
+  (define (cut!) (amb-backtrack-point terminal-backtrack))
 
   (define-syntax delimit-amb
     (syntax-rules ()
