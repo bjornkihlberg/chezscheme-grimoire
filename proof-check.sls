@@ -4,4 +4,5 @@
   (export)
 
   (import (chezscheme)
+          (proof-check core)
           (dbg)))
