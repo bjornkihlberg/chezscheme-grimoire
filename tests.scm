@@ -7,7 +7,8 @@
         "monad.spec.scm"
         "stream.spec.scm"
         "amb.spec.scm"
-        "propagator.spec.scm"))
+        "propagator.spec.scm"
+        "dependent-types.spec.scm"))
 
 (guard (e [(warning? e)
             (display "\x1b;[33m")
