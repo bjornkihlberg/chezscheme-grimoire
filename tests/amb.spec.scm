@@ -11,7 +11,7 @@
       (cons x y))
     (cons 2 5)))
 
-(amb-backtrack-point #f)
+(cut!)
 
 (assert
   (equal?
