@@ -480,6 +480,12 @@
                             (ftype-set! SDL_GPUColorTargetInfo (load_op)       color-target-info-fptr i (gpu-color-target-info-load-operation color-target-info))
                             (ftype-set! SDL_GPUColorTargetInfo (store_op)      color-target-info-fptr i (gpu-color-target-info-store-operation color-target-info))))))])]))
 
+  (export bind-gpu-graphics-pipeline)
+  (define (bind-gpu-graphics-pipeline graphics-pipeline)
+    (unless (gpu-graphics-pipeline? graphics-pipeline) (errorf 'with-render-pass "expected (gpu-graphics-pipeline? graphics-pipeline) but got ~s" graphics-pipeline))
+    (let ([render-pass (or (current-render-pass) (error 'with-render-pass "missing render pass context"))])
+      (SDL_BindGPUGraphicsPipeline render-pass (gpu-graphics-pipeline-handle graphics-pipeline))))
+
   (load-sdl3-shared-object)
 
   (record-writer (record-type-descriptor gpu-buffer)
