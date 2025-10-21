@@ -5,13 +5,16 @@
           call/amb<-
           current-amb-generation
           amb-condition?
-          on-backtrack!)
+          on-backtrack!
+          delimit-amb)
 
   (import (chezscheme))
 
   (define-condition-type &amb &condition make-amb-condition amb-condition?)
 
-  (define amb-backtrack-point (make-parameter (lambda () (raise (make-amb-condition)))))
+  (define (terminal-backtrack) (raise (make-amb-condition)))
+
+  (define amb-backtrack-point (make-parameter terminal-backtrack))
   (define generation (box 0))
 
   (define (current-amb-generation) (unbox generation))
@@ -22,6 +25,12 @@
         (delay (begin (thunk) (amb-backtrack-point-0))))))
 
   (define (backtrack!) ((amb-backtrack-point)))
+
+  (define-syntax delimit-amb
+    (syntax-rules ()
+      [(_ body body* ...)
+        (parameterize ([amb-backtrack-point terminal-backtrack])
+          body body* ...)]))
 
   (define (call/amb<- observer)
     (call/cc
