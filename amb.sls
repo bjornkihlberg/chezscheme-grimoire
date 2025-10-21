@@ -4,7 +4,7 @@
   (export amb
           call/amb<-
           amb-backtrack-point
-          amb-generation
+          current-generation
           make-amb-condition
           amb-condition?)
 
@@ -13,7 +13,9 @@
   (define-condition-type &amb &condition make-amb-condition amb-condition?)
 
   (define amb-backtrack-point (make-parameter #f))
-  (define amb-generation (make-parameter 0))
+  (define generation (make-parameter 0))
+
+  (define (current-generation) (generation))
 
   (define (backtrack!)
     ((or (amb-backtrack-point)
@@ -29,12 +31,12 @@
             (call/1cc
               (lambda (k-backtrack)
                 (let ([amb-backtrack-point-0 (amb-backtrack-point)]
-                      [amb-generation-0 (amb-generation)])
-                  (amb-generation (add1 amb-generation-0))
+                      [generation-0 (generation)])
+                  (generation (add1 generation-0))
                   (amb-backtrack-point
                     (lambda ()
                       (amb-backtrack-point amb-backtrack-point-0)
-                      (amb-generation amb-generation-0)
+                      (generation generation-0)
                       (k-backtrack))))
                 (apply k-observe args)))))
         (backtrack!))))
