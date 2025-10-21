@@ -11,9 +11,8 @@
 
   (import (chezscheme)
           (only (amb)
-            amb
-            current-generation
-            amb-backtrack-point))
+            current-amb-generation
+            on-backtrack!))
 
   (define-record-type cell
     [fields (mutable generation)
@@ -22,23 +21,20 @@
             state-machine]
     [protocol (lambda (new)
                 (lambda (state state-machine)
-                  (new (current-generation) state (lambda (#:state) (void)) state-machine)))])
+                  (new (current-amb-generation) state (lambda (#:state) (void)) state-machine)))])
 
   (define (register-cell-amb-rewind! cell)
-    (let ([amb-backtrack-point-0 (amb-backtrack-point)])
-      (when amb-backtrack-point-0
-        (let ([cell-generation-0 (cell-generation cell)]
-              [amb-gen           (current-generation)])
-          (when (< cell-generation-0 amb-gen)
-            (let ([cell-state-0    (cell-state   cell)]
-                  [cell-watcher-0  (cell-watcher cell)])
-              (cell-generation-set! cell amb-gen)
-              (amb-backtrack-point
-                (lambda ()
-                  (cell-generation-set! cell cell-generation-0)
-                  (cell-state-set!      cell cell-state-0)
-                  (cell-watcher-set!    cell cell-watcher-0)
-                  (amb-backtrack-point-0)))))))))
+    (let ([cell-generation-0 (cell-generation cell)]
+          [amb-generation-0  (current-amb-generation)])
+      (when (< cell-generation-0 amb-generation-0)
+        (let ([cell-state-0    (cell-state   cell)]
+              [cell-watcher-0  (cell-watcher cell)])
+          (cell-generation-set! cell amb-generation-0)
+          (on-backtrack!
+            (lambda ()
+              (cell-generation-set! cell cell-generation-0)
+              (cell-state-set!      cell cell-state-0)
+              (cell-watcher-set!    cell cell-watcher-0)))))))
 
   (define (observe x) (if (cell? x) (cell-state x) x))
 
