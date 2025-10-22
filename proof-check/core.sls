@@ -3,6 +3,8 @@
 (library (proof-check core)
   (export define/proof-check
           proof-checking
+          make-proof-condition
+          proof-condition?
           make-dynamic-input
           dynamic-input?
           dynamic-input-name)
@@ -11,6 +13,8 @@
           (dbg))
 
   (define proof-checking (make-parameter #f))
+
+  (define-condition-type &proof &condition make-proof-condition proof-condition?)
 
   (define-record-type dynamic-input
     [fields name])
