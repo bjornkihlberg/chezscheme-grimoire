@@ -4,10 +4,14 @@
   (export define/proof-check
           make-proof-checking-environment
           proof-checking
+          proof-check-program
           intersect-proofs
           prove!
+          effect-active?
           push-effect!
           pop-effect!
+          proof-violation-who
+          proof-violation
           make-proof-condition
           proof-condition?
           make-dynamic-input
@@ -17,6 +21,20 @@
   (import (chezscheme)
           (propagator)
           (dbg))
+
+  (define proof-violation-who (make-parameter 'proof-check))
+
+  (define proof-violation
+    (case-lambda
+      [(message)
+        (raise (condition (make-proof-condition)
+                          (make-message-condition message)
+                          (make-who-condition (proof-violation-who))))]
+      [(message irritant . irritants)
+        (raise (condition (make-proof-condition)
+                          (make-message-condition message)
+                          (make-who-condition (proof-violation-who))
+                          (make-irritants-condition (cons irritant irritants))))]))
 
   (define (remove1 x xs)
     (let loop ([acc '()] [xs xs])
@@ -30,19 +48,24 @@
     (record-case message
       [proof p 
         (cond [(member p (vector-ref vector 0)) (values #f state)]
-              [else (values #t (vector-set/copy state 0 (cons p (vector-ref vector 0))))])]
+              [else (values #t (vector-set/copy state 0 (cons p (vector-ref state 0))))])]
       [push-effect e
-        (values #t (vector-set/copy state 1 (cons e (vector-ref vector 1))))]
+        (values #t (vector-set/copy state 1 (cons e (vector-ref state 1))))]
       [pop-effect e
         (values #t
           (vector-set/copy state 1
-            (or (remove1 e (vector-ref vector 1))
+            (or (remove1 e (vector-ref state 1))
                 (errorf 'proof-checking-reducer "unable to pop ~s" e))))]
       [else (errorf 'proof-checking-reducer "unknown message ~s" message)]))
 
   (define (make-proof-checking-environment) (cell '#(() ()) proof-checking-reducer))
 
   (define proof-checking (make-parameter #f))
+
+  (define-syntax proof-check-program
+    (syntax-rules ()
+      [(_ body body* ...)
+        (parameterize ([proof-checking (make-proof-checking-environment)]) body body* ...)]))
 
   (define (intersect-proofs state0 state1)
     (let loop ([acc '()] [state0 state0])
@@ -53,6 +76,10 @@
   (define (prove! relation)
     (cond [(proof-checking) => (lambda (cell) (cell-message! cell (cons 'proof relation)))]
           [else (assertion-violation 'prove! "missing proof checking context")]))
+
+  (define (effect-active? effect)
+    (cond [(proof-checking) => (lambda (cell) (not (not (member effect (vector-ref (cell-state cell) 1)))))]
+          [else (assertion-violation 'effect-active? "missing proof checking context")]))
 
   (define (push-effect! effect)
     (cond [(proof-checking) => (lambda (cell) (cell-message! cell (cons 'push-effect effect)))]
@@ -73,7 +100,8 @@
         (if (= (optimize-level) 0)
             #'(define (f . args)
                 (if (proof-checking)
-                    axiom-expression
+                    (parameterize ([proof-violation-who 'f])
+                      axiom-expression)
                     (let () body body* ...)))
             #'(define (f . args) body body* ...))]))
 
