@@ -2,7 +2,10 @@
 
 (library (proof-check core)
   (export define/proof-check
+          make-proof-checking-environment
           proof-checking
+          intersect-proofs
+          prove!
           make-proof-condition
           proof-condition?
           make-dynamic-input
@@ -10,9 +13,26 @@
           dynamic-input-name)
 
   (import (chezscheme)
+          (propagator)
           (dbg))
 
+  (define (proof-checking-reducer message state)
+    (cond [(member message state) (values #f state)]
+          [else                   (values #t (cons message state))]))
+
+  (define (make-proof-checking-environment) (cell '() proof-checking-reducer))
+
   (define proof-checking (make-parameter #f))
+
+  (define (intersect-proofs state0 state1)
+    (let loop ([acc '()] [state0 state0])
+      (cond [(null? state0) acc]
+            [(member (car state0) state1) (loop (cons (car state0) acc) (cdr state0))]
+            [else (loop acc (cdr state0))])))
+
+  (define (prove! relation)
+    (cond [(proof-checking) => (lambda (cell) (cell-message! cell relation))]
+          [else (assertion-violation 'prove! "missing proof checking context")]))
 
   (define-condition-type &proof &condition make-proof-condition proof-condition?)
 
