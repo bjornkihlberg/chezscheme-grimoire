@@ -15,7 +15,9 @@
           begin0
           let*/critical-defer
           let/defer
-          define/kwargs)
+          define/kwargs
+          remove1
+          intersection)
 
   (import (chezscheme))
 
@@ -196,4 +198,18 @@
                                                   #,(- (length params) (length kws/positions/values))
                                                   position)
                                                 code)]
-                                            [else (loop (cdr arguments) (add1 position) (cons (car arguments) acc))])))))]))))))])))
+                                            [else (loop (cdr arguments) (add1 position) (cons (car arguments) acc))])))))]))))))]))
+
+  (define (remove1 x xs)
+    (let loop ([acc '()] [xs xs])
+      (and (pair? xs)
+        (if (equal? x (car xs))
+            (let loop ([xs (cdr xs)] [acc acc])
+              (if (null? acc) xs (loop (cons (car acc) xs) (cdr acc))))
+            (loop (cons (car xs) acc) (cdr xs))))))
+
+  (define (intersection xs ys)
+    (let loop ([acc '()] [xs xs])
+      (cond [(null? xs) acc]
+            [(member (car xs) ys) (loop (cons (car xs) acc) (cdr xs))]
+            [else (loop acc (cdr xs))]))))
