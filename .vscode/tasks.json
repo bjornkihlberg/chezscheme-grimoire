@@ -8,7 +8,6 @@
       "args": [
         "--optimize-level",
         "0",
-        "--compile-imported-libraries",
         "--program",
         "scratchpad.scm",
       ],
@@ -89,7 +88,6 @@
       "args": [
         "--optimize-level",
         "0",
-        "--compile-imported-libraries",
         "--program",
         "tests.scm",
       ],
