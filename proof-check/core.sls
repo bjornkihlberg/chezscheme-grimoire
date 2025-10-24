@@ -10,7 +10,6 @@
           deactivate-effect!
           proofs
           disproofs
-          allowed-effects
           active-effects
           proof-violation-who
           proof-violation
@@ -18,7 +17,8 @@
           proof-condition?
           make-dynamic-input
           dynamic-input?
-          dynamic-input-name)
+          dynamic-input-name
+          compile-time?)
 
   (import (chezscheme)
           (only (utilities) remove1)
@@ -33,23 +33,23 @@
     (raise (condition (make-proof-condition)
                       (make-message-condition message)
                       (make-who-condition (proof-violation-who))
-                      (make-irritants-condition irritants))))
+                      (make-irritants-condition irritants)
+                      (make-format-condition))))
 
   (meta define-record-type proof-context
-    [fields amb-generation proofs disproofs allowed-effects active-effects]
+    [fields amb-generation proofs disproofs active-effects]
     [protocol (lambda (new)
-                (lambda (g ps ds es1 es2)
+                (lambda (g ps ds es)
                   (assert (integer? g))
                   (assert (exact? g))
                   (assert (nonnegative? g))
                   (assert (list? ps))
                   (assert (list? ds))
-                  (assert (or (boolean? es1) (list? es1)))
-                  (assert (list? es2))
-                  (new g ps ds es1 es2)))])
+                  (assert (list? es))
+                  (new g ps ds es)))])
 
   (meta define proof-checking
-    (make-parameter (make-proof-context 0 '() '() #t '())
+    (make-parameter (make-proof-context 0 '() '() '())
       (lambda (ctx)
         (if (proof-context? ctx)
             ctx
@@ -70,7 +70,6 @@
           gen-0
           (cons proof (proof-context-proofs ctx-0))
           (proof-context-disproofs ctx-0)
-          (proof-context-allowed-effects ctx-0)
           (proof-context-active-effects ctx-0)))))
 
   (meta define (disprove! proof)
@@ -82,7 +81,6 @@
           gen-0
           (proof-context-proofs ctx-0)
           (cons proof (proof-context-disproofs ctx-0))
-          (proof-context-allowed-effects ctx-0)
           (proof-context-active-effects ctx-0)))))
 
   (meta define (activate-effect! effect)
@@ -94,7 +92,6 @@
           gen-0
           (proof-context-proofs ctx-0)
           (proof-context-disproofs ctx-0)
-          (proof-context-allowed-effects ctx-0)
           (cons effect (proof-context-active-effects ctx-0))))))
 
   (meta define (deactivate-effect! effect)
@@ -106,13 +103,11 @@
           gen-0
           (proof-context-proofs ctx-0)
           (proof-context-disproofs ctx-0)
-          (proof-context-allowed-effects ctx-0)
           (or (remove1 (proof-context-active-effects ctx-0))
               (proof-context-active-effects ctx-0))))))
 
   (meta define (proofs) (proof-context-proofs (proof-checking)))
   (meta define (disproofs) (proof-context-disproofs (proof-checking)))
-  (meta define (allowed-effects) (proof-context-allowed-effects (proof-checking)))
   (meta define (active-effects) (proof-context-active-effects (proof-checking)))
 
   (meta define-record-type dynamic-input
