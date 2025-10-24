@@ -2,13 +2,12 @@
 
 (library (proof-check core)
   (export define-axiom
-          make-proof-checking-environment
           proof-checking
           compile-time-run
           prove!
-          effect-active?
-          push-effect!
-          pop-effect!
+          disprove!
+          proofs
+          disproofs
           proof-violation-who
           proof-violation
           make-proof-condition
@@ -18,8 +17,8 @@
           dynamic-input-name)
 
   (import (chezscheme)
-          (propagator)
           (only (utilities) remove1)
+          (only (amb) current-amb-generation on-backtrack!)
           (dbg))
 
   (meta define proof-violation-who (make-parameter 'proof-check))
@@ -32,23 +31,25 @@
                       (make-who-condition (proof-violation-who))
                       (make-irritants-condition irritants))))
 
-  (meta define (proof-checking-reducer message state)
-    (record-case message
-      [proof p
-        (cond [(member p (vector-ref vector 0)) (values #f state)]
-              [else (values #t (vector-set/copy state 0 (cons p (vector-ref state 0))))])]
-      [push-effect e
-        (values #t (vector-set/copy state 1 (cons e (vector-ref state 1))))]
-      [pop-effect e
-        (values #t
-          (vector-set/copy state 1
-            (or (remove1 e (vector-ref state 1))
-                (errorf 'proof-checking-reducer "unable to pop ~s" e))))]
-      [else (errorf 'proof-checking-reducer "unknown message ~s" message)]))
+  (meta define-record-type proof-context
+    [fields amb-generation proofs disproofs allowed-effects active-effects]
+    [protocol (lambda (new)
+                (lambda (g ps ds es1 es2)
+                  (assert (integer? g))
+                  (assert (exact? g))
+                  (assert (nonnegative? g))
+                  (assert (list? ps))
+                  (assert (list? ds))
+                  (assert (or (boolean? es1) (list? es1)))
+                  (assert (list? es2))
+                  (new g ps ds es1 es2)))])
 
-  (meta define (make-proof-checking-environment) (cell '#(() ()) proof-checking-reducer))
-
-  (meta define proof-checking (make-parameter #f))
+  (meta define proof-checking
+    (make-parameter (make-proof-context 0 '() '() #t '())
+      (lambda (ctx)
+        (if (proof-context? ctx)
+            ctx
+            (errorf 'proof-checking "expected (proof-context? ctx) but got ~s" ctx)))))
 
   (define-syntax compile-time-run
     (syntax-rules ()
@@ -56,21 +57,32 @@
         (let-syntax ([m (lambda (code) (fluid-let-syntax ([compile-time? (make-compile-time-value #t)]) body body* ...) #'(begin))])
           (m))]))
 
-  (meta define (prove! relation)
-    (cond [(proof-checking) => (lambda (cell) (cell-message! cell (cons 'proof relation)))]
-          [else (assertion-violation 'prove! "missing proof checking context")]))
+  (meta define (prove! proof)
+    (let ([ctx-0 (proof-checking)]
+          [gen-0 (current-amb-generation)])
+      (when (< (proof-context-amb-generation ctx-0) gen-0) (on-backtrack! (lambda () (proof-checking ctx-0))))
+      (proof-checking
+        (make-proof-context
+          gen-0
+          (cons proof (proof-context-proofs ctx-0))
+          (proof-context-disproofs ctx-0)
+          (proof-context-allowed-effects ctx-0)
+          (proof-context-active-effects ctx-0)))))
 
-  (meta define (effect-active? effect)
-    (cond [(proof-checking) => (lambda (cell) (not (not (member effect (vector-ref (cell-state cell) 1)))))]
-          [else (assertion-violation 'effect-active? "missing proof checking context")]))
+  (meta define (disprove! proof)
+    (let ([ctx-0 (proof-checking)]
+          [gen-0 (current-amb-generation)])
+      (when (< (proof-context-amb-generation ctx-0) gen-0) (on-backtrack! (lambda () (proof-checking ctx-0))))
+      (proof-checking
+        (make-proof-context
+          gen-0
+          (proof-context-proofs ctx-0)
+          (cons proof (proof-context-disproofs ctx-0))
+          (proof-context-allowed-effects ctx-0)
+          (proof-context-active-effects ctx-0)))))
 
-  (meta define (push-effect! effect)
-    (cond [(proof-checking) => (lambda (cell) (cell-message! cell (cons 'push-effect effect)))]
-          [else (assertion-violation 'push-effect! "missing proof checking context")]))
-
-  (meta define (pop-effect! effect)
-    (cond [(proof-checking) => (lambda (cell) (cell-message! cell (cons 'pop-effect effect)))]
-          [else (assertion-violation 'pop-effect! "missing proof checking context")]))
+  (meta define (proofs) (proof-context-proofs (proof-checking)))
+  (meta define (disproofs) (proof-context-disproofs (proof-checking)))
 
   (meta define-record-type dynamic-input
     [fields name])
