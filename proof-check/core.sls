@@ -6,8 +6,12 @@
           compile-time-run
           prove!
           disprove!
+          activate-effect!
+          deactivate-effect!
           proofs
           disproofs
+          allowed-effects
+          active-effects
           proof-violation-who
           proof-violation
           make-proof-condition
@@ -81,8 +85,35 @@
           (proof-context-allowed-effects ctx-0)
           (proof-context-active-effects ctx-0)))))
 
+  (meta define (activate-effect! effect)
+    (let ([ctx-0 (proof-checking)]
+          [gen-0 (current-amb-generation)])
+      (when (< (proof-context-amb-generation ctx-0) gen-0) (on-backtrack! (lambda () (proof-checking ctx-0))))
+      (proof-checking
+        (make-proof-context
+          gen-0
+          (proof-context-proofs ctx-0)
+          (proof-context-disproofs ctx-0)
+          (proof-context-allowed-effects ctx-0)
+          (cons effect (proof-context-active-effects ctx-0))))))
+
+  (meta define (deactivate-effect! effect)
+    (let ([ctx-0 (proof-checking)]
+          [gen-0 (current-amb-generation)])
+      (when (< (proof-context-amb-generation ctx-0) gen-0) (on-backtrack! (lambda () (proof-checking ctx-0))))
+      (proof-checking
+        (make-proof-context
+          gen-0
+          (proof-context-proofs ctx-0)
+          (proof-context-disproofs ctx-0)
+          (proof-context-allowed-effects ctx-0)
+          (or (remove1 (proof-context-active-effects ctx-0))
+              (proof-context-active-effects ctx-0))))))
+
   (meta define (proofs) (proof-context-proofs (proof-checking)))
   (meta define (disproofs) (proof-context-disproofs (proof-checking)))
+  (meta define (allowed-effects) (proof-context-allowed-effects (proof-checking)))
+  (meta define (active-effects) (proof-context-active-effects (proof-checking)))
 
   (meta define-record-type dynamic-input
     [fields name])
