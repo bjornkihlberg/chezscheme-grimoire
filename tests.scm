@@ -8,7 +8,8 @@
         "stream.spec.scm"
         "amb.spec.scm"
         "propagator.spec.scm"
-        "proof-check.spec.scm"))
+        "proof-check.spec.scm"
+        "sdl3.spec.scm"))
 
 (guard (e [(warning? e)
             (display "\x1b;[33m")
