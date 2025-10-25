@@ -2,8 +2,8 @@
 
 (library (proof-check core)
   (export define-axiom
-          proof-checking
-          compile-time-run
+          with-fresh-proof-context
+          proof-time-run
           prove!
           disprove!
           activate-effect!
@@ -39,23 +39,31 @@
   (meta define-record-type proof-context
     [fields amb-generation proofs disproofs active-effects]
     [protocol (lambda (new)
-                (lambda (g ps ds es)
-                  (assert (integer? g))
-                  (assert (exact? g))
-                  (assert (nonnegative? g))
-                  (assert (list? ps))
-                  (assert (list? ds))
-                  (assert (list? es))
-                  (new g ps ds es)))])
+                (case-lambda
+                  [() (new 0 '() '() '())]
+                  [(g ps ds es)
+                    (assert (integer? g))
+                    (assert (exact? g))
+                    (assert (nonnegative? g))
+                    (assert (list? ps))
+                    (assert (list? ds))
+                    (assert (list? es))
+                    (new g ps ds es)]))])
 
   (meta define proof-checking
-    (make-parameter (make-proof-context 0 '() '() '())
+    (make-parameter (make-proof-context)
       (lambda (ctx)
         (if (proof-context? ctx)
             ctx
             (errorf 'proof-checking "expected (proof-context? ctx) but got ~s" ctx)))))
 
-  (define-syntax compile-time-run
+  (define-syntax with-fresh-proof-context
+    (syntax-rules ()
+      [(_ body body* ...)
+        (parameterize ([proof-checking (make-proof-context)])
+          body body* ...)]))
+
+  (define-syntax proof-time-run
     (syntax-rules ()
       [(_ body body* ...)
         (let-syntax ([m (lambda (code) (fluid-let-syntax ([compile-time? (make-compile-time-value #t)]) body body* ...) #'(begin))])
