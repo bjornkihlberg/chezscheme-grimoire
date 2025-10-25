@@ -111,7 +111,7 @@
           gen-0
           (proof-context-proofs ctx-0)
           (proof-context-disproofs ctx-0)
-          (or (remove1 (proof-context-active-effects ctx-0))
+          (or (remove1 effect (proof-context-active-effects ctx-0))
               (proof-context-active-effects ctx-0))))))
 
   (meta define (proofs) (proof-context-proofs (proof-checking)))
