@@ -11,7 +11,6 @@
           proofs
           disproofs
           active-effects
-          proof-violation-who
           proof-violation
           make-proof-condition
           proof-condition?
@@ -25,14 +24,12 @@
           (only (amb) current-amb-generation on-backtrack!)
           (dbg))
 
-  (meta define proof-violation-who (make-parameter 'proof-check))
-
   (meta define-condition-type &proof &condition make-proof-condition proof-condition?)
 
-  (meta define (proof-violation message . irritants)
+  (meta define (proof-violation who message . irritants)
     (raise (condition (make-proof-condition)
                       (make-message-condition message)
-                      (make-who-condition (proof-violation-who))
+                      (make-who-condition who)
                       (make-irritants-condition irritants)
                       (make-format-condition))))
 
