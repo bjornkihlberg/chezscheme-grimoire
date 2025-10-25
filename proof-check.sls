@@ -15,12 +15,12 @@
   (meta define (allowed-effects) (allowed-effects-context))
 
   (meta define (safe-effect-activation! who effect)
-    (if (memq effect (core:active-effects))
+    (if (member effect (core:active-effects))
         (core:proof-violation who "effect ~s is already active" effect)
         (core:activate-effect! effect)))
 
   (meta define (safe-effect-deactivation! who effect)
-    (if (memq effect (core:active-effects))
+    (if (member effect (core:active-effects))
         (core:deactivate-effect! effect)
         (core:proof-violation who "effect ~s is not active" effect)))
 
