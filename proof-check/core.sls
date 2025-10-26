@@ -148,7 +148,7 @@
                           [(m n _) (free-identifier=? #'m #'set!) (syntax-violation 'set! "unable to mutate immutable definition" code #'n)]
                           [(m . args)
                             (if (lookup #'compile-time?)
-                                #'((f-ct #'(m . args)) . args)
+                                #`((f-ct #'#,code) . args)
                                 #'(f-rt . args))]))))))))]))
 
   (meta eval-when (eval)
