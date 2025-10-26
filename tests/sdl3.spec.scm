@@ -87,3 +87,35 @@
         (sdl3:DestroyGPUDevice device)
         (assert #f)))
     (sdl3:Quit)))
+
+(core:proof-time-run
+  (core:with-fresh-proof-context
+    (sdl3:Init)
+    (let ([device (sdl3:CreateGPUDevice #t)]
+          [window (sdl3:CreateWindow "Game Engine" 540 320)])
+      (sdl3:ClaimWindowForGPUDevice device window)
+      (guard (e [(core:proof-condition? e)
+                  (assert (eq? (condition-who e) 'DestroyGPUDevice))
+                  (assert (equal? (condition-message e) "effect ~s must be inactive for"))
+                  (assert (equal? (car (condition-irritants e)) `(sdl3-device-claimed ,device)))]
+                [else (raise e)])
+        (sdl3:DestroyGPUDevice device)
+        (assert #f))
+      (guard (e [(core:proof-condition? e)
+                  (assert (eq? (condition-who e) 'DestroyWindow))
+                  (assert (equal? (condition-message e) "effect ~s must be inactive for"))
+                  (assert (equal? (car (condition-irritants e)) `(sdl3-window-claimed ,window)))]
+                [else (raise e)])
+        (sdl3:DestroyWindow window)
+        (assert #f))
+      (sdl3:ReleaseWindowFromGPUDevice device window)
+      (guard (e [(core:proof-condition? e)
+                  (assert (eq? (condition-who e) 'ReleaseWindowFromGPUDevice))
+                  (assert (equal? (condition-message e) "deactivation of non-active effect ~s by"))
+                  (assert (equal? (car (condition-irritants e)) `(sdl3-claimed-for ,device ,window)))]
+                [else (raise e)])
+        (sdl3:ReleaseWindowFromGPUDevice device window)
+        (assert #f))
+      (sdl3:DestroyGPUDevice device)
+      (sdl3:DestroyWindow window))
+    (sdl3:Quit)))

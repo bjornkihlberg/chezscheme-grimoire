@@ -6,7 +6,9 @@
           CreateWindow
           DestroyWindow
           CreateGPUDevice
-          DestroyGPUDevice)
+          DestroyGPUDevice
+          ClaimWindowForGPUDevice
+          ReleaseWindowFromGPUDevice)
 
   (import (chezscheme)
           (only (proof-check core) define-axiom)
@@ -54,6 +56,7 @@
     (effect (sdl3)
       (define name 'DestroyWindow)
       (nth-arg-check name 1 types:window? window)
+      (ensure-inactive-effect name `(sdl3-window-claimed ,window))
       (effect-deactivation! name window)
       (effect-deactivation! name 'sdl3-window))
     (SDL_DestroyWindow window))
@@ -75,9 +78,34 @@
     (effect (sdl3)
       (define name 'DestroyGPUDevice)
       (nth-arg-check name 1 types:device? device)
+      (ensure-inactive-effect name `(sdl3-device-claimed ,device))
       (effect-deactivation! name device)
       (effect-deactivation! name 'sdl3-device))
     (SDL_DestroyGPUDevice device))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_ClaimWindowForGPUDevice
+  (define-axiom (ClaimWindowForGPUDevice device window)
+    (effect (sdl3)
+      (define name 'ClaimWindowForGPUDevice)
+      (nth-arg-check name 1 types:device? device)
+      (nth-arg-check name 2 types:window? window)
+      (ensure-active-effect name device)
+      (ensure-active-effect name window)
+      (effect-activation! name `(sdl3-claimed-for ,device ,window))
+      (effect-activation! name `(sdl3-device-claimed ,device))
+      (effect-activation! name `(sdl3-window-claimed ,window)))
+    (begin (assert (positive? (SDL_ClaimWindowForGPUDevice device window))) (void)))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_ReleaseWindowFromGPUDevice
+  (define-axiom (ReleaseWindowFromGPUDevice device window)
+    (effect (sdl3)
+      (define name 'ReleaseWindowFromGPUDevice)
+      (nth-arg-check name 1 types:device? device)
+      (nth-arg-check name 2 types:window? window)
+      (effect-deactivation! name `(sdl3-claimed-for ,device ,window))
+      (effect-deactivation! name `(sdl3-device-claimed ,device))
+      (effect-deactivation! name `(sdl3-window-claimed ,window)))
+    (SDL_ReleaseWindowFromGPUDevice device window))
 
   ; TODO PollEvent
   ; TODO SetWindowRelativeMouseMode
@@ -85,8 +113,6 @@
   ; TODO GetError
   ; TODO GetTicks
   ; TODO WaitForGPUIdle
-  ; TODO ClaimWindowForGPUDevice
-  ; TODO ReleaseWindowFromGPUDevice
   ; TODO GetWindowSizeInPixels
   ; TODO AcquireGPUCommandBuffer
   ; TODO SubmitGPUCommandBuffer

@@ -34,14 +34,14 @@
             #f "deactivation of non-active effect ~s by" effect))))
 
   (meta define (ensure-active-effect who effect)
-    (unless (memq effect (core:active-effects))
+    (unless (member effect (core:active-effects))
       (let ([location (core:location)])
         (core:proof-violation who
           (if (identifier? location) location (car (syntax->list location)))
           #f "effect ~s must be active for" effect))))
 
   (meta define (ensure-inactive-effect who effect)
-    (when (memq effect (core:active-effects))
+    (when (member effect (core:active-effects))
       (let ([location (core:location)])
         (core:proof-violation who
           (if (identifier? location) location (car (syntax->list location)))
