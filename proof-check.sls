@@ -2,8 +2,10 @@
 
 (library (proof-check)
   (export allowed-effects
-          safe-effect-activation!
-          safe-effect-deactivation!
+          effect-activation!
+          effect-deactivation!
+          ensure-active-effect
+          ensure-inactive-effect
           nth-arg-check
           effect)
 
@@ -15,21 +17,35 @@
 
   (meta define (allowed-effects) (allowed-effects-context))
 
-  (meta define (safe-effect-activation! who effect)
+  (meta define (effect-activation! who effect)
     (if (member effect (core:active-effects))
         (let ([location (core:location)])
-          (if (identifier? location)
-              (core:proof-violation who location #f "duplicate effect `~s activation by" effect)
-              (core:proof-violation who (car (syntax->list location)) #f "duplicate effect `~s activation by" effect)))
+          (core:proof-violation who
+            (if (identifier? location) location (car (syntax->list location)))
+            #f "duplicate effect ~s activation by" effect))
         (core:activate-effect! effect)))
 
-  (meta define (safe-effect-deactivation! who effect)
+  (meta define (effect-deactivation! who effect)
     (if (member effect (core:active-effects))
         (core:deactivate-effect! effect)
         (let ([location (core:location)])
-          (if (identifier? location)
-              (core:proof-violation who location #f "deactivation of non-active effect `~s by" effect)
-              (core:proof-violation who (car (syntax->list location)) #f "deactivation of non-active effect `~s by" effect)))))
+          (core:proof-violation who
+            (if (identifier? location) location (car (syntax->list location)))
+            #f "deactivation of non-active effect ~s by" effect))))
+
+  (meta define (ensure-active-effect who effect)
+    (unless (memq effect (core:active-effects))
+      (let ([location (core:location)])
+        (core:proof-violation who
+          (if (identifier? location) location (car (syntax->list location)))
+          #f "effect ~s must be active for" effect))))
+
+  (meta define (ensure-inactive-effect who effect)
+    (when (memq effect (core:active-effects))
+      (let ([location (core:location)])
+        (core:proof-violation who
+          (if (identifier? location) location (car (syntax->list location)))
+          #f "effect ~s must be inactive for" effect))))
 
   (define-syntax nth-arg-check
     (syntax-rules ()

@@ -28,8 +28,10 @@
 
 (core:proof-time-run
   (core:with-fresh-proof-context
-    (guard (e [(core:proof-condition? e) (assert (eq? (condition-who e) 'CreateWindow))
-                                    (assert (equal? (condition-message e) "sdl3 must be initialized before creating a window"))]
+    (guard (e [(core:proof-condition? e)
+                (assert (eq? (condition-who e) 'CreateWindow))
+                (assert (equal? (condition-message e) "effect ~s must be active for"))
+                (assert (eq? (car (condition-irritants e)) 'sdl3-init))]
               [else (raise e)])
       (sdl3:CreateWindow "hello" 800 600)
       (assert #f))))
@@ -43,9 +45,10 @@
     (let ([w (sdl3:CreateWindow "hello" 800 600)])
       (assert (sdl3:types:window? w))
       (assert (equal? (core:active-effects) `(,w sdl3-window sdl3-init)))
-      (guard (e [(core:proof-condition? e) (assert (eq? (condition-who e) 'CreateWindow))
-                                      (assert (equal? (condition-message e) "effect ~s is already active"))
-                                      (assert (eq? (car (condition-irritants e)) 'sdl3-window))]
+      (guard (e [(core:proof-condition? e)
+                  (assert (eq? (condition-who e) 'CreateWindow))
+                  (assert (equal? (condition-message e) "duplicate effect ~s activation by"))
+                  (assert (eq? (car (condition-irritants e)) 'sdl3-window))]
                 [else (raise e)])
         (sdl3:CreateWindow "hello" 800 600)
         (assert #f))

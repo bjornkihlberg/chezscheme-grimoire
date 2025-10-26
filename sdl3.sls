@@ -21,12 +21,12 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_Init
   (define-axiom (Init)
-    (effect (sdl3) (safe-effect-activation! 'Init #f 'sdl3-init))
+    (effect (sdl3) (effect-activation! 'Init 'sdl3-init))
     (begin (assert (positive? (SDL_Init SDL_INIT_VIDEO))) (void)))
 
   ; https://wiki.libsdl.org/SDL3/SDL_Quit
   (define-axiom (Quit)
-    (effect (sdl3) (safe-effect-deactivation! 'Quit #f 'sdl3-init))
+    (effect (sdl3) (effect-deactivation! 'Quit 'sdl3-init))
     (SDL_Quit))
 
   ; https://wiki.libsdl.org/SDL3/SDL_CreateWindow
@@ -35,10 +35,10 @@
       (nth-arg-check 'CreateWindow 1 string? title)
       (nth-arg-check 'CreateWindow 2 exact-positive-integer? width)
       (nth-arg-check 'CreateWindow 3 exact-positive-integer? height)
-      (unless (memq 'sdl3-init (core:active-effects)) (core:proof-violation 'CreateWindow #f #f "sdl3 must be initialized before creating a window"))
-      (safe-effect-activation! 'CreateWindow #f 'sdl3-window)
+      (ensure-active-effect 'CreateWindow 'sdl3-init)
+      (effect-activation! 'CreateWindow 'sdl3-window)
       (let ([window (types:make-window)])
-        (safe-effect-activation! 'CreateWindow #f window)
+        (effect-activation! 'CreateWindow window)
         window))
     (SDL_CreateWindow title width height SDL_WINDOW_VULKAN))
 
@@ -46,8 +46,8 @@
   (define-axiom (DestroyWindow window)
     (effect (sdl3)
       (unless (types:window? window) (core:proof-violation 'DestroyWindow #f #f "expected (window? window) but got ~s" window))
-      (safe-effect-deactivation! 'DestroyWindow #f window)
-      (safe-effect-deactivation! 'DestroyWindow #f 'sdl3-window))
+      (effect-deactivation! 'DestroyWindow window)
+      (effect-deactivation! 'DestroyWindow 'sdl3-window))
     (DestroyWindow window))
 
   ; TODO PollEvent
