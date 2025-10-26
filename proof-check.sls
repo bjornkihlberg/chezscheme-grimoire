@@ -15,15 +15,21 @@
 
   (meta define (allowed-effects) (allowed-effects-context))
 
-  (meta define (safe-effect-activation! who form effect)
+  (meta define (safe-effect-activation! who effect)
     (if (member effect (core:active-effects))
-        (core:proof-violation who form #f "effect ~s is already active" effect)
+        (let ([location (core:location)])
+          (if (identifier? location)
+              (core:proof-violation who location #f "duplicate effect `~s activation by" effect)
+              (core:proof-violation who (car (syntax->list location)) #f "duplicate effect `~s activation by" effect)))
         (core:activate-effect! effect)))
 
-  (meta define (safe-effect-deactivation! who form effect)
+  (meta define (safe-effect-deactivation! who effect)
     (if (member effect (core:active-effects))
         (core:deactivate-effect! effect)
-        (core:proof-violation who form #f "effect ~s is not active" effect)))
+        (let ([location (core:location)])
+          (if (identifier? location)
+              (core:proof-violation who location #f "deactivation of non-active effect `~s by" effect)
+              (core:proof-violation who (car (syntax->list location)) #f "deactivation of non-active effect `~s by" effect)))))
 
   (define-syntax nth-arg-check
     (syntax-rules ()
