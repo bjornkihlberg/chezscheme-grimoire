@@ -1,7 +1,8 @@
 #!chezscheme
 
 (library (dbg)
-  (export dbg todo)
+  (export dbg
+          todo)
 
   (import (chezscheme))
 
@@ -16,7 +17,7 @@
               (lambda () e)
               (case-lambda
                 [() me (display " N/A") (newline) (values)]
-                [(x) me (display " ") (display x) (newline) x]
+                [(x) me (format #t " ~s\n" x) x]
                 [xs me (newline) (parameterize ([pretty-initial-indent 2]) (for-each (lambda (x) (display "  ") (pretty-print x)) xs)) (apply values xs)])))]))
 
   (define-syntax todo
