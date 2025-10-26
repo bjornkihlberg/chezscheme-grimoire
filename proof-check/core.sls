@@ -2,6 +2,7 @@
 
 (library (proof-check core)
   (export define-axiom
+          location
           with-fresh-proof-context
           proof-time-run
           prove!
@@ -24,14 +25,23 @@
           (only (amb) current-amb-generation on-backtrack!)
           (dbg))
 
+  (meta define location (make-parameter #f))
+
   (meta define-condition-type &proof &condition make-proof-condition proof-condition?)
 
-  (meta define (proof-violation who message . irritants)
-    (raise (condition (make-proof-condition)
-                      (make-message-condition message)
-                      (make-who-condition who)
-                      (make-irritants-condition irritants)
-                      (make-format-condition))))
+  (meta define (proof-violation who form subform message . irritants)
+    (if form
+        (raise (condition (make-proof-condition)
+                          (make-message-condition message)
+                          (make-who-condition who)
+                          (make-irritants-condition irritants)
+                          (make-format-condition)
+                          (make-syntax-violation form subform)))
+        (raise (condition (make-proof-condition)
+                          (make-message-condition message)
+                          (make-who-condition who)
+                          (make-irritants-condition irritants)
+                          (make-format-condition)))))
 
   (meta define-record-type proof-context
     [fields amb-generation proofs disproofs active-effects]
@@ -127,18 +137,18 @@
           (with-syntax ([f-ct (datum->syntax #'f (string->symbol (string-append "compile-time::" f-name)))]
                         [f-rt (datum->syntax #'f (string->symbol (string-append "run-time::"     f-name)))])
             #'(begin
-                (meta define (f-ct . params) (fluid-let-syntax ([compile-time? (make-compile-time-value #t)]) ct ct* ...))
+                (meta define (f-ct loc) (lambda params (fluid-let-syntax ([compile-time? (make-compile-time-value #t)]) (parameterize ([location loc]) ct ct* ...))))
                 (define (f-rt . params) body)
                 (define-syntax f
                   (make-variable-transformer
                     (lambda (code)
                       (lambda (lookup)
                         (syntax-case code ()
-                          [id (identifier? #'id) (if (lookup #'compile-time?) #'f-ct #'f-rt)]
+                          [id (identifier? #'id) (if (lookup #'compile-time?) #'(f-ct #'id) #'f-rt)]
                           [(m n _) (free-identifier=? #'m #'set!) (syntax-violation 'set! "unable to mutate immutable definition" code #'n)]
                           [(m . args)
                             (if (lookup #'compile-time?)
-                                #'(f-ct . args)
+                                #'((f-ct #'(m . args)) . args)
                                 #'(f-rt . args))]))))))))]))
 
   (meta eval-when (eval)
