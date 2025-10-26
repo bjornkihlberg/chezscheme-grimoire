@@ -4,7 +4,9 @@
   (export Init
           Quit
           CreateWindow
-          DestroyWindow)
+          DestroyWindow
+          CreateGPUDevice
+          DestroyGPUDevice)
 
   (import (chezscheme)
           (only (proof-check core) define-axiom)
@@ -12,10 +14,10 @@
           (proof-check)
           (prefix (sdl3 types) types:)
           (sdl3 ffi)
+          (only (ffi) ftype-null->false)
           (dbg))
 
-  (export types:make-window
-          types:window?)
+  (export (import (only (sdl3 types) window? device?)))
 
   (meta define (exact-positive-integer? x) (and (integer? x) (exact? x) (positive? x)))
 
@@ -26,37 +28,62 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_Quit
   (define-axiom (Quit)
-    (effect (sdl3) (effect-deactivation! 'Quit 'sdl3-init))
+    (effect (sdl3)
+      (define name 'Quit)
+      (ensure-inactive-effect name 'sdl3-window)
+      (ensure-inactive-effect name 'sdl3-device)
+      (effect-deactivation! name 'sdl3-init))
     (SDL_Quit))
 
   ; https://wiki.libsdl.org/SDL3/SDL_CreateWindow
   (define-axiom (CreateWindow title width height)
     (effect (sdl3)
-      (nth-arg-check 'CreateWindow 1 string? title)
-      (nth-arg-check 'CreateWindow 2 exact-positive-integer? width)
-      (nth-arg-check 'CreateWindow 3 exact-positive-integer? height)
-      (ensure-active-effect 'CreateWindow 'sdl3-init)
-      (effect-activation! 'CreateWindow 'sdl3-window)
+      (define name 'CreateWindow)
+      (nth-arg-check name 1 string? title)
+      (nth-arg-check name 2 exact-positive-integer? width)
+      (nth-arg-check name 3 exact-positive-integer? height)
+      (ensure-active-effect name 'sdl3-init)
       (let ([window (types:make-window)])
-        (effect-activation! 'CreateWindow window)
+        (effect-activation! name 'sdl3-window)
+        (effect-activation! name window)
         window))
     (SDL_CreateWindow title width height SDL_WINDOW_VULKAN))
 
   ; https://wiki.libsdl.org/SDL3/SDL_DestroyWindow
   (define-axiom (DestroyWindow window)
     (effect (sdl3)
-      (unless (types:window? window) (core:proof-violation 'DestroyWindow #f #f "expected (window? window) but got ~s" window))
-      (effect-deactivation! 'DestroyWindow window)
-      (effect-deactivation! 'DestroyWindow 'sdl3-window))
-    (DestroyWindow window))
+      (define name 'DestroyWindow)
+      (nth-arg-check name 1 types:window? window)
+      (effect-deactivation! name window)
+      (effect-deactivation! name 'sdl3-window))
+    (SDL_DestroyWindow window))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_CreateGPUDevice
+  (define-axiom (CreateGPUDevice debug-mode)
+    (effect (sdl3)
+      (define name 'CreateGPUDevice)
+      (nth-arg-check name 1 boolean? debug-mode)
+      (ensure-active-effect name 'sdl3-init)
+      (let ([device (types:make-device)])
+        (effect-activation! name 'sdl3-device)
+        (effect-activation! name device)
+        device))
+    (assert (ftype-null->false (SDL_CreateGPUDevice SDL_GPU_SHADERFORMAT_SPIRV (if debug-mode 1 0) "vulkan"))))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_DestroyGPUDevice
+  (define-axiom (DestroyGPUDevice device)
+    (effect (sdl3)
+      (define name 'DestroyGPUDevice)
+      (nth-arg-check name 1 types:device? device)
+      (effect-deactivation! name device)
+      (effect-deactivation! name 'sdl3-device))
+    (SDL_DestroyGPUDevice device))
 
   ; TODO PollEvent
   ; TODO SetWindowRelativeMouseMode
   ; TODO WarpMouseInWindow
   ; TODO GetError
   ; TODO GetTicks
-  ; TODO CreateGPUDevice
-  ; TODO DestroyGPUDevice
   ; TODO WaitForGPUIdle
   ; TODO ClaimWindowForGPUDevice
   ; TODO ReleaseWindowFromGPUDevice

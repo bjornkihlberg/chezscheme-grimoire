@@ -37,13 +37,10 @@
       (assert #f))))
 
 (core:proof-time-run
-  (assert (not (eq? (sdl3:types:make-window) (sdl3:types:make-window)))))
-
-(core:proof-time-run
   (core:with-fresh-proof-context
     (sdl3:Init)
     (let ([w (sdl3:CreateWindow "hello" 800 600)])
-      (assert (sdl3:types:window? w))
+      (assert (sdl3:window? w))
       (assert (equal? (core:active-effects) `(,w sdl3-window sdl3-init)))
       (guard (e [(core:proof-condition? e)
                   (assert (eq? (condition-who e) 'CreateWindow))
@@ -52,5 +49,41 @@
                 [else (raise e)])
         (sdl3:CreateWindow "hello" 800 600)
         (assert #f))
+      (guard (e [(core:proof-condition? e)
+                  (assert (eq? (condition-who e) 'Quit))
+                  (assert (equal? (condition-message e) "effect ~s must be inactive for"))
+                  (assert (eq? (car (condition-irritants e)) 'sdl3-window))]
+                [else (raise e)])
+        (sdl3:Quit)
+        (assert #f))
       (assert (eq? (sdl3:DestroyWindow w) (void)))
       (assert (equal? (core:active-effects) `(sdl3-init))))))
+
+(core:proof-time-run
+  (core:with-fresh-proof-context
+    (guard (e [(core:proof-condition? e)
+                  (assert (eq? (condition-who e) 'CreateGPUDevice))
+                  (assert (equal? (condition-message e) "effect ~s must be active for"))
+                  (assert (eq? (car (condition-irritants e)) 'sdl3-init))]
+                [else (raise e)])
+      (sdl3:CreateGPUDevice #t)
+      (assert #f))
+    (sdl3:Init)
+    (let ([device (sdl3:CreateGPUDevice #t)])
+      (assert (sdl3:device? device))
+      (guard (e [(core:proof-condition? e)
+                  (assert (eq? (condition-who e) 'Quit))
+                  (assert (equal? (condition-message e) "effect ~s must be inactive for"))
+                  (assert (eq? (car (condition-irritants e)) 'sdl3-device))]
+                [else (raise e)])
+        (sdl3:Quit)
+        (assert #f))
+      (sdl3:DestroyGPUDevice device)
+      (guard (e [(core:proof-condition? e)
+                  (assert (eq? (condition-who e) 'DestroyGPUDevice))
+                  (assert (equal? (condition-message e) "deactivation of non-active effect ~s by"))
+                  (assert (eq? (car (condition-irritants e)) device))]
+                [else (raise e)])
+        (sdl3:DestroyGPUDevice device)
+        (assert #f)))
+    (sdl3:Quit)))
