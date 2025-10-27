@@ -682,8 +682,8 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_KeyboardEvent
   (define-ftype SDL_KeyboardEvent
-    (struct [type                       SDL_EventType]
-            [reserved                   unsigned-32]
+    (struct [_                          SDL_EventType]
+            [_                          unsigned-32]
             [timestamp                  unsigned-64]
             [windowID                   SDL_WindowID]
             [which                      SDL_KeyboardID]
@@ -696,8 +696,8 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_MouseMotionEvent
   (define-ftype SDL_MouseMotionEvent
-    (struct [type                       SDL_EventType]
-            [reserved                   unsigned-32]
+    (struct [_                          SDL_EventType]
+            [_                          unsigned-32]
             [timestamp                  unsigned-64]
             [windowID                   SDL_WindowID]
             [which                      SDL_MouseID]
@@ -709,8 +709,8 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_MouseButtonEvent
   (define-ftype SDL_MouseButtonEvent
-    (struct [type                       SDL_EventType]
-            [reserved                   unsigned-32]
+    (struct [_                          SDL_EventType]
+            [_                          unsigned-32]
             [timestamp                  unsigned-64]
             [windowID                   SDL_WindowID]
             [which                      SDL_MouseID]
@@ -723,8 +723,8 @@
 
   ; https://wiki.libsdl.org/SDL3/SDL_MouseWheelEvent
   (define-ftype SDL_MouseWheelEvent
-    (struct [type                       SDL_EventType]
-            [reserved                   unsigned-32]
+    (struct [_                          SDL_EventType]
+            [_                          unsigned-32]
             [timestamp                  unsigned-64]
             [windowID                   SDL_WindowID]
             [which                      SDL_MouseID]
