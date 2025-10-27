@@ -670,7 +670,15 @@
   (define-ftype SDL_Keycode unsigned-32)
 
   ; https://wiki.libsdl.org/SDL3/SDL_Keymod
-  (define-ftype SDL_Keymod unsigned-16)
+  (define-ftype SDL_Keymod
+    (bits [left-shift                   unsigned 1]
+          [right-shift                  unsigned 1]
+          [_                            unsigned 4]
+          [left-ctrl                    unsigned 1]
+          [right-ctrl                   unsigned 1]
+          [left-alt                     unsigned 1]
+          [right-alt                    unsigned 1]
+          [_                            unsigned 6]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_KeyboardEvent
   (define-ftype SDL_KeyboardEvent
