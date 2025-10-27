@@ -279,6 +279,10 @@
           SDL_GPU_TEXTUREFORMAT_D32_FLOAT
           SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT
 
+          SDL_MouseWheelDirection
+          SDL_MOUSEWHEEL_NORMAL
+          SDL_MOUSEWHEEL_FLIPPED
+
           SDL_GPULoadOp
           SDL_GPU_LOADOP_LOAD
           SDL_GPU_LOADOP_CLEAR
@@ -644,6 +648,11 @@
     [SDL_GPU_TEXTUREFORMAT_D16_UNORM            58]
     [SDL_GPU_TEXTUREFORMAT_D32_FLOAT            60]
     [SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT    62])
+
+  ; https://wiki.libsdl.org/SDL3/SDL_MouseWheelDirection
+  (define-ftype-enum SDL_MouseWheelDirection unsigned-32
+    [SDL_MOUSEWHEEL_NORMAL]
+    [SDL_MOUSEWHEEL_FLIPPED])
 
   ; https://wiki.libsdl.org/SDL3/SDL_WindowID
   (define-ftype SDL_WindowID            unsigned-32)
