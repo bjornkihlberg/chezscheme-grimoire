@@ -119,3 +119,14 @@
       (sdl3:DestroyGPUDevice device)
       (sdl3:DestroyWindow window))
     (sdl3:Quit)))
+
+(core:proof-time-run
+  (core:with-fresh-proof-context
+    (sdl3:Init)
+    (assert (core:dynamic-input? (sdl3:PollEvent)))
+    (assert (core:dynamic-input? (sdl3:PollEvent)))
+    (assert (core:dynamic-input? (sdl3:PollEvent)))
+    (assert (not (equal?
+                  (core:dynamic-input-name (sdl3:PollEvent))
+                  (core:dynamic-input-name (sdl3:PollEvent)))))
+    (sdl3:Quit)))
