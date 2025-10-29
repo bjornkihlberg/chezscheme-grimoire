@@ -1,0 +1,74 @@
+#!chezscheme
+
+(library (static-analysis)
+  (export define-axiom
+          register-static-analysis-context-on-backtrack!
+          get-static-analysis-context-state
+          make-dynamic-input
+          dynamic-input?
+          dynamic-input-name)
+
+  (import (chezscheme)
+          (only (amb)
+            on-backtrack!
+            current-amb-generation))
+
+  (meta define-record-type dynamic-input
+    [fields name])
+
+  (meta define-record-type context
+    [fields amb-generation state]
+    [protocol (lambda (new)
+                (case-lambda
+                  [() (new 0 (make-hashtable symbol-hash symbol=? 0))]
+                  [(generation state)
+                    (assert (integer? generation))
+                    (assert (exact? generation))
+                    (assert (nonnegative? generation))
+                    (assert (symbol-hashtable? state))
+                    (new generation state)]))])
+
+  (meta define static-analysis-context
+    (make-parameter (make-context)
+      (lambda (context)
+        (if (context? context)
+            context
+            (errorf 'static-analysis-context "expected context? but got ~s" context)))))
+
+  (meta define (get-static-analysis-context-state)
+    (context-state (static-analysis-context)))
+
+  (meta define (register-static-analysis-context-on-backtrack!)
+    (let ([context-0 (static-analysis-context)]
+          [generation-0 (current-amb-generation)])
+      (when (< (context-amb-generation context-0) generation-0)
+        (static-analysis-context (make-context generation-0 (hashtable-copy (context-state context-0) #t)))
+        (on-backtrack! (lambda () (static-analysis-context context-0))))))
+
+  (define-syntax compile-time? (make-compile-time-value #f))
+
+  (define-syntax (define-axiom code)
+    (syntax-case code ()
+      [(_ (f stx . params) ct ct* ... f-rt)
+        (let ([f-name (symbol->string (datum f))])
+          (with-syntax ([f-ct (datum->syntax #'f (string->symbol (string-append "compile-time::" f-name)))])
+            #'(begin
+                (meta define (f-ct stx) (lambda params (fluid-let-syntax ([compile-time? (make-compile-time-value #t)]) ct ct* ...)))
+                (define-syntax f
+                  (make-variable-transformer
+                    (lambda (code)
+                      (lambda (lookup)
+                        (syntax-case code ()
+                          [id (identifier? #'id) (if (lookup #'compile-time?) #'(f-ct #'id) #'f-rt)]
+                          [(m n _) (free-identifier=? #'m #'set!) (syntax-violation 'set! "unable to mutate immutable definition" code #'n)]
+                          [(m . args)
+                            (if (lookup #'compile-time?)
+                                #`((f-ct #'#,code) . args)
+                                #'(f-rt . args))]))))))))]))
+
+  (meta eval-when (eval)
+    (record-writer (record-type-descriptor dynamic-input)
+      (lambda (r textual-output-port wr)
+        (put-string textual-output-port "#[dynamic-input ")
+        (wr (dynamic-input-name r) textual-output-port)
+        (put-char textual-output-port #\])))))
