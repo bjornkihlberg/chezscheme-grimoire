@@ -3,6 +3,8 @@
 (library (static-analysis)
   (export define-axiom
           register-static-analysis-context-on-backtrack!
+          with-fresh-static-analysis-context
+          static-analysis-time-run
           get-static-analysis-context-state
           make-dynamic-input
           dynamic-input?
@@ -44,6 +46,18 @@
       (when (< (context-amb-generation context-0) generation-0)
         (static-analysis-context (make-context generation-0 (hashtable-copy (context-state context-0) #t)))
         (on-backtrack! (lambda () (static-analysis-context context-0))))))
+
+  (define-syntax with-fresh-static-analysis-context
+    (syntax-rules ()
+      [(_ body body* ...)
+        (parameterize ([static-analysis-context (make-context)])
+          body body* ...)]))
+
+  (define-syntax static-analysis-time-run
+    (syntax-rules ()
+      [(_ body body* ...)
+        (let-syntax ([m (lambda (code) (fluid-let-syntax ([compile-time? (make-compile-time-value #t)]) body body* ...) #'(begin))])
+          (m))]))
 
   (define-syntax compile-time? (make-compile-time-value #f))
 
