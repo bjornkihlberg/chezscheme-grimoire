@@ -1,16 +1,24 @@
 #!chezscheme
 
 (library (static-types)
-  (export type?)
+  (export type?
+          make-sum-type
+          sum-type?
+          sum-type-alternatives
+          make-procedure-type
+          procedure-type?
+          procedure-type-domain/range-cases
+          make-data-type
+          data-type?
+          data-type-identifier
+          lookup-type
+          set-type-of!
+          type>=?)
 
   (import (chezscheme)
           (static-analysis))
 
   (meta define-record-type type)
-
-  (meta define-record-type existential-type
-    [parent type]
-    [fields identifier])
 
   (meta define-record-type sum-type
     [parent type]
@@ -45,6 +53,16 @@
     (let ([key/types (symbol-hashtable-ref-cell (get-static-analysis-context-state) type-checking-context-key)])
       (and key/types (cond [(assoc name (cdr key/types)) => cdr] [else #f]))))
 
+  (meta define (set-type-of! name type)
+    (assert (not (dynamic-input? name)))
+    (assert (not (dynamic-input? type)))
+    (assert (not (lookup-type name)))
+    (symbol-hashtable-update!
+      (get-static-analysis-context-state)
+      type-checking-context-key
+      (lambda (names/types) (cons (cons name type) names/types))
+      '()))
+
   (meta define (type-of e)
     (cond [(and (dynamic-input? e) (lookup-type (dynamic-input-name e)))]
           [(pair? e) (cons (type-of (car e)) (type-of (cdr e)))]
@@ -54,7 +72,6 @@
   (meta define (type>=? t0 t1)
     (cond [(dynamic-input? t0) (or (equal? t0 t1) (assertion-violation 'type>=? "untyped dynamic input ~s" t0)) ]
           [(dynamic-input? t1) (assertion-violation 'type>=? "untyped dynamic input ~s" t1)]
-          [(existential-type? t0) (equal? t0 t1)]
           [(sum-type? t0)
             (if (sum-type? t1)
                 (for-all (lambda (t1) (type>=? t0 t1)) (sum-type-alternatives t1))
@@ -102,8 +119,5 @@
             (equal? t0 t1)]))
 
   (meta eval-when (eval)
-    (record-type-equal-procedure (record-type-descriptor existential-type)
-      (lambda (a b e?) (e? (existential-type-identifier a) (existential-type-identifier b))))
-
     (record-type-equal-procedure (record-type-descriptor data-type)
       (lambda (a b e?) (e? (data-type-identifier a) (data-type-identifier b))))))
