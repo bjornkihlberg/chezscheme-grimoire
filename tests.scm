@@ -8,7 +8,7 @@
         "stream.spec.scm"
         "amb.spec.scm"
         "propagator.spec.scm"
-        "proof-check.spec.scm"
+        "static-types.spec.scm"
         "sdl3.spec.scm"))
 
 (guard (e [(warning? e)
