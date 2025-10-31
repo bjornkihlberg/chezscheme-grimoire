@@ -1,7 +1,8 @@
 #!chezscheme
 
 (library (static-types)
-  (export type?
+  (export type
+          type?
           make-sum-type
           sum-type?
           sum-type-alternatives
@@ -22,6 +23,7 @@
           vfl
           vfx
           sym
+          extend-method-type>=?
           lookup-type
           set-type-of!
           type>=?)
@@ -57,6 +59,15 @@
   (meta define sym      (make-data-type '#:sym))
 
   (meta define type>=?-extensions (make-eq-hashtable))
+
+  (meta define (extend-method-type>=? rtd procedure)
+    (unless (procedure? procedure) (assertion-violationf 'extend-type>=? "expected procedure but got ~s" procedure))
+    (unless (logbit? 2 (procedure-arity-mask procedure)) (assertion-violation 'extend-type>=? "expected arity/2 procedure"))
+    (unless (record-type-descriptor? rtd) (assertion-violationf 'extend-type>=? "expected record type descriptor but got ~s" rtd))
+    (let ([rtd/procedure (eq-hashtable-cell type>=?-extensions rtd #f)])
+      (if (cdr rtd/procedure)
+          (assertion-violationf 'extend-type>=? "is already extended for ~s" rtd)
+          (set-cdr! rtd/procedure procedure))))
 
   (define-syntax type-checking-context-key (identifier-syntax '#:type-checking-context-key))
 
@@ -131,4 +142,10 @@
 
   (meta eval-when (eval)
     (record-type-equal-procedure (record-type-descriptor data-type)
-      (lambda (a b e?) (e? (data-type-identifier a) (data-type-identifier b))))))
+      (lambda (a b e?) (e? (data-type-identifier a) (data-type-identifier b))))
+
+    (record-writer (record-type-descriptor data-type)
+      (lambda (r textual-output-port wr)
+        (put-string textual-output-port "#[data-type ")
+        (wr (data-type-identifier r) textual-output-port)
+        (put-char textual-output-port #\])))))

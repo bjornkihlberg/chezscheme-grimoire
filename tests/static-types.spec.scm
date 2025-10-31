@@ -5,7 +5,20 @@
         (static-analysis)
         (dbg))
 
-(print-gensym 'pretty)
+(static-analysis-time-run
+  (print-gensym 'pretty))
+
+(meta define-record-type map-type
+  [parent type]
+  [fields key-type val-type])
+
+(static-analysis-time-run
+  (extend-method-type>=? (record-type-descriptor map-type)
+    (lambda (t0 t1)
+      (and
+        (map-type? t1)
+        (type>=? (map-type-key-type t1) (map-type-key-type t0))
+        (type>=? (map-type-val-type t0) (map-type-val-type t1))))))
 
 (static-analysis-time-run
   (let ([x (make-dynamic-input '#:huey)])
@@ -28,9 +41,14 @@
   (assert (type>=? 'huey 'huey)))
 
 (static-analysis-time-run
-  (assert (type>=? (make-vec-type string) (make-vec-type string)))
-  (assert (not (type>=? (make-vec-type string) (make-vec-type char))))
-  (assert (type>=? (make-vec-type string) (vector string string)))
-  (assert (type>=? (make-vec-type string) (vector)))
-  (assert (not (type>=? (make-vec-type string) (vector string string floating))))
-  (assert (not (type>=? (vector string string) (make-vec-type string)))))
+  (assert (type>=? (make-vec-type str) (make-vec-type str)))
+  (assert (not (type>=? (make-vec-type str) (make-vec-type char))))
+  (assert (type>=? (make-vec-type str) (vector str str)))
+  (assert (type>=? (make-vec-type str) (vector)))
+  (assert (not (type>=? (make-vec-type str) (vector str str floating))))
+  (assert (not (type>=? (vector str str) (make-vec-type str)))))
+
+(static-analysis-time-run
+  (assert (type>=? (make-map-type str integer) (make-map-type str integer)))
+  (assert (type>=? (make-map-type "yo" integer) (make-map-type str 3)))
+  (assert (type>=? (make-map-type (vector str str) integer) (make-map-type (make-vec-type str) 3))))
