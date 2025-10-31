@@ -15,3 +15,14 @@
       (eq? (set-type-of! (dynamic-input-name x) 44) (void))
       (assert (equal? (lookup-type (dynamic-input-name x)) 44)))
     (assert (not (lookup-type (dynamic-input-name x))))))
+
+(static-analysis-time-run
+  (assert (type>=? 4 4))
+  (assert (not (type>=? floating 4)))
+  (assert (type>=? floating 3.14))
+  (assert (type>=? integer 314))
+  (assert (type>=? str "yo"))
+  (assert (type>=? str str))
+  (assert (type>=? char #\t))
+  (assert (type>=? char char))
+  (assert (type>=? 'huey 'huey)))

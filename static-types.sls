@@ -11,6 +11,17 @@
           make-data-type
           data-type?
           data-type-identifier
+          make-vec-type
+          vec-type?
+          vec-type-of
+          integer
+          floating
+          str
+          char
+          vu8
+          vfl
+          vfx
+          sym
           lookup-type
           set-type-of!
           type>=?)
