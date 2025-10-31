@@ -40,6 +40,26 @@
           },
         },
         {
+          "severity": "warning",
+          "owner": "chez",
+          "pattern": {
+            "regexp": "^Warning.*: (.+) at line (\\d+), char (\\d+) of (.+)$",
+            "message": 1,
+            "line": 2,
+            "column": 3,
+            "file": 4,
+          },
+          "background": {
+            "activeOnStart": true,
+            "beginsPattern": {
+              "regexp": "Executing task: scheme"
+            },
+            "endsPattern": {
+              "regexp": "Terminal will be reused by tasks, press any key to close it\\.$ "
+            },
+          },
+        },
+        {
           "severity": "error",
           "owner": "chez",
           "pattern": {
