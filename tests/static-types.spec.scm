@@ -52,3 +52,10 @@
   (assert (type>=? (make-map-type str integer) (make-map-type str integer)))
   (assert (type>=? (make-map-type "yo" integer) (make-map-type str 3)))
   (assert (type>=? (make-map-type (vector str str) integer) (make-map-type (make-vec-type str) 3))))
+
+(static-analysis-time-run
+  (assert (type>=? (make-sum-type (list)) (make-sum-type (list))))
+  (assert (type>=? (make-sum-type (list integer)) (make-sum-type (list integer))))
+  (assert (type>=? (make-sum-type (list integer)) (make-sum-type (list))))
+  (assert (not (type>=? (make-sum-type (list)) (make-sum-type (list integer)))))
+  (assert (type>=? (make-sum-type (list integer floating)) (make-sum-type (list floating integer)))))
