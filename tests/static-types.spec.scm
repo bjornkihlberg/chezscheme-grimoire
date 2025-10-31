@@ -26,3 +26,11 @@
   (assert (type>=? char #\t))
   (assert (type>=? char char))
   (assert (type>=? 'huey 'huey)))
+
+(static-analysis-time-run
+  (assert (type>=? (make-vec-type string) (make-vec-type string)))
+  (assert (not (type>=? (make-vec-type string) (make-vec-type char))))
+  (assert (type>=? (make-vec-type string) (vector string string)))
+  (assert (type>=? (make-vec-type string) (vector)))
+  (assert (not (type>=? (make-vec-type string) (vector string string floating))))
+  (assert (not (type>=? (vector string string) (make-vec-type string)))))
