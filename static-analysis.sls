@@ -1,14 +1,17 @@
 #!chezscheme
 
 (library (static-analysis)
-  (export define-axiom
+  (export who
+          where
+          define-axiom
           register-static-analysis-context-on-backtrack!
           with-fresh-static-analysis-context
           static-analysis-time-run
           get-static-analysis-context-state
           make-dynamic-input
           dynamic-input?
-          dynamic-input-name)
+          dynamic-input-name
+          compile-time?)
 
   (import (chezscheme)
           (only (amb)
@@ -61,13 +64,20 @@
 
   (define-syntax compile-time? (make-compile-time-value #f))
 
+  (meta define who (make-parameter #f))
+
+  (meta define where (make-parameter #f))
+
   (define-syntax (define-axiom code)
     (syntax-case code ()
-      [(_ (f stx . params) ct ct* ... f-rt)
+      [(_ (f params) ct ct* ... f-rt)
         (let ([f-name (symbol->string (datum f))])
           (with-syntax ([f-ct (datum->syntax #'f (string->symbol (string-append "compile-time::" f-name)))])
             #'(begin
-                (meta define (f-ct stx) (lambda params (fluid-let-syntax ([compile-time? (make-compile-time-value #t)]) ct ct* ...)))
+                (meta define (f-ct stx) (lambda params
+                                          (fluid-let-syntax ([compile-time? (make-compile-time-value #t)])
+                                            (parameterize ([who 'f] [where stx])
+                                              ct ct* ...))))
                 (define-syntax f
                   (make-variable-transformer
                     (lambda (code)
