@@ -10,6 +10,7 @@
         "propagator.spec.scm"
         "static-types.spec.scm"
         "static-effects.spec.scm"
+        "static-proofs.spec.scm"
         "sdl3.spec.scm"))
 
 (guard (e [(warning? e)
