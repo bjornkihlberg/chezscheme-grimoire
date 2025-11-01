@@ -1,7 +1,9 @@
 #!chezscheme
 
 (library (static-effects)
-  (export effect)
+  (export effect
+          activate-linear-effects!
+          deactivate-linear-effects!)
 
   (import (chezscheme)
           (prefix (static-analysis) core:))
@@ -9,6 +11,36 @@
   (meta define allowed-effects-context (make-parameter #t))
 
   (meta define (allowed-effects) (allowed-effects-context))
+
+  (define-syntax linear-effect-context-key (identifier-syntax '#:linear-effect-context-key))
+
+  (meta define (activate-linear-effects! effect . effects)
+    (symbol-hashtable-update!
+      (core:get-static-analysis-context-state)
+      linear-effect-context-key
+      (lambda (active-linear-effects)
+        (fold-left
+          (lambda (active-linear-effects effect)
+            (if (member effect active-linear-effects)
+                (syntax-violation (core:who) (format "activation of active effect ~s by" effect) (core:where))
+                (cons effect active-linear-effects)))
+          active-linear-effects
+          (cons effect effects)))
+      '()))
+
+  (meta define (deactivate-linear-effects! effect . effects)
+    (symbol-hashtable-update!
+      (core:get-static-analysis-context-state)
+      linear-effect-context-key
+      (lambda (active-linear-effects)
+        (fold-left
+          (lambda (active-linear-effects effect)
+            (if (member effect active-linear-effects)
+                (remove effect active-linear-effects)
+                (syntax-violation (core:who) (format "deactivation of non-active effect ~s by" effect) (core:where))))
+          active-linear-effects
+          (cons effect effects)))
+      '()))
 
   (define-syntax (effect code)
     (lambda (lookup)

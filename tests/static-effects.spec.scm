@@ -3,7 +3,8 @@
 (import (chezscheme)
         (static-effects)
         (only (static-analysis)
-          static-analysis-time-run)
+          static-analysis-time-run
+          with-fresh-static-analysis-context)
         (dbg))
 
 (static-analysis-time-run
@@ -26,4 +27,19 @@
               [else (raise e)])
       (effect (3 4 2)
         (void))
+      (assert #f)))
+
+  (with-fresh-static-analysis-context
+    (activate-linear-effects! 'huey 'dewey 'louie)
+    (guard (e [(syntax-violation? e)]
+              [else (raise e)])
+      (activate-linear-effects! 'louie)
+      (assert #f)))
+
+  (with-fresh-static-analysis-context
+    (activate-linear-effects! 'louie 'huey)
+    (deactivate-linear-effects! 'louie)
+    (guard (e [(syntax-violation? e)]
+              [else (raise e)])
+      (deactivate-linear-effects! 'huey 'dewey)
       (assert #f))))
