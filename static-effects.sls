@@ -4,7 +4,8 @@
   (export effect
           activate-linear-effects!
           deactivate-linear-effects!
-          ensure-active-linear-effects)
+          ensure-active-linear-effects
+          ensure-inactive-linear-effects)
 
   (import (chezscheme)
           (prefix (static-analysis) core:))
@@ -59,7 +60,17 @@
       (lambda (effect)
         (unless (member effect active-linear-effects)
           (syntax-violation (or (core:who) 'ensure-active-linear-effects)
-            (format "deactivation of non-active effect ~s by" effect)
+            (format "effect ~s must be active for" effect)
+            (core:where))))
+      (cons effect effects)))
+
+  (meta define (ensure-inactive-linear-effects effect . effects)
+    (define active-linear-effects (get-active-linear-effects))
+    (for-each
+      (lambda (effect)
+        (when (member effect active-linear-effects)
+          (syntax-violation (or (core:who) 'ensure-inactive-linear-effects)
+            (format "effect ~s must be inactive for" effect)
             (core:where))))
       (cons effect effects)))
 
