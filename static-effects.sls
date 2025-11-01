@@ -3,7 +3,8 @@
 (library (static-effects)
   (export effect
           activate-linear-effects!
-          deactivate-linear-effects!)
+          deactivate-linear-effects!
+          ensure-active-linear-effects)
 
   (import (chezscheme)
           (prefix (static-analysis) core:))
@@ -14,6 +15,12 @@
 
   (define-syntax linear-effect-context-key (identifier-syntax '#:linear-effect-context-key))
 
+  (meta define (get-active-linear-effects)
+    (cond [(symbol-hashtable-ref-cell
+            (core:get-static-analysis-context-state)
+            linear-effect-context-key) => cdr]
+          [else '()]))
+
   (meta define (activate-linear-effects! effect . effects)
     (symbol-hashtable-update!
       (core:get-static-analysis-context-state)
@@ -22,7 +29,9 @@
         (fold-left
           (lambda (active-linear-effects effect)
             (if (member effect active-linear-effects)
-                (syntax-violation (core:who) (format "activation of active effect ~s by" effect) (core:where))
+                (syntax-violation (or (core:who) 'activate-linear-effects!)
+                  (format "activation of active effect ~s by" effect)
+                  (core:where))
                 (cons effect active-linear-effects)))
           active-linear-effects
           (cons effect effects)))
@@ -37,10 +46,22 @@
           (lambda (active-linear-effects effect)
             (if (member effect active-linear-effects)
                 (remove effect active-linear-effects)
-                (syntax-violation (core:who) (format "deactivation of non-active effect ~s by" effect) (core:where))))
+                (syntax-violation (or (core:who) 'deactivate-linear-effects!)
+                  (format "deactivation of non-active effect ~s by" effect)
+                  (core:where))))
           active-linear-effects
           (cons effect effects)))
       '()))
+
+  (meta define (ensure-active-linear-effects effect . effects)
+    (define active-linear-effects (get-active-linear-effects))
+    (for-each
+      (lambda (effect)
+        (unless (member effect active-linear-effects)
+          (syntax-violation (or (core:who) 'ensure-active-linear-effects)
+            (format "deactivation of non-active effect ~s by" effect)
+            (core:where))))
+      (cons effect effects)))
 
   (define-syntax (effect code)
     (lambda (lookup)
