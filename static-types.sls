@@ -1,8 +1,7 @@
 #!chezscheme
 
 (library (static-types)
-  (export type
-          type?
+  (export type?
           make-sum-type
           sum-type?
           sum-type-alternatives
@@ -12,18 +11,8 @@
           make-data-type
           data-type?
           data-type-identifier
-          make-vec-type
-          vec-type?
-          vec-type-of
-          integer
-          floating
-          str
-          char
-          vu8
-          vfl
-          vfx
-          sym
-          extend-method-type>=?
+          data-type-arguments
+          data-type-unifier
           lookup-type
           set-type-of!
           type>=?)
@@ -43,31 +32,7 @@
 
   (meta define-record-type data-type
     [parent type]
-    [fields identifier])
-
-  (meta define-record-type vec-type
-    [parent type]
-    [fields of])
-
-  (meta define integer  (make-data-type '#:integer))
-  (meta define floating (make-data-type '#:floating))
-  (meta define str      (make-data-type '#:str))
-  (meta define char     (make-data-type '#:char))
-  (meta define vu8      (make-data-type '#:vu8))
-  (meta define vfl      (make-data-type '#:vfl))
-  (meta define vfx      (make-data-type '#:vfx))
-  (meta define sym      (make-data-type '#:sym))
-
-  (meta define type>=?-extensions (make-eq-hashtable))
-
-  (meta define (extend-method-type>=? rtd procedure)
-    (unless (procedure? procedure) (assertion-violationf 'extend-type>=? "expected procedure but got ~s" procedure))
-    (unless (logbit? 2 (procedure-arity-mask procedure)) (assertion-violation 'extend-type>=? "expected arity/2 procedure"))
-    (unless (record-type-descriptor? rtd) (assertion-violationf 'extend-type>=? "expected record type descriptor but got ~s" rtd))
-    (let ([rtd/procedure (eq-hashtable-cell type>=?-extensions rtd #f)])
-      (if (cdr rtd/procedure)
-          (assertion-violationf 'extend-type>=? "is already extended for ~s" rtd)
-          (set-cdr! rtd/procedure procedure))))
+    [fields identifier arguments unifier])
 
   (define-syntax type-checking-context-key (identifier-syntax '#:type-checking-context-key))
 
@@ -112,21 +77,7 @@
                           (= (length return-values) (length (cdr domain/range-case)))
                           (for-all type>=? (cdr domain/range-case) return-values))))))
                 (procedure-type-domain/range-cases t0)))]
-          [(data-type? t0)
-            (cond [(data-type? t1)   (equal? t0 t1)]
-                  [(eq? t0 integer)  (and (integer? t1) (exact? t1))]
-                  [(eq? t0 floating) (and (real? t1) (inexact? t1))]
-                  [(eq? t0 str)      (string? t1)]
-                  [(eq? t0 char)     (char? t1)]
-                  [(eq? t0 vu8)      (bytevector? t1)]
-                  [(eq? t0 vfl)      (flvector? t1)]
-                  [(eq? t0 vfx)      (fxvector? t1)]
-                  [(eq? t0 sym)      (symbol? t1)]
-                  [else              #f])]
-          [(vec-type? t0)
-            (cond [(vec-type? t1) (type>=? (vec-type-of t0) (vec-type-of t1))]
-                  [(vector? t1) (for-all (lambda (t1) (type>=? (vec-type-of t0) t1)) (vector->list t1))]
-                  [else #f])]
+          [(data-type? t0) ((data-type-unifier t0) t1)]
           [(vector? t0)
             (and
               (vector? t1)
@@ -135,7 +86,6 @@
                 (vector->list t0)
                 (vector->list t1)))]
           [(pair? t0) (and (pair? t1) (type>=? (car t0) (car t1)) (type>=? (cdr t0) (cdr t1)))]
-          [(and (type? t0) (eq-hashtable-ref-cell type>=?-extensions (record-rtd t0))) => (lambda (rtd/unifier) ((cdr rtd/unifier) t0 t1))]
           [else
             (when (type? t0) (assertion-violationf 'type>=? "not implemented for type ~s" t0))
             (equal? t0 t1)]))
