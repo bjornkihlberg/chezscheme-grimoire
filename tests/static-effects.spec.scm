@@ -30,29 +30,32 @@
       (assert #f)))
 
   (with-fresh-static-analysis-context
-    (activate-linear-effects! 'huey 'dewey 'louie)
-    (guard (e [(syntax-violation? e) (assert (eq? (condition-who e) 'activate-linear-effects!))]
+    (activate! 'huey 'dewey 'louie)
+    (guard (e [(syntax-violation? e) (assert (eq? (condition-who e) 'activate!))]
               [else (raise e)])
-      (activate-linear-effects! 'louie)
+      (activate! 'louie)
       (assert #f)))
 
   (with-fresh-static-analysis-context
-    (activate-linear-effects! 'louie 'huey)
-    (deactivate-linear-effects! 'louie)
-    (guard (e [(syntax-violation? e) (assert (eq? (condition-who e) 'deactivate-linear-effects!))]
+    (activate! 'louie 'huey)
+    (assert (active? 'louie 'huey))
+    (deactivate! 'louie)
+    (assert (active? 'huey))
+    (assert (not (active? 'louie)))
+    (guard (e [(syntax-violation? e) (assert (eq? (condition-who e) 'deactivate!))]
               [else (raise e)])
-      (deactivate-linear-effects! 'huey 'dewey)
+      (deactivate! 'huey 'dewey)
       (assert #f)))
 
   (with-fresh-static-analysis-context
-    (activate-linear-effects! 'louie 'huey)
-    (ensure-active-linear-effects 'huey)
-    (guard (e [(syntax-violation? e) (assert (eq? (condition-who e) 'ensure-active-linear-effects))]
+    (activate! 'louie 'huey)
+    (assert-active 'huey)
+    (guard (e [(syntax-violation? e) (assert (eq? (condition-who e) 'assert-active))]
               [else (raise e)])
-      (ensure-active-linear-effects 'dewey)
+      (assert-active 'dewey)
       (assert #f))
-    (ensure-inactive-linear-effects 'hey 'ho 'lets 'go)
-    (guard (e [(syntax-violation? e) (assert (eq? (condition-who e) 'ensure-inactive-linear-effects))]
+    (assert-inactive 'hey 'ho 'lets 'go)
+    (guard (e [(syntax-violation? e) (assert (eq? (condition-who e) 'assert-inactive))]
               [else (raise e)])
-      (ensure-inactive-linear-effects 'louie)
+      (assert-inactive 'louie)
       (assert #f))))

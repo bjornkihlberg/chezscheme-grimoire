@@ -70,7 +70,7 @@
 
   (define-syntax (define-axiom code)
     (syntax-case code ()
-      [(_ (f params) ct ct* ... f-rt)
+      [(_ (f . params) ct ct* ... f-rt)
         (let ([f-name (symbol->string (datum f))])
           (with-syntax ([f-ct (datum->syntax #'f (string->symbol (string-append "compile-time::" f-name)))])
             #'(begin

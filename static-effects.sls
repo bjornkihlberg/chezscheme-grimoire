@@ -2,10 +2,11 @@
 
 (library (static-effects)
   (export effect
-          activate-linear-effects!
-          deactivate-linear-effects!
-          ensure-active-linear-effects
-          ensure-inactive-linear-effects)
+          activate!
+          deactivate!
+          active?
+          assert-active
+          assert-inactive)
 
   (import (chezscheme)
           (prefix (static-analysis) core:))
@@ -22,7 +23,7 @@
             linear-effect-context-key) => cdr]
           [else '()]))
 
-  (meta define (activate-linear-effects! effect . effects)
+  (meta define (activate! effect . effects)
     (symbol-hashtable-update!
       (core:get-static-analysis-context-state)
       linear-effect-context-key
@@ -30,7 +31,7 @@
         (fold-left
           (lambda (active-linear-effects effect)
             (if (member effect active-linear-effects)
-                (syntax-violation (or (core:who) 'activate-linear-effects!)
+                (syntax-violation (or (core:who) 'activate!)
                   (format "activation of active effect ~s by" effect)
                   (core:where))
                 (cons effect active-linear-effects)))
@@ -38,7 +39,7 @@
           (cons effect effects)))
       '()))
 
-  (meta define (deactivate-linear-effects! effect . effects)
+  (meta define (deactivate! effect . effects)
     (symbol-hashtable-update!
       (core:get-static-analysis-context-state)
       linear-effect-context-key
@@ -47,29 +48,33 @@
           (lambda (active-linear-effects effect)
             (if (member effect active-linear-effects)
                 (remove effect active-linear-effects)
-                (syntax-violation (or (core:who) 'deactivate-linear-effects!)
+                (syntax-violation (or (core:who) 'deactivate!)
                   (format "deactivation of non-active effect ~s by" effect)
                   (core:where))))
           active-linear-effects
           (cons effect effects)))
       '()))
 
-  (meta define (ensure-active-linear-effects effect . effects)
+  (meta define (active? effect . effects)
+    (let ([active-linear-effects (get-active-linear-effects)])
+      (pair? (for-all (lambda (effect) (member effect active-linear-effects)) (cons effect effects)))))
+
+  (meta define (assert-active effect . effects)
     (define active-linear-effects (get-active-linear-effects))
     (for-each
       (lambda (effect)
         (unless (member effect active-linear-effects)
-          (syntax-violation (or (core:who) 'ensure-active-linear-effects)
+          (syntax-violation (or (core:who) 'assert-active)
             (format "effect ~s must be active for" effect)
             (core:where))))
       (cons effect effects)))
 
-  (meta define (ensure-inactive-linear-effects effect . effects)
+  (meta define (assert-inactive effect . effects)
     (define active-linear-effects (get-active-linear-effects))
     (for-each
       (lambda (effect)
         (when (member effect active-linear-effects)
-          (syntax-violation (or (core:who) 'ensure-inactive-linear-effects)
+          (syntax-violation (or (core:who) 'assert-inactive)
             (format "effect ~s must be inactive for" effect)
             (core:where))))
       (cons effect effects)))

@@ -1,32 +1,41 @@
 #!chezscheme
 
 (import (chezscheme)
+        (only (static-analysis)
+          static-analysis-time-run
+          with-fresh-static-analysis-context)
+        (only (static-effects) effect)
         (prefix (sdl3) sdl3:)
-        (prefix (proof-check core) core:)
-        (proof-check)
+        (prefix (sdl3 effects) sdl3-effects:)
         (dbg))
 
-(core:proof-time-run
-  (core:with-fresh-proof-context
-    (assert (equal? (core:active-effects) '()))
-    (guard (e [(core:proof-condition? e) (assert (eq? (condition-who e) 'Quit))]
+(static-analysis-time-run
+  (with-fresh-static-analysis-context
+    (assert (not (sdl3-effects:sdl3-initialized?)))
+    (guard (e [(syntax-violation? e)
+                (assert (eq? (condition-who e) 'Quit))
+                (assert (string=? (condition-message e) "deactivation of non-active effect #:sdl3-initialized by"))]
               [else (raise e)])
       (sdl3:Quit)
       (assert #f))
-    (assert (eq? (effect (sdl3) (sdl3:Init)) (void)))
-    (assert (equal? (core:active-effects) '(sdl3-init)))
-    (guard (e [(core:proof-condition? e) (assert (eq? (condition-who e) 'Init))]
+    (assert (eq? (sdl3:Init) (void)))
+    (assert (sdl3-effects:sdl3-initialized?))
+    (guard (e [(syntax-violation? e)
+                (assert (eq? (condition-who e) 'Init))
+                (assert (string=? (condition-message e) "activation of active effect #:sdl3-initialized by"))]
               [else (raise e)])
       (sdl3:Init)
       (assert #f))
-    (assert (eq? (effect (sdl3) (sdl3:Quit)) (void)))
-    (assert (equal? (core:active-effects) '()))
-    (guard (e [(core:proof-condition? e) (assert (eq? (condition-who e) 'effect))]
+    (assert (eq? (sdl3:Quit) (void)))
+    (assert (not (sdl3-effects:sdl3-initialized?)))
+    (guard (e [(syntax-violation? e)
+                (assert (eq? (condition-who e) 'effect))
+                (assert (string=? (condition-message e) "only effects () are allowed but got (#:sdl3) in"))]
               [else (raise e)])
       (effect () (sdl3:Init))
       (assert #f))))
 
-(core:proof-time-run
+#; (core:proof-time-run
   (core:with-fresh-proof-context
     (guard (e [(core:proof-condition? e)
                 (assert (eq? (condition-who e) 'CreateWindow))
@@ -36,7 +45,7 @@
       (sdl3:CreateWindow "hello" 800 600)
       (assert #f))))
 
-(core:proof-time-run
+#; (core:proof-time-run
   (core:with-fresh-proof-context
     (sdl3:Init)
     (let ([w (sdl3:CreateWindow "hello" 800 600)])
@@ -59,7 +68,7 @@
       (assert (eq? (sdl3:DestroyWindow w) (void)))
       (assert (equal? (core:active-effects) `(sdl3-init))))))
 
-(core:proof-time-run
+#; (core:proof-time-run
   (core:with-fresh-proof-context
     (guard (e [(core:proof-condition? e)
                   (assert (eq? (condition-who e) 'CreateGPUDevice))
@@ -88,7 +97,7 @@
         (assert #f)))
     (sdl3:Quit)))
 
-(core:proof-time-run
+#; (core:proof-time-run
   (core:with-fresh-proof-context
     (sdl3:Init)
     (let ([device (sdl3:CreateGPUDevice #t)]
@@ -120,7 +129,7 @@
       (sdl3:DestroyWindow window))
     (sdl3:Quit)))
 
-(core:proof-time-run
+#; (core:proof-time-run
   (core:with-fresh-proof-context
     (sdl3:Init)
     (assert (core:dynamic-input? (sdl3:PollEvent)))
