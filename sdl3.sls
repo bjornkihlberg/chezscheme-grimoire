@@ -4,7 +4,7 @@
   (export Init
           Quit
           CreateWindow
-          #; DestroyWindow
+          DestroyWindow
           #; CreateGPUDevice
           #; DestroyGPUDevice
           #; ClaimWindowForGPUDevice
@@ -54,13 +54,11 @@
     (SDL_CreateWindow title width height SDL_WINDOW_VULKAN))
 
   ; https://wiki.libsdl.org/SDL3/SDL_DestroyWindow
-  #; (define-axiom (DestroyWindow window)
-    (effect (sdl3)
-      (define name 'DestroyWindow)
-      (nth-arg-check name 1 sdl3-types:window? window)
-      (ensure-inactive-effect name `(sdl3-window-claimed ,window))
-      (effect-deactivation! name window)
-      (effect-deactivation! name 'sdl3-window))
+  (define-axiom (DestroyWindow window)
+    (effect (sdl3-effects:sdl3)
+      (prelude:check-type 1 sdl3-types:window window)
+      (sdl3-effects:deactivate-sdl3-window! window)
+      (void))
     (SDL_DestroyWindow window))
 
   ; https://wiki.libsdl.org/SDL3/SDL_CreateGPUDevice

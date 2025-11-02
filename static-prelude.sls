@@ -24,7 +24,7 @@
     (case-lambda
       [(type expression) (check-type #f type expression)]
       [(nth type expression)
-        (unless (type>=? type expression)
+        (unless (type>=? type (type-of expression))
           (syntax-case (core:where) ()
             [(stx* ...) nth
               (let ([stxs #'(stx* ...)])

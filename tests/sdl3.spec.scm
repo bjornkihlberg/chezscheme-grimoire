@@ -50,7 +50,16 @@
     (let ([result (sdl3:CreateWindow "hello" 800 600)])
       (assert (sdl3-effects:sdl3-active-window?))
       (sdl3-effects:require-sdl3-active-window result)
-      (assert (types:type>=? (types:type-of result) sdl3-types:window)))))
+      (assert (types:type>=? (types:type-of result) sdl3-types:window))
+      (guard (e [(syntax-violation? e)
+                  (assert (eq? (condition-who e) 'Quit))
+                  (assert (string=? (condition-message e) "effect #:sdl3-window must be inactive for"))]
+                [else (raise e)])
+        (sdl3:Quit)
+        (assert #f))
+      (sdl3:DestroyWindow result)
+      (assert (not (sdl3-effects:sdl3-active-window?)))
+      (sdl3:Quit))))
 
 #; (core:proof-time-run
   (core:with-fresh-proof-context
