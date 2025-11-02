@@ -4,16 +4,17 @@
   (export define-type)
 
   (import (chezscheme)
+          (only (static-analysis) dynamic-input?)
           (static-types))
 
   (define-syntax (define-type code)
     (syntax-case code ()
       [(_ (name id sub-type . arguments) body body* ...)
-        (with-syntax ([name::type-id (datum->syntax #'name (gensym (string->symbol (string (symbol->string (datum name)) "::type-id"))))])
+        (with-syntax ([name::type-id (datum->syntax #'name (gensym (string-append (symbol->string (datum name)) "::type-id")))])
           #`(begin
               (define-syntax id (identifier-syntax 'name::type-id))
-              (meta define #,(if (null? #'arguments) #'name #'(name . arguments))
-                (make-type id arguments
+              (meta define #,(if (null? (syntax->list #'arguments)) #'name #'(name . arguments))
+                (make-type id (list . arguments)
                   (lambda (sub-type)
                     (when (dynamic-input? sub-type) (assertion-violationf id "dynamic input ~s can never be a type" sub-type))
                     body body* ...)))))]))
