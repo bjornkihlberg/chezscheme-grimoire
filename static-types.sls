@@ -8,6 +8,7 @@
           type-unifier
           lookup-type
           set-type-of!
+          type-of
           type>=?)
 
   (import (chezscheme)
@@ -22,14 +23,13 @@
     (let ([key/types (symbol-hashtable-ref-cell (get-static-analysis-context-state) type-checking-context-key)])
       (and key/types (cond [(assoc name (cdr key/types)) => cdr] [else #f]))))
 
-  (meta define (set-type-of! name type)
-    (assert (not (dynamic-input? name)))
+  (meta define (set-type-of! e type)
+    (assert (dynamic-input? e))
     (assert (not (dynamic-input? type)))
-    (assert (not (lookup-type name)))
     (symbol-hashtable-update!
       (get-static-analysis-context-state)
       type-checking-context-key
-      (lambda (names/types) (cons (cons name type) names/types))
+      (lambda (names/types) (cons (cons (dynamic-input-name e) type) names/types))
       '()))
 
   (meta define (type-of e)

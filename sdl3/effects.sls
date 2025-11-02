@@ -17,6 +17,4 @@
   (meta define (activate-sdl3-initialized!)   (effect:activate!     sdl3-initialized))
   (meta define (deactivate-sdl3-initialized!) (effect:deactivate!   sdl3-initialized))
   (meta define (sdl3-initialized?)            (effect:active?       sdl3-initialized))
-  (meta define (require-sdl3-initialized)     (effect:assert-active sdl3-initialized))
-
-  )
+  (meta define (require-sdl3-initialized)     (effect:assert-active sdl3-initialized)))

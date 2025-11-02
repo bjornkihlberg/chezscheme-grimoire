@@ -88,7 +88,7 @@
     (with-fresh-static-analysis-context
       (assert (type>=? x x))
       (assert (not (lookup-type (dynamic-input-name x))))
-      (eq? (set-type-of! (dynamic-input-name x) 44) (void))
+      (eq? (set-type-of! x 44) (void))
       (assert (equal? (lookup-type (dynamic-input-name x)) 44)))
     (assert (not (lookup-type (dynamic-input-name x))))))
 

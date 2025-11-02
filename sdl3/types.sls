@@ -5,7 +5,9 @@
           window?
           make-device
           device?
-          quit-event
+          quit-event-type
+          make-quit-event
+          quit-event?
           keyboard-event
           keyboard-event
           mouse-motion-event
@@ -14,6 +16,11 @@
           event-fptr->event)
 
   (import (chezscheme)
+          (only (static-analysis)
+            define-axiom
+            dynamic-input?
+            dynamic-input-name)
+          (prefix (static-types) static-types:)
           (only (sdl3 ffi)
             SDL_Event
             SDL_EVENT_KEY_DOWN
@@ -23,7 +30,9 @@
             SDL_EVENT_MOUSE_BUTTON_UP
             SDL_EVENT_MOUSE_WHEEL
             SDL_EVENT_QUIT
-            SDL_MOUSEWHEEL_FLIPPED))
+            SDL_MOUSEWHEEL_FLIPPED)
+          (only (amb) amb)
+          (dbg))
 
   ; https://wiki.libsdl.org/SDL3/SDL_Window
   (meta define-record-type window
@@ -153,6 +162,29 @@
             [(= code SDL_EVENT_QUIT)
               (make-quit-event)]
             [else #f])))
+
+  (let-syntax ([record-type-id (identifier-syntax '#:record-type)])
+    (meta define (make-rtd-type rtd)
+      (unless (record-type-descriptor? rtd)
+        (assertion-violationf 'make-rtd-type "expected record-type-descriptor? but got ~s" rtd))
+      (static-types:make-type record-type-id rtd
+        (lambda (t)
+          (if (static-types:type? t)
+              (and
+                (eq? (static-types:type-identifier t) record-type-id)
+                (eq? (static-types:type-arguments t) rtd))
+              ((record-predicate rtd) t))))))
+
+  (meta define quit-event-type (make-rtd-type (record-type-descriptor quit-event)))
+
+  (define-axiom (quit-event? object)
+    (or (static-types:type>=? quit-event-type (static-types:type-of object))
+        (if (dynamic-input? object)
+            (let ([result (amb #t #f)])
+              (when result (static-types:set-type-of! object quit-event-type))
+              result)
+            #f))
+    (runtime::quit-event? object))
 
   (meta eval-when (eval)
     (record-writer (record-type-descriptor window)
