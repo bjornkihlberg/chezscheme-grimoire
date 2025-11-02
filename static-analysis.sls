@@ -73,7 +73,7 @@
       [(_ (f . params) ct ct* ... f-rt)
         (let ([f-name (symbol->string (datum f))])
           (with-syntax ([f-ct (datum->syntax #'f (string->symbol (string-append "compile-time::" f-name)))])
-            #'(begin
+            #`(begin
                 (meta define (f-ct stx) (lambda params
                                           (fluid-let-syntax ([compile-time? (make-compile-time-value #t)])
                                             (parameterize ([who 'f] [where stx])
@@ -86,9 +86,15 @@
                           [id (identifier? #'id) (if (lookup #'compile-time?) #'(f-ct #'id) #'f-rt)]
                           [(m n _) (free-identifier=? #'m #'set!) (syntax-violation 'set! "unable to mutate immutable definition" code #'n)]
                           [(m . args)
-                            (if (lookup #'compile-time?)
-                                #`((f-ct #'#,code) . args)
-                                #'(f-rt . args))]))))))))]))
+                            (let ([param-n #,(length (syntax->list #'params))]
+                                  [arg-n (length (syntax->list #'args))])
+                              (unless (= param-n arg-n)
+                                (syntax-violation 'f
+                                  (format "expected ~r argument~:p but got ~r argument~:p in" param-n arg-n)
+                                  code))
+                              (if (lookup #'compile-time?)
+                                  #`((f-ct #'#,code) . args)
+                                  #'(f-rt . args)))]))))))))]))
 
   (meta eval-when (eval)
     (record-type-equal-procedure (record-type-descriptor dynamic-input)

@@ -43,6 +43,12 @@
                 (format "expected type of expression to be ~s but got ~s in" type expression)
                 #'stx)]))]))
 
+  (export bool)
+  (define-type (bool bool-type-id sub-type)
+    (if (type? sub-type)
+        (eq? (type-identifier sub-type) bool-type-id)
+        (boolean? sub-type)))
+
   (export str)
   (define-type (str str-type-id sub-type)
     (if (type? sub-type)

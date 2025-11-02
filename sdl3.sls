@@ -5,8 +5,8 @@
           Quit
           CreateWindow
           DestroyWindow
-          #; CreateGPUDevice
-          #; DestroyGPUDevice
+          CreateGPUDevice
+          DestroyGPUDevice
           #; ClaimWindowForGPUDevice
           #; ReleaseWindowFromGPUDevice
           #; PollEvent)
@@ -62,25 +62,21 @@
     (SDL_DestroyWindow window))
 
   ; https://wiki.libsdl.org/SDL3/SDL_CreateGPUDevice
-  #; (define-axiom (CreateGPUDevice debug-mode)
-    (effect (sdl3)
-      (define name 'CreateGPUDevice)
-      (nth-arg-check name 1 boolean? debug-mode)
-      (ensure-active-effect name 'sdl3-init)
-      (let ([device (sdl3-types:make-device)])
-        (effect-activation! name 'sdl3-device)
-        (effect-activation! name device)
+  (define-axiom (CreateGPUDevice debug-mode)
+    (effect (sdl3-effects:sdl3)
+      (prelude:check-type 1 prelude:bool debug-mode)
+      (let ([device (make-dynamic-input (gensym "sdl3-device"))])
+        (types:set-type-of! device sdl3-types:device)
+        (sdl3-effects:activate-sdl3-device! device)
         device))
     (assert (ftype-null->false (SDL_CreateGPUDevice SDL_GPU_SHADERFORMAT_SPIRV (if debug-mode 1 0) "vulkan"))))
 
   ; https://wiki.libsdl.org/SDL3/SDL_DestroyGPUDevice
-  #; (define-axiom (DestroyGPUDevice device)
-    (effect (sdl3)
-      (define name 'DestroyGPUDevice)
-      (nth-arg-check name 1 sdl3-types:device? device)
-      (ensure-inactive-effect name `(sdl3-device-claimed ,device))
-      (effect-deactivation! name device)
-      (effect-deactivation! name 'sdl3-device))
+  (define-axiom (DestroyGPUDevice device)
+    (effect (sdl3-effects:sdl3)
+      (prelude:check-type 1 sdl3-types:device device)
+      (sdl3-effects:deactivate-sdl3-device! device)
+      (void))
     (SDL_DestroyGPUDevice device))
 
   ; https://wiki.libsdl.org/SDL3/SDL_ClaimWindowForGPUDevice

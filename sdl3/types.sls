@@ -2,8 +2,7 @@
 
 (library (sdl3 types)
   (export window
-          make-device
-          device?
+          device
           make-quit-event
           keyboard-event
           keyboard-event
@@ -39,12 +38,10 @@
       (eq? (static-types:type-identifier sub-type) window-type-id)))
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUDevice
-  (meta define-record-type device
-    [fields identifier]
-    [protocol (lambda (new)
-                (case-lambda
-                  [() (new #f)]
-                  [(identifier) (new identifier)]))])
+  (define-type (device device-type-id sub-type)
+    (and
+      (static-types:type? sub-type)
+      (eq? (static-types:type-identifier sub-type) device-type-id)))
 
   ; https://wiki.libsdl.org/SDL3/SDL_QuitEvent
   (define-record-type (quit-event make-quit-event runtime::quit-event?)
@@ -169,13 +166,4 @@
               (and
                 (eq? (static-types:type-identifier t) record-type-id)
                 (eq? (static-types:type-arguments t) rtd))
-              ((record-predicate rtd) t))))))
-
-  (meta eval-when (eval)
-    (record-writer (record-type-descriptor device)
-      (lambda (r textual-output-port wr)
-        (put-string textual-output-port "#<device")
-        (cond [(device-identifier r) =>
-                (lambda (x) (put-char textual-output-port #\space)
-                            (wr x textual-output-port))])
-        (put-char textual-output-port #\>)))))
+              ((record-predicate rtd) t)))))))

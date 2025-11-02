@@ -11,6 +11,7 @@
   (meta define sdl3             '#:sdl3)
   (meta define sdl3-initialized '#:sdl3-initialized)
   (meta define sdl3-window      '#:sdl3-window)
+  (meta define sdl3-device      '#:sdl3-device)
 
   (export activate-sdl3-initialized!
           deactivate-sdl3-initialized!
@@ -22,6 +23,7 @@
 
   (meta define (deactivate-sdl3-initialized!)
     (effect:assert-inactive sdl3-window)
+    (effect:assert-inactive sdl3-device)
     (effect:deactivate! sdl3-initialized))
 
   (meta define (sdl3-initialized?)
@@ -54,4 +56,30 @@
     (define-syntax name (identifier-syntax 'require-sdl3-active-window))
     (unless (types:type>=? (types:type-of window) sdl3-types:window)
       (assertion-violationf name "expected ~s but got ~s" sdl3-types:window window))
-    (effect:assert-active window sdl3-window)))
+    (effect:assert-active window sdl3-window))
+
+  (export activate-sdl3-device!
+          deactivate-sdl3-device!
+          sdl3-active-device?
+          require-sdl3-active-device)
+
+  (meta define (activate-sdl3-device! device)
+    (define-syntax name (identifier-syntax 'activate-sdl3-device!))
+    (unless (types:type>=? (types:type-of device) sdl3-types:device)
+      (assertion-violationf name "expected ~s but got ~s" sdl3-types:device device))
+    (require-sdl3-initialized)
+    (effect:activate! device sdl3-device))
+
+  (meta define (deactivate-sdl3-device! device)
+    (define-syntax name (identifier-syntax 'deactivate-sdl3-device!))
+    (unless (types:type>=? (types:type-of device) sdl3-types:device)
+      (assertion-violationf name "expected ~s but got ~s" sdl3-types:device device))
+    (effect:deactivate! device sdl3-device))
+
+  (meta define (sdl3-active-device?) (effect:active? sdl3-device))
+
+  (meta define (require-sdl3-active-device device)
+    (define-syntax name (identifier-syntax 'require-sdl3-active-device))
+    (unless (types:type>=? (types:type-of device) sdl3-types:device)
+      (assertion-violationf name "expected ~s but got ~s" sdl3-types:device device))
+    (effect:assert-active device sdl3-device)))
