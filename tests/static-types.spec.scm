@@ -86,11 +86,10 @@
 (static-analysis-time-run
   (let ([x (make-dynamic-input '#:huey)])
     (with-fresh-static-analysis-context
-      (assert (type>=? x x))
-      (assert (not (lookup-type (dynamic-input-name x))))
+      (assert (not (lookup-type x)))
       (eq? (set-type-of! x 44) (void))
-      (assert (equal? (lookup-type (dynamic-input-name x)) 44)))
-    (assert (not (lookup-type (dynamic-input-name x))))))
+      (assert (equal? (lookup-type x) 44)))
+    (assert (not (lookup-type x)))))
 
 (static-analysis-time-run
   (assert (type>=? 4 4))

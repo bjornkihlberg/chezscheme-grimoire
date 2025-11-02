@@ -1,23 +1,47 @@
 #!chezscheme
 
 (library (static-prelude)
-  (export define-type)
+  (export define-type
+          check-type)
 
   (import (chezscheme)
-          (only (static-analysis) dynamic-input?)
+          (prefix (static-analysis) core:)
           (static-types))
 
   (define-syntax (define-type code)
     (syntax-case code ()
       [(_ (name id sub-type . arguments) body body* ...)
-        (with-syntax ([name::type-id (datum->syntax #'name (gensym (string-append (symbol->string (datum name)) "::type-id")))])
+        (with-syntax ([name::type-id (datum->syntax #'name (gensym (symbol->string (datum name))))])
           #`(begin
               (define-syntax id (identifier-syntax 'name::type-id))
               (meta define #,(if (null? (syntax->list #'arguments)) #'name #'(name . arguments))
                 (make-type id (list . arguments)
                   (lambda (sub-type)
-                    (when (dynamic-input? sub-type) (assertion-violationf id "dynamic input ~s can never be a type" sub-type))
+                    (when (core:dynamic-input? sub-type) (assertion-violationf id "dynamic input ~s can never be a type" sub-type))
                     body body* ...)))))]))
+
+  (meta define check-type
+    (case-lambda
+      [(type expression) (check-type #f type expression)]
+      [(nth type expression)
+        (unless (type>=? type expression)
+          (syntax-case (core:where) ()
+            [(stx* ...) nth
+              (let ([stxs #'(stx* ...)])
+                (unless (and (integer? nth) (exact? nth) (nonnegative? nth))
+                  (assertion-violationf 'check-type "expected valid index nth but got ~s" nth))
+                (unless (< nth (length stxs))
+                  (syntax-violation 'check-type (format "nth = ~s out of bounds for form" nth) (core:where)))
+                (syntax-violation
+                  (or (core:who) 'check-type)
+                  (format "expected type of expression to be ~s but got" type)
+                  (core:where)
+                  (list-ref stxs nth)))]
+            [stx
+              (syntax-violation
+                (or (core:who) 'check-type)
+                (format "expected type of expression to be ~s but got ~s in" type expression)
+                #'stx)]))]))
 
   (export str)
   (define-type (str str-type-id sub-type)

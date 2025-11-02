@@ -3,7 +3,7 @@
 (library (sdl3)
   (export Init
           Quit
-          #; CreateWindow
+          CreateWindow
           #; DestroyWindow
           #; CreateGPUDevice
           #; DestroyGPUDevice
@@ -12,46 +12,44 @@
           #; PollEvent)
 
   (import (chezscheme)
-          (only (static-analysis) define-axiom)
+          (only (static-analysis)
+            define-axiom
+            make-dynamic-input)
           (only (static-effects) effect)
-          (prefix (sdl3 types) types:)
-          (prefix (sdl3 effects) effects:)
+          (prefix (static-prelude) prelude:)
+          (prefix (static-types) types:)
+          (prefix (sdl3 types) sdl3-types:)
+          (prefix (sdl3 effects) sdl3-effects:)
           (sdl3 ffi)
           (only (ffi) ftype-null->false)
           (only (amb) amb)
           (dbg))
 
-  (export (import (only (sdl3 types) window? device?)))
-
-  (meta define (exact-positive-integer? x) (and (integer? x) (exact? x) (positive? x)))
+  (export (import (only (sdl3 effects) sdl3)))
 
   ; https://wiki.libsdl.org/SDL3/SDL_Init
   (define-axiom (Init)
-    (effect (effects:sdl3)
-      (effects:activate-sdl3-initialized!)
+    (effect (sdl3-effects:sdl3)
+      (sdl3-effects:activate-sdl3-initialized!)
       (void))
     (begin (assert (positive? (SDL_Init SDL_INIT_VIDEO))) (void)))
 
   ; https://wiki.libsdl.org/SDL3/SDL_Quit
   (define-axiom (Quit)
-    (effect (effects:sdl3)
-      #; (ensure-inactive-effect name 'sdl3-window)
-      #; (ensure-inactive-effect name 'sdl3-device)
-      (effects:deactivate-sdl3-initialized!)
+    (effect (sdl3-effects:sdl3)
+      (sdl3-effects:deactivate-sdl3-initialized!)
       (void))
     (SDL_Quit))
 
   ; https://wiki.libsdl.org/SDL3/SDL_CreateWindow
-  #; (define-axiom (CreateWindow title width height)
-    (effect (sdl3)
-      (define name 'CreateWindow)
-      (nth-arg-check name 1 string? title)
-      (nth-arg-check name 2 exact-positive-integer? width)
-      (nth-arg-check name 3 exact-positive-integer? height)
-      (ensure-active-effect name 'sdl3-init)
-      (let ([window (types:make-window)])
-        (effect-activation! name 'sdl3-window)
-        (effect-activation! name window)
+  (define-axiom (CreateWindow title width height)
+    (effect (sdl3-effects:sdl3)
+      (prelude:check-type 1 prelude:str title)
+      (prelude:check-type 2 prelude:positive-integer width)
+      (prelude:check-type 3 prelude:positive-integer height)
+      (let ([window (make-dynamic-input (gensym "sdl3-window"))])
+        (types:set-type-of! window sdl3-types:window)
+        (sdl3-effects:activate-sdl3-window! window)
         window))
     (SDL_CreateWindow title width height SDL_WINDOW_VULKAN))
 
@@ -59,7 +57,7 @@
   #; (define-axiom (DestroyWindow window)
     (effect (sdl3)
       (define name 'DestroyWindow)
-      (nth-arg-check name 1 types:window? window)
+      (nth-arg-check name 1 sdl3-types:window? window)
       (ensure-inactive-effect name `(sdl3-window-claimed ,window))
       (effect-deactivation! name window)
       (effect-deactivation! name 'sdl3-window))
@@ -71,7 +69,7 @@
       (define name 'CreateGPUDevice)
       (nth-arg-check name 1 boolean? debug-mode)
       (ensure-active-effect name 'sdl3-init)
-      (let ([device (types:make-device)])
+      (let ([device (sdl3-types:make-device)])
         (effect-activation! name 'sdl3-device)
         (effect-activation! name device)
         device))
@@ -81,7 +79,7 @@
   #; (define-axiom (DestroyGPUDevice device)
     (effect (sdl3)
       (define name 'DestroyGPUDevice)
-      (nth-arg-check name 1 types:device? device)
+      (nth-arg-check name 1 sdl3-types:device? device)
       (ensure-inactive-effect name `(sdl3-device-claimed ,device))
       (effect-deactivation! name device)
       (effect-deactivation! name 'sdl3-device))
@@ -91,8 +89,8 @@
   #; (define-axiom (ClaimWindowForGPUDevice device window)
     (effect (sdl3)
       (define name 'ClaimWindowForGPUDevice)
-      (nth-arg-check name 1 types:device? device)
-      (nth-arg-check name 2 types:window? window)
+      (nth-arg-check name 1 sdl3-types:device? device)
+      (nth-arg-check name 2 sdl3-types:window? window)
       (ensure-active-effect name device)
       (ensure-active-effect name window)
       (effect-activation! name `(sdl3-claimed-for ,device ,window))
@@ -104,8 +102,8 @@
   #; (define-axiom (ReleaseWindowFromGPUDevice device window)
     (effect (sdl3)
       (define name 'ReleaseWindowFromGPUDevice)
-      (nth-arg-check name 1 types:device? device)
-      (nth-arg-check name 2 types:window? window)
+      (nth-arg-check name 1 sdl3-types:device? device)
+      (nth-arg-check name 2 sdl3-types:window? window)
       (effect-deactivation! name `(sdl3-claimed-for ,device ,window))
       (effect-deactivation! name `(sdl3-device-claimed ,device))
       (effect-deactivation! name `(sdl3-window-claimed ,window)))
@@ -123,7 +121,7 @@
             [event-fptr (make-ftype-pointer SDL_Event (object->reference-address event-bv))])
       (let loop ()
         (and (positive? (SDL_PollEvent event-fptr))
-          (or (types:event-fptr->event event-fptr)
+          (or (sdl3-types:event-fptr->event event-fptr)
               (loop))))))
 
   ; TODO WaitAndAcquireGPUSwapchainTexture

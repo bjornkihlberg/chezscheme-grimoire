@@ -5,8 +5,10 @@
           static-analysis-time-run
           with-fresh-static-analysis-context)
         (only (static-effects) effect)
+        (prefix (static-types) types:)
         (prefix (sdl3) sdl3:)
         (prefix (sdl3 effects) sdl3-effects:)
+        (prefix (sdl3 types) sdl3-types:)
         (dbg))
 
 (static-analysis-time-run
@@ -35,15 +37,20 @@
       (effect () (sdl3:Init))
       (assert #f))))
 
-#; (core:proof-time-run
-  (core:with-fresh-proof-context
-    (guard (e [(core:proof-condition? e)
+(static-analysis-time-run
+  (with-fresh-static-analysis-context
+    (guard (e [(syntax-violation? e)
                 (assert (eq? (condition-who e) 'CreateWindow))
-                (assert (equal? (condition-message e) "effect ~s must be active for"))
-                (assert (eq? (car (condition-irritants e)) 'sdl3-init))]
+                (assert (string=? (condition-message e) "effect #:sdl3-initialized must be active for"))]
               [else (raise e)])
       (sdl3:CreateWindow "hello" 800 600)
-      (assert #f))))
+      (assert #f))
+    (sdl3:Init)
+    (assert (not (sdl3-effects:sdl3-active-window?)))
+    (let ([result (sdl3:CreateWindow "hello" 800 600)])
+      (assert (sdl3-effects:sdl3-active-window?))
+      (sdl3-effects:require-sdl3-active-window result)
+      (assert (types:type>=? (types:type-of result) sdl3-types:window)))))
 
 #; (core:proof-time-run
   (core:with-fresh-proof-context

@@ -19,12 +19,13 @@
 
   (define-syntax type-checking-context-key (identifier-syntax '#:type-checking-context-key))
 
-  (meta define (lookup-type name)
+  (meta define (lookup-type e)
+    (unless (dynamic-input? e) (assertion-violationf 'lookup-type "expected dynamic input but got ~s" e))
     (let ([key/types (symbol-hashtable-ref-cell (get-static-analysis-context-state) type-checking-context-key)])
-      (and key/types (cond [(assoc name (cdr key/types)) => cdr] [else #f]))))
+      (and key/types (cond [(assoc (dynamic-input-name e) (cdr key/types)) => cdr] [else #f]))))
 
   (meta define (set-type-of! e type)
-    (assert (dynamic-input? e))
+    (unless (dynamic-input? e) (assertion-violationf 'set-type-of! "expected dynamic input but got ~s" e))
     (assert (not (dynamic-input? type)))
     (symbol-hashtable-update!
       (get-static-analysis-context-state)
@@ -33,15 +34,19 @@
       '()))
 
   (meta define (type-of e)
-    (cond [(and (dynamic-input? e) (lookup-type (dynamic-input-name e)))]
+    (cond [(dynamic-input? e)
+            (or (lookup-type e)
+                (syntax-violation 'type-of
+                  (format "untyped dynamic input ~s in expression" e)
+                  (where)))]
           [(pair? e) (cons (type-of (car e)) (type-of (cdr e)))]
           [(vector? e) (vector-map type-of e)]
           [else e]))
 
   (meta define (type>=? t0 t1)
-    (cond [(dynamic-input? t0) (or (equal? t0 t1) (assertion-violation 'type>=? "untyped dynamic input ~s" t0)) ]
-          [(dynamic-input? t1) (assertion-violation 'type>=? "untyped dynamic input ~s" t1)]
-          [(type? t0) ((type-unifier t0) t1)]
+    (when (dynamic-input? t0) (assertion-violationf 'type>=? "untyped dynamic input t0 = ~s" t0))
+    (when (dynamic-input? t1) (assertion-violationf 'type>=? "untyped dynamic input t1 = ~s" t1))
+    (cond [(type? t0) ((type-unifier t0) t1)]
           [(vector? t0)
             (and
               (vector? t1)
@@ -60,6 +65,7 @@
       (lambda (r textual-output-port wr)
         (put-string textual-output-port "#[type ")
         (wr (type-identifier r) textual-output-port)
-        (put-char textual-output-port #\space)
-        (wr (type-arguments r) textual-output-port)
+        (unless (null? (type-arguments r))
+          (put-char textual-output-port #\space)
+          (wr (type-arguments r) textual-output-port))
         (put-char textual-output-port #\])))))

@@ -1,13 +1,10 @@
 #!chezscheme
 
 (library (sdl3 types)
-  (export make-window
-          window?
+  (export window
           make-device
           device?
-          quit-event-type
           make-quit-event
-          quit-event?
           keyboard-event
           keyboard-event
           mouse-motion-event
@@ -18,8 +15,9 @@
   (import (chezscheme)
           (only (static-analysis)
             define-axiom
-            dynamic-input?
-            dynamic-input-name)
+            make-dynamic-input)
+          (only (static-prelude)
+            define-type)
           (prefix (static-types) static-types:)
           (only (sdl3 ffi)
             SDL_Event
@@ -35,12 +33,10 @@
           (dbg))
 
   ; https://wiki.libsdl.org/SDL3/SDL_Window
-  (meta define-record-type window
-    [fields identifier]
-    [protocol (lambda (new)
-                (case-lambda
-                  [() (new #f)]
-                  [(identifier) (new identifier)]))])
+  (define-type (window window-type-id sub-type)
+    (and
+      (static-types:type? sub-type)
+      (eq? (static-types:type-identifier sub-type) window-type-id)))
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUDevice
   (meta define-record-type device
@@ -175,26 +171,7 @@
                 (eq? (static-types:type-arguments t) rtd))
               ((record-predicate rtd) t))))))
 
-  (meta define quit-event-type (make-rtd-type (record-type-descriptor quit-event)))
-
-  (define-axiom (quit-event? object)
-    (or (static-types:type>=? quit-event-type (static-types:type-of object))
-        (if (dynamic-input? object)
-            (let ([result (amb #t #f)])
-              (when result (static-types:set-type-of! object quit-event-type))
-              result)
-            #f))
-    (runtime::quit-event? object))
-
   (meta eval-when (eval)
-    (record-writer (record-type-descriptor window)
-      (lambda (r textual-output-port wr)
-        (put-string textual-output-port "#<window")
-        (cond [(window-identifier r) =>
-                (lambda (x) (put-char textual-output-port #\space)
-                            (wr x textual-output-port))])
-        (put-char textual-output-port #\>)))
-
     (record-writer (record-type-descriptor device)
       (lambda (r textual-output-port wr)
         (put-string textual-output-port "#<device")

@@ -91,6 +91,9 @@
                                 #'(f-rt . args))]))))))))]))
 
   (meta eval-when (eval)
+    (record-type-equal-procedure (record-type-descriptor dynamic-input)
+      (lambda (a b e?) (e? (dynamic-input-name a) (dynamic-input-name b))))
+
     (record-writer (record-type-descriptor dynamic-input)
       (lambda (r textual-output-port wr)
         (put-string textual-output-port "#[dynamic-input ")
