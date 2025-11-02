@@ -84,3 +84,38 @@
       (sdl3:DestroyGPUDevice result)
       (assert (not (sdl3-effects:sdl3-active-device?)))
       (sdl3:Quit))))
+
+(static-analysis-time-run
+  (with-fresh-static-analysis-context
+    (sdl3:Init)
+    (let ([device (sdl3:CreateGPUDevice #t)]
+          [window (sdl3:CreateWindow "SDL3" 800 600)])
+      (guard (e [(syntax-violation? e)
+                  (assert (eq? (condition-who e) 'ReleaseWindowFromGPUDevice))
+                  (assert (string=? (condition-message e) "deactivation of non-active effect (#:sdl3-device/window-claim #[dynamic-input #:sdl3-device] #[dynamic-input #:sdl3-window]) by"))]
+                [else (raise e)])
+        (sdl3:ReleaseWindowFromGPUDevice device window)
+        (assert #f))
+      (sdl3:ClaimWindowForGPUDevice device window)
+      (guard (e [(syntax-violation? e)
+                  (assert (eq? (condition-who e) 'DestroyGPUDevice))
+                  (assert (string=? (condition-message e) "effect (#:sdl3-device/window-claim #[dynamic-input #:sdl3-device]) must be inactive for"))]
+                [else (raise e)])
+        (sdl3:DestroyGPUDevice device)
+        (assert #f))
+      (guard (e [(syntax-violation? e)
+                  (assert (eq? (condition-who e) 'DestroyWindow))
+                  (assert (string=? (condition-message e) "effect (#:sdl3-device/window-claim #[dynamic-input #:sdl3-window]) must be inactive for"))]
+                [else (raise e)])
+        (sdl3:DestroyWindow window)
+        (assert #f))
+      (sdl3:ReleaseWindowFromGPUDevice device window)
+      (guard (e [(syntax-violation? e)
+                  (assert (eq? (condition-who e) 'ReleaseWindowFromGPUDevice))
+                  (assert (string=? (condition-message e) "deactivation of non-active effect (#:sdl3-device/window-claim #[dynamic-input #:sdl3-device] #[dynamic-input #:sdl3-window]) by"))]
+                [else (raise e)])
+        (sdl3:ReleaseWindowFromGPUDevice device window)
+        (assert #f))
+      (sdl3:DestroyGPUDevice device)
+      (sdl3:DestroyWindow window)
+      (sdl3:Quit))))

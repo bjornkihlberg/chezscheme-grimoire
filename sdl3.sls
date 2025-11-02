@@ -7,8 +7,8 @@
           DestroyWindow
           CreateGPUDevice
           DestroyGPUDevice
-          #; ClaimWindowForGPUDevice
-          #; ReleaseWindowFromGPUDevice
+          ClaimWindowForGPUDevice
+          ReleaseWindowFromGPUDevice
           #; PollEvent)
 
   (import (chezscheme)
@@ -80,30 +80,22 @@
     (SDL_DestroyGPUDevice device))
 
   ; https://wiki.libsdl.org/SDL3/SDL_ClaimWindowForGPUDevice
-  #; (define-axiom (ClaimWindowForGPUDevice device window)
-    (effect (sdl3)
-      (define name 'ClaimWindowForGPUDevice)
-      (nth-arg-check name 1 sdl3-types:device? device)
-      (nth-arg-check name 2 sdl3-types:window? window)
-      (ensure-active-effect name device)
-      (ensure-active-effect name window)
-      (effect-activation! name `(sdl3-claimed-for ,device ,window))
-      (effect-activation! name `(sdl3-device-claimed ,device))
-      (effect-activation! name `(sdl3-window-claimed ,window)))
+  (define-axiom (ClaimWindowForGPUDevice device window)
+    (effect (sdl3-effects:sdl3)
+      (prelude:check-type 1 sdl3-types:device device)
+      (prelude:check-type 2 sdl3-types:window window)
+      (sdl3-effects:activate-sdl3-device/window-claim! device window)
+      (void))
     (begin (assert (positive? (SDL_ClaimWindowForGPUDevice device window))) (void)))
 
   ; https://wiki.libsdl.org/SDL3/SDL_ReleaseWindowFromGPUDevice
-  #; (define-axiom (ReleaseWindowFromGPUDevice device window)
-    (effect (sdl3)
-      (define name 'ReleaseWindowFromGPUDevice)
-      (nth-arg-check name 1 sdl3-types:device? device)
-      (nth-arg-check name 2 sdl3-types:window? window)
-      (effect-deactivation! name `(sdl3-claimed-for ,device ,window))
-      (effect-deactivation! name `(sdl3-device-claimed ,device))
-      (effect-deactivation! name `(sdl3-window-claimed ,window)))
+  (define-axiom (ReleaseWindowFromGPUDevice device window)
+    (effect (sdl3-effects:sdl3)
+      (prelude:check-type 1 sdl3-types:device device)
+      (prelude:check-type 2 sdl3-types:window window)
+      (sdl3-effects:deactivate-sdl3-device/window-claim! device window)
+      (void))
     (SDL_ReleaseWindowFromGPUDevice device window))
-
-  (define-syntax sdl3-poll-event-result (identifier-syntax '#:sdl3-poll-event-result))
 
   ; https://wiki.libsdl.org/SDL3/SDL_PollEvent
   #; (define-axiom (PollEvent)
