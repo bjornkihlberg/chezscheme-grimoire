@@ -8,7 +8,7 @@
           type-unifier
           lookup-type
           set-type-of!
-          type-of
+          walk-type
           type>=?)
 
   (import (chezscheme)
@@ -33,29 +33,29 @@
       (lambda (names/types) (cons (cons (dynamic-input-name e) type) names/types))
       '()))
 
-  (meta define (type-of e)
+  (meta define (walk-type e)
     (cond [(dynamic-input? e)
-            (or (lookup-type e)
-                (syntax-violation 'type-of
-                  (format "untyped dynamic input ~s in expression" e)
-                  (where)))]
-          [(pair? e) (cons (type-of (car e)) (type-of (cdr e)))]
-          [(vector? e) (vector-map type-of e)]
+            (walk-type
+              (or (lookup-type e)
+                  (syntax-violation (who)
+                    (format "untyped dynamic input ~s in expression" e)
+                    (where))))]
+          [(pair? e) (cons (walk-type (car e)) (walk-type (cdr e)))]
+          [(vector? e) (vector-map walk-type e)]
           [else e]))
 
   (meta define (type>=? t0 t1)
-    (when (dynamic-input? t0) (assertion-violationf 'type>=? "untyped dynamic input t0 = ~s" t0))
-    (when (dynamic-input? t1) (assertion-violationf 'type>=? "untyped dynamic input t1 = ~s" t1))
-    (cond [(type? t0) ((type-unifier t0) t1)]
-          [(vector? t0)
-            (and
-              (vector? t1)
-              (= (vector-length t0) (vector-length t1))
-              (for-all type>=?
-                (vector->list t0)
-                (vector->list t1)))]
-          [(pair? t0) (and (pair? t1) (type>=? (car t0) (car t1)) (type>=? (cdr t0) (cdr t1)))]
-          [else (equal? t0 t1)]))
+    (let ([t0 (walk-type t0)] [t1 (walk-type t1)])
+      (cond [(type? t0) ((type-unifier t0) t1)]
+            [(vector? t0)
+              (and
+                (vector? t1)
+                (= (vector-length t0) (vector-length t1))
+                (for-all type>=?
+                  (vector->list t0)
+                  (vector->list t1)))]
+            [(pair? t0) (and (pair? t1) (type>=? (car t0) (car t1)) (type>=? (cdr t0) (cdr t1)))]
+            [else (equal? t0 t1)])))
 
   (meta eval-when (eval)
     (record-type-equal-procedure (record-type-descriptor type)

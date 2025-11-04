@@ -2,7 +2,8 @@
 
 (library (static-prelude)
   (export define-type
-          check-type)
+          check-type
+          structure-type?)
 
   (import (chezscheme)
           (prefix (static-analysis) core:)
@@ -10,7 +11,7 @@
 
   (define-syntax (define-type code)
     (syntax-case code ()
-      [(_ (name id sub-type . arguments) body body* ...)
+      [(_ (name id sub-type . arguments) body* ...)
         (with-syntax ([name::type-id (datum->syntax #'name (gensym (symbol->string (datum name))))])
           #`(begin
               (define-syntax id (identifier-syntax 'name::type-id))
@@ -18,13 +19,13 @@
                 (make-type id (list . arguments)
                   (lambda (sub-type)
                     (when (core:dynamic-input? sub-type) (assertion-violationf id "dynamic input ~s can never be a type" sub-type))
-                    body body* ...)))))]))
+                    (or (and (type? sub-type) (eq? (type-identifier sub-type) id)) body* ...))))))]))
 
   (meta define check-type
     (case-lambda
       [(type expression) (check-type #f type expression)]
       [(nth type expression)
-        (unless (type>=? type (type-of expression))
+        (unless (type>=? type expression)
           (syntax-case (core:where) ()
             [(stx* ...) nth
               (let ([stxs #'(stx* ...)])
@@ -43,48 +44,43 @@
                 (format "expected type of expression to be ~s but got ~s in" type expression)
                 #'stx)]))]))
 
+  (define (structure-type? x id)
+    (and
+      (vector? x)
+      (positive? (vector-length x))
+      (eq? (vector-ref x 0) id)))
+
   (export bool)
-  (define-type (bool bool-type-id sub-type)
-    (if (type? sub-type)
-        (eq? (type-identifier sub-type) bool-type-id)
-        (boolean? sub-type)))
+  (define-type (bool #:_ sub-type)
+    (boolean? sub-type))
 
   (export str)
-  (define-type (str str-type-id sub-type)
-    (if (type? sub-type)
-        (eq? (type-identifier sub-type) str-type-id)
-        (string? sub-type)))
+  (define-type (str #:_ sub-type)
+    (string? sub-type))
 
   (export positive-integer)
   (define-type (positive-integer positive-integer-type-id sub-type)
-    (if (type? sub-type)
-        (eq? (type-identifier sub-type) positive-integer-type-id)
-        (and (integer? sub-type) (exact? sub-type) (positive? sub-type))))
+    (and (integer? sub-type) (exact? sub-type) (positive? sub-type)))
 
   (export negative-integer)
   (define-type (negative-integer negative-integer-type-id sub-type)
-    (if (type? sub-type)
-        (eq? (type-identifier sub-type) negative-integer-type-id)
-        (and (integer? sub-type) (exact? sub-type) (negative? sub-type))))
+    (and (integer? sub-type) (exact? sub-type) (negative? sub-type)))
 
   (export nonnegative-integer)
-  (define-type (nonnegative-integer nonnegative-integer-type-id sub-type)
+  (define-type (nonnegative-integer #:_ sub-type)
     (if (type? sub-type)
-        (or (eq? (type-identifier sub-type) nonnegative-integer-type-id)
-            (eq? (type-identifier sub-type) positive-integer-type-id))
+        (eq? (type-identifier sub-type) positive-integer-type-id)
         (and (integer? sub-type) (exact? sub-type) (nonnegative? sub-type))))
 
   (export nonpositive-integer)
-  (define-type (nonpositive-integer nonpositive-integer-type-id sub-type)
+  (define-type (nonpositive-integer #:_ sub-type)
     (if (type? sub-type)
-        (or (eq? (type-identifier sub-type) nonpositive-integer-type-id)
-            (eq? (type-identifier sub-type) negative-integer-type-id))
+        (eq? (type-identifier sub-type) negative-integer-type-id)
         (and (integer? sub-type) (exact? sub-type) (nonpositive? sub-type))))
 
   (export nonzero-integer)
-  (define-type (nonzero-integer nonzero-integer-type-id sub-type)
+  (define-type (nonzero-integer #:_ sub-type)
     (if (type? sub-type)
-        (or (eq? (type-identifier sub-type) nonzero-integer-type-id)
-            (eq? (type-identifier sub-type) negative-integer-type-id)
+        (or (eq? (type-identifier sub-type) negative-integer-type-id)
             (eq? (type-identifier sub-type) positive-integer-type-id))
         (and (integer? sub-type) (exact? sub-type) (not (zero? sub-type))))))

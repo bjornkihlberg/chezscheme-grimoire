@@ -9,7 +9,7 @@
           DestroyGPUDevice
           ClaimWindowForGPUDevice
           ReleaseWindowFromGPUDevice
-          #; PollEvent)
+          PollEvent)
 
   (import (chezscheme)
           (only (static-analysis)
@@ -48,7 +48,7 @@
       (prelude:check-type 2 prelude:positive-integer width)
       (prelude:check-type 3 prelude:positive-integer height)
       (let ([window (make-dynamic-input (gensym "sdl3-window"))])
-        (types:set-type-of! window sdl3-types:window)
+        (types:set-type-of! window sdl3-types:window-type)
         (sdl3-effects:activate-sdl3-window! window)
         window))
     (SDL_CreateWindow title width height SDL_WINDOW_VULKAN))
@@ -56,7 +56,7 @@
   ; https://wiki.libsdl.org/SDL3/SDL_DestroyWindow
   (define-axiom (DestroyWindow window)
     (effect (sdl3-effects:sdl3)
-      (prelude:check-type 1 sdl3-types:window window)
+      (prelude:check-type 1 sdl3-types:window-type window)
       (sdl3-effects:deactivate-sdl3-window! window)
       (void))
     (SDL_DestroyWindow window))
@@ -66,7 +66,7 @@
     (effect (sdl3-effects:sdl3)
       (prelude:check-type 1 prelude:bool debug-mode)
       (let ([device (make-dynamic-input (gensym "sdl3-device"))])
-        (types:set-type-of! device sdl3-types:device)
+        (types:set-type-of! device sdl3-types:device-type)
         (sdl3-effects:activate-sdl3-device! device)
         device))
     (assert (ftype-null->false (SDL_CreateGPUDevice SDL_GPU_SHADERFORMAT_SPIRV (if debug-mode 1 0) "vulkan"))))
@@ -74,7 +74,7 @@
   ; https://wiki.libsdl.org/SDL3/SDL_DestroyGPUDevice
   (define-axiom (DestroyGPUDevice device)
     (effect (sdl3-effects:sdl3)
-      (prelude:check-type 1 sdl3-types:device device)
+      (prelude:check-type 1 sdl3-types:device-type device)
       (sdl3-effects:deactivate-sdl3-device! device)
       (void))
     (SDL_DestroyGPUDevice device))
@@ -82,8 +82,8 @@
   ; https://wiki.libsdl.org/SDL3/SDL_ClaimWindowForGPUDevice
   (define-axiom (ClaimWindowForGPUDevice device window)
     (effect (sdl3-effects:sdl3)
-      (prelude:check-type 1 sdl3-types:device device)
-      (prelude:check-type 2 sdl3-types:window window)
+      (prelude:check-type 1 sdl3-types:device-type device)
+      (prelude:check-type 2 sdl3-types:window-type window)
       (sdl3-effects:activate-sdl3-device/window-claim! device window)
       (void))
     (begin (assert (positive? (SDL_ClaimWindowForGPUDevice device window))) (void)))
@@ -91,18 +91,19 @@
   ; https://wiki.libsdl.org/SDL3/SDL_ReleaseWindowFromGPUDevice
   (define-axiom (ReleaseWindowFromGPUDevice device window)
     (effect (sdl3-effects:sdl3)
-      (prelude:check-type 1 sdl3-types:device device)
-      (prelude:check-type 2 sdl3-types:window window)
+      (prelude:check-type 1 sdl3-types:device-type device)
+      (prelude:check-type 2 sdl3-types:window-type window)
       (sdl3-effects:deactivate-sdl3-device/window-claim! device window)
       (void))
     (SDL_ReleaseWindowFromGPUDevice device window))
 
   ; https://wiki.libsdl.org/SDL3/SDL_PollEvent
-  #; (define-axiom (PollEvent)
-    (effect (sdl3)
-      (define name 'PollEvent)
-      (ensure-active-effect name 'sdl3-init)
-      (core:make-dynamic-input `(,sdl3-poll-event-result ,(gensym))))
+  (define-axiom (PollEvent)
+    (effect (sdl3-effects:sdl3)
+      (sdl3-effects:require-sdl3-active-window)
+      (let ([event (make-dynamic-input (gensym "sdl3-event"))])
+        (types:set-type-of! event sdl3-types:event-type)
+        event))
     (let*  ([event-bv (make-immobile-bytevector (ftype-sizeof SDL_Event))]
             [event-fptr (make-ftype-pointer SDL_Event (object->reference-address event-bv))])
       (let loop ()

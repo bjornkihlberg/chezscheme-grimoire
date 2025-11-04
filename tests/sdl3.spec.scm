@@ -50,7 +50,7 @@
     (let ([result (sdl3:CreateWindow "hello" 800 600)])
       (assert (sdl3-effects:sdl3-active-window?))
       (sdl3-effects:require-sdl3-active-window result)
-      (assert (types:type>=? (types:type-of result) sdl3-types:window))
+      (assert (types:type>=? result sdl3-types:window-type))
       (guard (e [(syntax-violation? e)
                   (assert (eq? (condition-who e) 'Quit))
                   (assert (string=? (condition-message e) "effect #:sdl3-window must be inactive for"))]
@@ -74,7 +74,7 @@
     (let ([result (sdl3:CreateGPUDevice #t)])
       (assert (sdl3-effects:sdl3-active-device?))
       (sdl3-effects:require-sdl3-active-device result)
-      (assert (types:type>=? (types:type-of result) sdl3-types:device))
+      (assert (types:type>=? result sdl3-types:device-type))
       (guard (e [(syntax-violation? e)
                   (assert (eq? (condition-who e) 'Quit))
                   (assert (string=? (condition-message e) "effect #:sdl3-device must be inactive for"))]

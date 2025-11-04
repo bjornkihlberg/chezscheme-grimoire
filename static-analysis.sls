@@ -72,7 +72,7 @@
     (syntax-case code ()
       [(_ (f . params) ct ct* ... f-rt)
         (let ([f-name (symbol->string (datum f))])
-          (with-syntax ([f-ct (datum->syntax #'f (string->symbol (string-append "compile-time::" f-name)))])
+          (with-syntax ([f-ct (datum->syntax #'f (gensym (string-append "compile-time::" f-name)))])
             #`(begin
                 (meta define (f-ct stx) (lambda params
                                           (fluid-let-syntax ([compile-time? (make-compile-time-value #t)])

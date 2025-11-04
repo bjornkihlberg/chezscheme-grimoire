@@ -1,23 +1,27 @@
 #!chezscheme
 
 (library (sdl3 types)
-  (export window
-          device
-          make-quit-event
-          keyboard-event
-          keyboard-event
-          mouse-motion-event
-          mouse-button-event
-          mouse-wheel-event
-          event-fptr->event)
+  (export window-type
+          device-type
+          event-fptr->event
+          keyboard-event-type
+          mouse-motion-event-type
+          mouse-button-event-type
+          mouse-wheel-event-type
+          event-type)
 
   (import (chezscheme)
           (only (static-analysis)
             define-axiom
-            make-dynamic-input)
+            dynamic-input?)
           (only (static-prelude)
-            define-type)
-          (prefix (static-types) static-types:)
+            define-type
+            check-type
+            structure-type?)
+          (only (static-types)
+            set-type-of!
+            type>=?
+            type-unifier)
           (only (sdl3 ffi)
             SDL_Event
             SDL_EVENT_KEY_DOWN
@@ -32,86 +36,48 @@
           (dbg))
 
   ; https://wiki.libsdl.org/SDL3/SDL_Window
-  (define-type (window window-type-id sub-type)
-    (and
-      (static-types:type? sub-type)
-      (eq? (static-types:type-identifier sub-type) window-type-id)))
+  (define-type (window-type #:_ #:_))
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUDevice
-  (define-type (device device-type-id sub-type)
-    (and
-      (static-types:type? sub-type)
-      (eq? (static-types:type-identifier sub-type) device-type-id)))
+  (define-type (device-type #:_ #:_))
 
   ; https://wiki.libsdl.org/SDL3/SDL_QuitEvent
-  (define-record-type (quit-event make-quit-event runtime::quit-event?)
+  (export quit-event-type)
+
+  (define-record-type (quit-event run-time::make-quit-event run-time::quit-event?)
     [opaque #t])
+
+  (meta define compile-time::make-quit-event (record-constructor (record-type-descriptor quit-event)))
+  (meta define compile-time::quit-event? (record-predicate (record-type-descriptor quit-event)))
+  (define-type (quit-event-type #:_ t) (compile-time::quit-event? t))
 
   ; https://wiki.libsdl.org/SDL3/SDL_KeyboardEvent
-  (define-record-type (keyboard-event make-keyboard-event runtime::keyboard-event?)
-    [fields scan-code key-code left-shift? right-shift? left-ctrl? right-ctrl? left-alt? right-alt? pressed? repeated?]
-    [protocol (lambda (new)
-                (lambda (scan-code key-code left-shift? right-shift? left-ctrl? right-ctrl? left-alt? right-alt? pressed? repeated?)
-                  (assert (and (integer? scan-code) (exact? scan-code) (nonnegative? scan-code)))
-                  (assert (and (integer? key-code)  (exact? key-code)  (nonnegative? key-code)))
-                  (assert (boolean? left-shift?))
-                  (assert (boolean? right-shift?))
-                  (assert (boolean? left-ctrl?))
-                  (assert (boolean? right-ctrl?))
-                  (assert (boolean? left-alt?))
-                  (assert (boolean? right-alt?))
-                  (assert (boolean? pressed?))
-                  (assert (boolean? repeated?))
-                  (new scan-code key-code left-shift? right-shift? left-ctrl? right-ctrl? left-alt? right-alt? pressed? repeated?)))]
+  (export keyboard-event-type
+          keyboard-event)
+
+  (define-record-type keyboard-event
+    [fields scan-code key-code left-shift? right-shift? left-ctrl? right-ctrl? left-alt? right-alt? down? repeat?]
     [opaque #t])
+
+  (define-type (keyboard-event-type #:_ t) ((record-predicate (record-type-descriptor keyboard-event)) t))
 
   ; https://wiki.libsdl.org/SDL3/SDL_MouseMotionEvent
-  (define-record-type (mouse-motion-event make-mouse-motion-event runtime::mouse-motion-event?)
-    [fields left-button-pressed? middle-button-pressed? right-button-pressed? x1-button-pressed? x2-button-pressed? x-position y-position x-relative y-relative]
-    [protocol (lambda (new)
-                (lambda (left-button-pressed? middle-button-pressed? right-button-pressed? x1-button-pressed? x2-button-pressed? x-position y-position x-relative y-relative)
-                  (assert (boolean? left-button-pressed?))
-                  (assert (boolean? middle-button-pressed?))
-                  (assert (boolean? right-button-pressed?))
-                  (assert (boolean? x1-button-pressed?))
-                  (assert (boolean? x2-button-pressed?))
-                  (assert (and (real? x-position) (inexact? x-position)))
-                  (assert (and (real? y-position) (inexact? y-position)))
-                  (assert (and (real? x-relative) (inexact? x-relative)))
-                  (assert (and (real? y-relative) (inexact? y-relative)))
-                  (new left-button-pressed? middle-button-pressed? right-button-pressed? x1-button-pressed? x2-button-pressed? x-position y-position x-relative y-relative)))]
-    [opaque #t])
+  (define-syntax mouse-motion-event-id (identifier-syntax '#:mouse-motion-event))
+  (define-type (mouse-motion-event-type #:_ t) (structure-type? t mouse-motion-event-id))
 
   ; https://wiki.libsdl.org/SDL3/SDL_MouseButtonEvent
-  (define-record-type (mouse-button-event make-mouse-button-event runtime::mouse-button-event?)
-    [fields button-index press? double-click? x-position y-position]
-    [protocol (lambda (new)
-                (lambda (button-index press? double-click? x-position y-position)
-                  (assert (and (integer? button-index) (exact? button-index) (<= #x00 button-index #xFF)))
-                  (assert (boolean? press?))
-                  (assert (boolean? double-click?))
-                  (assert (and (real? x-position) (inexact? x-position)))
-                  (assert (and (real? y-position) (inexact? y-position)))
-                  (new button-index press? double-click? x-position y-position)))]
-    [opaque #t])
+  (define-syntax mouse-button-event-id (identifier-syntax '#:mouse-button-event))
+  (define-type (mouse-button-event-type #:_ t) (structure-type? t mouse-button-event-id))
 
   ; https://wiki.libsdl.org/SDL3/SDL_MouseWheelEvent
-  (define-record-type (mouse-wheel-event make-mouse-wheel-event runtime::mouse-wheel-event?)
-    [fields horizontal-scroll vertical-scroll x-position y-position]
-    [protocol (lambda (new)
-                (lambda (horizontal-scroll vertical-scroll x-position y-position)
-                  (assert (and (real? horizontal-scroll) (inexact? horizontal-scroll)))
-                  (assert (and (real? vertical-scroll) (inexact? vertical-scroll)))
-                  (assert (and (real? x-position) (inexact? x-position)))
-                  (assert (and (real? y-position) (inexact? y-position)))
-                  (new horizontal-scroll vertical-scroll x-position y-position)))]
-    [opaque #t])
+  (define-syntax mouse-wheel-event-id (identifier-syntax '#:mouse-wheel-event))
+  (define-type (mouse-wheel-event-type #:_ t) (structure-type? t mouse-wheel-event-id))
 
   (define (event-fptr->event event-fptr)
     (assert (ftype-pointer? SDL_Event event-fptr))
     (let ([code (ftype-ref SDL_Event (type) event-fptr)])
       (cond [(or (= code SDL_EVENT_KEY_DOWN) (= code SDL_EVENT_KEY_UP))
-              (make-keyboard-event
+              (vector keyboard-event-id
                 (ftype-ref    SDL_Event (key scancode)               event-fptr)
                 (ftype-ref    SDL_Event (key key)                    event-fptr)
                 (= (ftype-ref SDL_Event (key mod left-shift)         event-fptr) 1)
@@ -123,7 +89,7 @@
                 (= (ftype-ref SDL_Event (key down)                   event-fptr) 1)
                 (= (ftype-ref SDL_Event (key repeat)                 event-fptr) 1))]
             [(= code SDL_EVENT_MOUSE_MOTION)
-              (make-mouse-motion-event
+              (vector mouse-motion-event-id
                 (= (ftype-ref SDL_Event (motion state left-button)   event-fptr) 1)
                 (= (ftype-ref SDL_Event (motion state middle-button) event-fptr) 1)
                 (= (ftype-ref SDL_Event (motion state right-button)  event-fptr) 1)
@@ -134,7 +100,7 @@
                 (ftype-ref    SDL_Event (motion xrel)                event-fptr)
                 (ftype-ref    SDL_Event (motion yrel)                event-fptr))]
             [(or (= code SDL_EVENT_MOUSE_BUTTON_DOWN) (= code SDL_EVENT_MOUSE_BUTTON_UP))
-              (make-mouse-button-event
+              (vector mouse-button-event-id
                 (ftype-ref    SDL_Event (button button)              event-fptr)
                 (= (ftype-ref SDL_Event (button down)                event-fptr) 1)
                 (= (ftype-ref SDL_Event (button clicks)              event-fptr) 2)
@@ -142,28 +108,32 @@
                 (ftype-ref    SDL_Event (button y)                   event-fptr))]
             [(= code SDL_EVENT_MOUSE_WHEEL)
               (if (= (ftype-ref SDL_Event (wheel direction) event-fptr) SDL_MOUSEWHEEL_FLIPPED)
-                  (make-mouse-wheel-event
+                  (vector mouse-wheel-event-id
                     (* (ftype-ref SDL_Event (wheel x)                event-fptr) -1)
                     (* (ftype-ref SDL_Event (wheel y)                event-fptr) -1)
                     (ftype-ref    SDL_Event (wheel mouse_x)          event-fptr)
                     (ftype-ref    SDL_Event (wheel mouse_y)          event-fptr))
-                  (make-mouse-wheel-event
+                  (vector mouse-wheel-event-id
                     (ftype-ref    SDL_Event (wheel x)                event-fptr)
                     (ftype-ref    SDL_Event (wheel y)                event-fptr)
                     (ftype-ref    SDL_Event (wheel mouse_x)          event-fptr)
                     (ftype-ref    SDL_Event (wheel mouse_y)          event-fptr)))]
-            [(= code SDL_EVENT_QUIT)
-              (make-quit-event)]
+            [(= code SDL_EVENT_QUIT) (run-time::make-quit-event)]
             [else #f])))
 
-  (let-syntax ([record-type-id (identifier-syntax '#:record-type)])
-    (meta define (make-rtd-type rtd)
-      (unless (record-type-descriptor? rtd)
-        (assertion-violationf 'make-rtd-type "expected record-type-descriptor? but got ~s" rtd))
-      (static-types:make-type record-type-id rtd
-        (lambda (t)
-          (if (static-types:type? t)
-              (and
-                (eq? (static-types:type-identifier t) record-type-id)
-                (eq? (static-types:type-arguments t) rtd))
-              ((record-predicate rtd) t)))))))
+  (define-type (event-type #:_ t)
+    ((type-unifier quit-event-type) t)
+    (structure-type? t keyboard-event-id)
+    (structure-type? t mouse-motion-event-id)
+    (structure-type? t mouse-button-event-id)
+    (structure-type? t mouse-wheel-event-id))
+
+  (define-axiom (quit-event? x)
+    (check-type 1 event-type x)
+    (or (type>=? quit-event-type x)
+        (and
+          (dynamic-input? x)
+          (let ([result (amb #t #f)])
+            (when result (set-type-of! x (compile-time::make-quit-event)))
+            result)))
+    ((record-predicate (record-type-descriptor quit-event)) x)))
