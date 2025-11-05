@@ -11,7 +11,7 @@
         "static-types.spec.scm"
         "static-effects.spec.scm"
         "static-proofs.spec.scm"
-        "sdl3.spec.scm"))
+        "type-checking.core.spec.scm"))
 
 (guard (e [(warning? e)
             (display "\x1b;[33m")
