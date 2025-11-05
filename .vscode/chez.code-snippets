@@ -1,0 +1,29 @@
+{
+  "Auxiliary keyword": {
+    "scope": "scheme",
+    "prefix": "aux-syntax",
+    "body": "(define-syntax ($1 code) (syntax-error code \"misplaced aux keyword\"))",
+    "description": "Define new auxiliary keyword syntax",
+  },
+  "Record writer method": {
+    "scope": "scheme",
+    "prefix": "record-writer",
+    "body": [
+      "(record-writer (record-type-descriptor $1)",
+      "  (lambda (r textual-output-port wr)",
+      "    (put-string textual-output-port \"#[$1 \")",
+      "    (wr ($1-$2 r) textual-output-port)",
+      "    (put-char textual-output-port #\\])))",
+    ],
+    "description": "Set record writer method",
+  },
+  "Record equality method": {
+    "scope": "scheme",
+    "prefix": "record-equality",
+    "body": [
+      "(record-type-equal-procedure (record-type-descriptor $1)",
+      "  (lambda (a b e?) (e? ($1-$2 a) ($1-$2 b))))"
+    ],
+    "description": "Set record equality method",
+  },
+}
