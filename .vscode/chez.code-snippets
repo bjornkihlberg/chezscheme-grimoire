@@ -1,9 +1,9 @@
 {
   "Auxiliary keyword": {
     "scope": "scheme",
-    "prefix": "aux-syntax",
+    "prefix": "define-syntax aux",
     "body": "(define-syntax ($1 code) (syntax-error code \"misplaced aux keyword\"))",
-    "description": "Define new auxiliary keyword syntax",
+    "description": "Define auxiliary syntax keyword",
   },
   "Record writer method": {
     "scope": "scheme",
@@ -22,8 +22,29 @@
     "prefix": "record-equality",
     "body": [
       "(record-type-equal-procedure (record-type-descriptor $1)",
-      "  (lambda (a b e?) (e? ($1-$2 a) ($1-$2 b))))"
+      "  (lambda (a b e?) (e? ($1-$2 a) ($1-$2 b))))",
     ],
     "description": "Set record equality method",
+  },
+  "Rule syntax": {
+    "scope": "scheme",
+    "prefix": "define-syntax rules",
+    "body": [
+      "(define-syntax $1",
+      "  (syntax-rules ()",
+      "    [(_) (error '$1 \"not implemented\")]))",
+    ],
+    "description": "Define syntax rules",
+  },
+  "Case syntax": {
+    "scope": "scheme",
+    "prefix": "define-syntax case",
+    "body": [
+      "(define-syntax ($1 code)",
+      "  (syntax-violation '$1 \"not implemented\" code)",
+      "  (syntax-case code ()",
+      "    [(_) (error '$1 \"not implemented\")]))",
+    ],
+    "description": "Define syntax case",
   },
 }
