@@ -32,7 +32,7 @@
     "body": [
       "(define-syntax $1",
       "  (syntax-rules ()",
-      "    [(_) (error '$1 \"not implemented\")]))",
+      "    [(_ ...) (error '$1 \"not implemented\")]))",
     ],
     "description": "Define syntax rules",
   },
@@ -43,7 +43,7 @@
       "(define-syntax ($1 code)",
       "  (syntax-violation '$1 \"not implemented\" code)",
       "  (syntax-case code ()",
-      "    [(_) (error '$1 \"not implemented\")]))",
+      "    [(_ ...) (error '$1 \"not implemented\")]))",
     ],
     "description": "Define syntax case",
   },
