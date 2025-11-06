@@ -17,8 +17,10 @@
     (assert (not (type>=? 4.0 int)))
     #'(begin))
 
-(define-typed (f [x string])
-  (:- (assert (type>=? (type-of #'x) string))
-      #'(+ x 3)))
+(assert (equal? (type-check str "hello") "hello"))
+(assert (equal? (type-check int (type-check int 55)) 55))
 
-(assert (equal? (f 7) 10))
+(define-typed (f [x str])
+  (* (type-check str x) 3))
+
+(assert (equal? (f 4) 12))
