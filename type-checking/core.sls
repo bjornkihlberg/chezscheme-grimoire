@@ -11,6 +11,7 @@
           type-predicate
           type>=?
           :-
+          ->
           define-data-type
           define-typed)
 
@@ -66,7 +67,7 @@
   (define-syntax :-
     (syntax-rules ()
       [(_ body body* ...)
-        (let-syntax ([m (lambda #:_ body body* ...)])
+        (let-syntax ([m (lambda #:_ (fluid-let-syntax ([rt-phase (make-compile-time-value #f)]) body body* ...))])
           (m))]))
 
   (define-syntax (type-check code)
@@ -80,16 +81,18 @@
                                   #'expr)])
                   (m))
               #'(let ([t type-expr] [e expr] [e-form #'expr])
-                  (unless (typish? t) (syntax-violation 'type-check "expected typish? but got" #'type-expr))
+                  (unless (typish? t) (syntax-violation 'type-checking "expected typish? but got" #'type-expr))
                   (unless (type>=? t e)
-                    (syntax-violation 'type-check
+                    (syntax-violation 'type-checking
                       (format "type mismatch, expected ~s but got ~s in" t e)
                       e-form))
                   t)))]))
 
+  (define-syntax (-> code) (syntax-error code "misplaced aux keyword"))
+
   (define-syntax (define-typed code)
-    (syntax-case code (-> :)
-      [(_ (name [param* param-type*] ...) #| -> body-type (:- ct-param* ...) |# body body* ...)
+    (syntax-case code (->)
+      [(_ (name [param* param-type*] ...) -> body-type #|  (:- ct-param* ...) |# body* ... body)
         (with-syntax ([(rt::param* ...) (generate-temporaries #'(param* ...))]
                       [(ct::param* ...) (generate-temporaries #'(param* ...))])
           #'(define (name rt::param* ...)
@@ -105,7 +108,11 @@
                                       [(_ param-arg* (... ...))
                                         todo]))))]
                             ...)
-                body body* ...)))]))
+                body* ...
+                (:- (let ([body-stx #'body] [t body-type] [x body])
+                      (if (type>=? t x)
+                          body-stx
+                          (syntax-violation 'type-checking (format "expected ~s but got ~s in" t x) body-stx)))))))]))
 
   (meta eval-when (eval)
     (record-writer (record-type-descriptor type)

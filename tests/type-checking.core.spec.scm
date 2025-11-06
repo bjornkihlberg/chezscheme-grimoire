@@ -20,7 +20,7 @@
 (assert (equal? (type-check str "hello") "hello"))
 (assert (equal? (type-check int (type-check int 55)) 55))
 
-(define-typed (f [x str])
-  (* (type-check str x) 3))
+(define-typed (f [x int]) -> int
+  x)
 
-(assert (equal? (f 4) 12))
+(assert (equal? (f 4) 4))
