@@ -47,4 +47,12 @@
     ],
     "description": "Define syntax case",
   },
+  "Compile-time value": {
+    "scope": "scheme",
+    "prefix": "define-compile-time-value",
+    "body": [
+      "(define-syntax $1 (make-compile-time-value $2))",
+    ],
+    "description": "Define compile-time value",
+  },
 }
