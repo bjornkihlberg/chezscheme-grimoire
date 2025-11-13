@@ -55,4 +55,13 @@
     ],
     "description": "Define compile-time value",
   },
+  "Code contract": {
+    "scope": "scheme",
+    "prefix": "meta-cond-optimize-level-0",
+    "body": [
+      "(meta-cond [(zero? (optimize-level))",
+      "              $1])",
+    ],
+    "description": "Code contracts on optimize-level = 0",
+  },
 }
