@@ -9,3 +9,4 @@
 (let ([x (make-var 'a)]) (assert (equal? x x)))
 
 (assert (string=? (format "~s" (make-var 'a)) "#[var a]"))
+(assert (string=? (format "~s" (make-var)) "#<var>"))
