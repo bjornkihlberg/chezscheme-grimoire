@@ -1,7 +1,7 @@
 #!chezscheme
 
 (import (chezscheme)
-        (relation)
+        (unification)
         (dbg))
 
 (assert (not (equal? (make-var 'a) (make-var 'a))))
@@ -39,8 +39,6 @@
 
 (let ([x (make-var 'x)]
       [y (make-var 'y)]
-      [z (make-var 'z)]
-      [w (make-var 'w)]
       [state (make-state)])
   (assert (not (unify 4 5 state)))
   (assert (eq? (unify 7 7 state) state))

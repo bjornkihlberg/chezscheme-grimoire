@@ -1,10 +1,9 @@
 #!chezscheme
 
-(library (relation)
+(library (unification)
   (export)
 
-  (import (chezscheme)
-          (dbg))
+  (import (chezscheme))
 
   (export make-var var?)
   (define-record-type var
