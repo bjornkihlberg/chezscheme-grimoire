@@ -7,11 +7,7 @@
 
   (export make-var var?)
   (define-record-type var
-    [fields name]
-    [protocol (lambda (new)
-                (case-lambda
-                  [() (new #f)]
-                  [(id) (new id)]))])
+    [fields name])
 
   (export make-state state? state-substitutions)
   (define-record-type state
