@@ -8,7 +8,8 @@
         "stream.spec.scm"
         "amb.spec.scm"
         "propagator.spec.scm"
-        "unification.spec.scm"))
+        "unification.spec.scm"
+        "system-f.spec.scm"))
 
 (guard (e [(warning? e)
             (display "\x1b;[33m")
