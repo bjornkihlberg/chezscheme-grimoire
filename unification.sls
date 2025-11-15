@@ -3,19 +3,20 @@
 (library (unification)
   (export)
 
-  (import (chezscheme))
+  (import (chezscheme)
+          (dbg))
 
   (export make-var var?)
   (define-record-type var
     [fields name])
 
-  (export make-state state? state-substitutions)
+  (export make-state state? state-substitutions state-delayed-goals)
   (define-record-type state
-    [fields substitutions]
+    [fields substitutions delayed-goals]
     [protocol (lambda (new)
                 (case-lambda
-                  [() (new '())]
-                  [(substitutions)
+                  [() (new '() '())]
+                  [(substitutions delayed-goals)
                     (meta-cond [(zero? (optimize-level))
                                   (assert (list? substitutions))
                                   (for-each
@@ -23,17 +24,53 @@
                                       (assert (pair? x/y))
                                       (assert (var? (car x/y)))
                                       (assert (not (equal? (car x/y) (cdr x/y)))))
-                                    substitutions)])
-                    (new substitutions)]))]
+                                    substitutions)
+                                  (assert (list? delayed-goals))
+                                  (for-each
+                                    (lambda (delayed-goal)
+                                      (assert (pair? delayed-goal))
+                                      (assert (list? (car delayed-goal)))
+                                      (assert (pair? (car delayed-goal)))
+                                      (assert (procedure? (cdr delayed-goal)))
+                                      (assert (logbit? 1 (procedure-arity-mask (cdr delayed-goal))))
+                                      (for-each
+                                        (lambda (var) (assert (var? var)))
+                                        (car delayed-goal)))
+                                    delayed-goals)])
+                    (new substitutions delayed-goals)]))]
     [opaque #t])
+
+  (export extend-delayed-goals)
+  (define (extend-delayed-goals variables delayed-goal state)
+    (meta-cond [(zero? (optimize-level))
+                  (assert (list? variables))
+                  (assert (pair? variables))
+                  (let loop ([variables variables])
+                    (when (pair? variables)
+                      (assert (var? (car variables)))
+                      (assert (not (member (car variables) (cdr variables))))
+                      (loop (cdr variables))))
+                  (assert (state? state))
+                  (assert (procedure? delayed-goal))
+                  (assert (logbit? 1 (procedure-arity-mask delayed-goal)))])
+    (make-state (state-substitutions state)
+                (cons (cons variables delayed-goal) (state-delayed-goals state))))
 
   (export extend-substitutions)
   (define (extend-substitutions variable binding state)
     (meta-cond [(zero? (optimize-level))
                   (assert (var? variable))
                   (assert (not (equal? variable binding)))
-                  (assert (state? state))])
-    (make-state `([,variable . ,binding] ,@(state-substitutions state))))
+                  (assert (state? state))
+                  (when (var? binding) (assert (not (assq binding (state-substitutions state)))))])
+    (if (var? binding)
+        (make-state `([,variable . ,binding] ,@(state-substitutions state))
+                    (subst binding variable (state-delayed-goals state)))
+        (let-values ([(vars/goals delayed-goals) (partition (lambda (vars/goal) (memq variable (car vars/goal))) (state-delayed-goals state))])
+          (if (null? vars/goals)
+              (make-state `([,variable . ,binding] ,@(state-substitutions state)) (state-delayed-goals state))
+              (do ([vars/goals vars/goals (cdr vars/goals)] [state (make-state `([,variable . ,binding] ,@(state-substitutions state)) delayed-goals) ((cdar vars/goals) state)])
+                  ((or (not state) (null? vars/goals)) state))))))
 
   (export walk)
   (define (walk e state)
@@ -46,21 +83,23 @@
 
   (export unify)
   (define (unify x y state)
-    (meta-cond [(zero? (optimize-level)) (assert (state? state))])
-    (let ([x (walk x state)] [y (walk y state)])
-      (cond [(var? x) (if (equal? x y) state (extend-substitutions x y state))]
-            [(var? y) (extend-substitutions y x state)]
-            [(and (pair? x) (pair? y))
-              (cond [(unify (car x) (car y) state) => (lambda (state) (unify (cdr x) (cdr y) state))]
-                    [else #f])]
-            [(and (vector? x) (vector? y))
-              (and (= (vector-length x) (vector-length y))
-                (let loop ([i (sub1 (vector-length x))] [state state])
-                  (if (nonnegative? i)
-                      (cond [(unify (vector-ref x i) (vector-ref y i) state) => (lambda (state) (loop (sub1 i) state))]
-                            [else #f])
-                      state)))]
-            [else (and (equal? x y) state)])))
+    (and state
+      (begin
+        (meta-cond [(zero? (optimize-level)) (assert (state? state))])
+        (let ([x (walk x state)] [y (walk y state)])
+          (cond [(var? x) (if (equal? x y) state (extend-substitutions x y state))]
+                [(var? y) (extend-substitutions y x state)]
+                [(and (pair? x) (pair? y))
+                  (cond [(unify (car x) (car y) state) => (lambda (state) (unify (cdr x) (cdr y) state))]
+                        [else #f])]
+                [(and (vector? x) (vector? y))
+                  (and (= (vector-length x) (vector-length y))
+                    (let loop ([i (sub1 (vector-length x))] [state state])
+                      (if (nonnegative? i)
+                          (cond [(unify (vector-ref x i) (vector-ref y i) state) => (lambda (state) (loop (sub1 i) state))]
+                                [else #f])
+                          state)))]
+                [else (and (equal? x y) state)])))))
 
   (record-type-equal-procedure (record-type-descriptor var)
     (lambda (a b #:e?) (eq? a b)))
