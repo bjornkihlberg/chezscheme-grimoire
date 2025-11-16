@@ -2,6 +2,7 @@
 
 (import (chezscheme)
         (system-f)
+        (unification)
         (dbg))
 
 (assert (not (equal? (make-existential #f) (make-existential #f))))
@@ -20,7 +21,7 @@
   (assert (eq? (ast-source-object lit) so))
   (assert (literal? lit))
   (assert (equal? (literal-value lit) 3))
-  (assert (string=? (format "~s" lit) "#[literal 3]"))
+  (assert (string=? (format "~s" lit) "#[ast:literal 3]"))
   (assert (equal? lit lit))
   (assert (equal? lit (make-literal so 3)))
   (assert (equal?
@@ -30,3 +31,14 @@
             (equal?
               (make-literal (make-source-object (source-file-descriptor "program.scm" 0) 1 2) 3)
               (make-literal (make-source-object (source-file-descriptor "program.scm" 0) 1 3) 3)))))
+
+(assert (string=? (format "~s" (make-variable (make-so) 'x (make-existential 'a))) "#[ast:variable x : #[∃ a]]"))
+
+(let ([t (make-var 't)]
+      [state (make-state)])
+  (let ([state (type-of∘ (make-literal (make-so) "hello") t state)])
+    (assert (state? state))
+    (assert (equal? (walk t state) "hello")))
+  (let ([state (type-of∘ (make-variable (make-so) 'x #f) t state)])
+    (assert (state? state))
+    (assert (equal? (walk t state) #f))))

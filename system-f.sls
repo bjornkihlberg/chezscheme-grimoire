@@ -4,11 +4,18 @@
   (export ast?
           ast-source-object)
 
-  (import (chezscheme))
+  (import (chezscheme)
+          (unification)
+          (dbg))
 
   (export make-existential existential?)
   (define-record-type existential
     [fields name])
+
+  (define (type? x)
+    (or (existential? x)
+        (literal-value? x)
+        (var? x)))
 
   (define-record-type ast
     [fields source-object]
@@ -34,8 +41,30 @@
     [fields value]
     [protocol (lambda (new)
                 (lambda (source-object value)
-                  (unless (literal-value? value) (assertion-violationf 'make-literal "expected literal-value? but got ~s" value))
-                  ((new source-object) value)))])
+                  (if (literal-value? value)
+                      ((new source-object) value)
+                      (assertion-violationf 'make-literal "expected literal-value? but got ~s" value))))])
+
+  (export variable? make-variable variable-identifier variable-type)
+  (define-record-type variable
+    [parent ast]
+    [fields identifier type]
+    [protocol (lambda (new)
+                (lambda (source-object identifier type)
+                  (unless (symbol? identifier) (assertion-violationf 'make-variable "expected symbol? but got ~s" identifier))
+                  (unless (type? type) (assertion-violationf 'make-variable "expected type? but got ~s" type))
+                  ((new source-object) identifier type)))])
+
+  (export type-of∘)
+  (define (type-of∘ expression type state)
+    (meta-cond [(zero? (optimize-level))
+                  (assert (state? state))
+                  (assert (ast? expression))
+                  (assert (type? type))])
+    (cond [(literal? expression)  (unify type (literal-value expression) state)]
+          [(variable? expression) (unify type (variable-type expression) state)]
+          [else (meta-cond [(zero? (optimize-level)) (dbg expression)])
+                (assert #f)]))
 
   (define (source-object=? a b)
     (assert (source-object? a))
@@ -62,9 +91,17 @@
   (record-type-equal-procedure (record-type-descriptor existential)
     (lambda (a b #:e?) (eq? a b)))
 
+  (record-writer (record-type-descriptor variable)
+    (lambda (r textual-output-port wr)
+      (put-string textual-output-port "#[ast:variable ")
+      (wr (variable-identifier r) textual-output-port)
+      (put-string textual-output-port " : ")
+      (wr (variable-type r) textual-output-port)
+      (put-char textual-output-port #\])))
+
   (record-writer (record-type-descriptor literal)
     (lambda (r textual-output-port wr)
-      (put-string textual-output-port "#[literal ")
+      (put-string textual-output-port "#[ast:literal ")
       (wr (literal-value r) textual-output-port)
       (put-char textual-output-port #\])))
 
