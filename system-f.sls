@@ -70,7 +70,7 @@
                       (unless (type-unification-state? var-type-environment)
                         (assertion-violationf 'type>= "expected type-unification-state? but got ~s" var-type-environment))])
         (cond [(equal? t0 t1) var-type-environment]
-              [(and (new-type? t1) (new-type-is-subtype-of t1)) => (lambda (p?) todo)]
+              [(and (new-type? t1) (new-type-is-subtype-of t1)) => (lambda (p?) (and (p? t0) var-type-environment))]
               [(new-type? t0)    (and ((new-type-is-supertype-of t0) t1) var-type-environment)]
               [(var-type? t0)    todo]
               [(var-type? t1)    todo]

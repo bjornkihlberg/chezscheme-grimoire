@@ -20,3 +20,28 @@
 (let ([number-type (make-new-type 'Number (lambda (#:_) #f))])
   (assert (equal? (type>= number-type number-type)
                   (make-type-unification-state))))
+
+(let ([string-type (make-new-type 'String (lambda (t) (or (string? t) (and (new-type? t) (eq? (new-type-identifier t) 'String)))))]
+      [number-type (make-new-type 'Number (lambda (t) (or (number? t) (and (new-type? t) (eq? (new-type-identifier t) 'Number)))))]
+      [positive-type
+        (make-new-type 'Positive
+          (lambda (t) (cond [(number? t) (positive? t)]
+                            [(new-type? t) (eq? (new-type-identifier t) 'Positive)]
+                            [else #f]))
+          `[is-subtype-of . ,(lambda (t) (and (new-type? t) (eq? (new-type-identifier t) 'Number)))])])
+  (assert (equal? (type>= number-type 5)
+                  (make-type-unification-state)))
+
+  (assert (equal? (type>= string-type "hello")
+                  (make-type-unification-state)))
+
+  (assert (equal? (type>= number-type number-type)
+                  (make-type-unification-state)))
+
+  (assert (not (type>= positive-type number-type)))
+
+  (assert (equal? (type>= number-type positive-type)
+                  (make-type-unification-state)))
+
+  (assert (not (type>= string-type positive-type)))
+  (assert (not (type>= positive-type string-type))))
