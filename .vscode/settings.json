@@ -8,4 +8,7 @@
   "files.exclude": {
     "**/*.so": true,
   },
+  "[scheme]": {
+    "editor.colorDecorators": false
+  },
 }
