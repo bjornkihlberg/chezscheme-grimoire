@@ -70,13 +70,13 @@
                       (unless (type-unification-state? var-type-environment)
                         (assertion-violationf 'type>= "expected type-unification-state? but got ~s" var-type-environment))])
         (cond [(equal? t0 t1) var-type-environment]
-              [(and (new-type? t1) (new-type-is-subtype-of t1)) => (lambda (p?) (assert #f))]
+              [(and (new-type? t1) (new-type-is-subtype-of t1)) => (lambda (p?) todo)]
               [(new-type? t0)    (and ((new-type-is-supertype-of t0) t1) var-type-environment)]
-              [(var-type? t0)    (assert #f)]
-              [(var-type? t1)    (assert #f)]
-              [(forall-type? t0) (assert #f)]
-              [(forall-type? t1) (assert #f)]
-              [(and (function-type? t0) (function-type? t1)) (assert #f)]
+              [(var-type? t0)    todo]
+              [(var-type? t1)    todo]
+              [(forall-type? t0) todo]
+              [(forall-type? t1) todo]
+              [(and (function-type? t0) (function-type? t1)) todo]
               [else #f])]))
 
   (record-type-equal-procedure (record-type-descriptor type-unification-state)
@@ -90,6 +90,6 @@
               (let-values ([(ks vs) (hashtable-entries a-subst)])
                 (vector-for-each
                   (lambda (k v)
-                    (assert #f))
+                    todo)
                   ks vs)
                 #t))))))))
