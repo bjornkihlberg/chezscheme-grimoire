@@ -15,7 +15,19 @@
     [fields identifier
             parameters
             is-supertype-of
-            is-subtype-of])
+            is-subtype-of]
+    [protocol (lambda (new)
+                (lambda (identifier is-supertype-of . kwargs)
+                  (let ([ps (cond [(assq 'parameters kwargs) => cdr] [else #f])]
+                        [p? (cond [(assq 'is-subtype-of kwargs) => cdr] [else #f])])
+                    (meta-cond [(zero? (optimize-level))
+                                  (when p?
+                                    (unless (procedure? p?) (assertion-violationf 'make-new-type "expected (procedure? is-subtype-of) but got ~s" p?))
+                                    (unless (= (procedure-arity-mask p?) #b10) (assertion-violationf 'make-new-type "expected (= (procedure-arity-mask is-subtype-of) #b10) but got ~s" (procedure-arity-mask p?))))
+                                  (unless (symbol? identifier) (assertion-violationf 'make-new-type "expected (symbol? identifier) but got ~s" identifier))
+                                  (unless (procedure? is-supertype-of) (assertion-violationf 'make-new-type "expected (procedure? is-supertype-of) but got ~s" is-supertype-of))
+                                  (unless (= (procedure-arity-mask is-supertype-of) #b10) (assertion-violationf 'make-new-type "expected (= (procedure-arity-mask is-supertype-of) #b10) but got ~s" (procedure-arity-mask is-supertype-of)))])
+                    (new identifier ps is-supertype-of p?))))])
 
   (define-record-type nom-type
     [fields name identifier])
