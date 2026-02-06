@@ -6,6 +6,9 @@
 
 (assert (not (type>= 4 5)))
 
+(assert (equal? (type>= 5 5)
+                (make-type-unification-state)))
+
 (let ([number-type (make-new-type 'Number (lambda (t) (or (number? t) (and (new-type? t) (eq? (new-type-identifier t) 'Number)))))])
   (assert (equal? (type>= number-type 5)
                   (make-type-unification-state)))
