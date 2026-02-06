@@ -44,4 +44,10 @@
                   (make-type-unification-state)))
 
   (assert (not (type>= string-type positive-type)))
-  (assert (not (type>= positive-type string-type))))
+  (assert (not (type>= positive-type string-type)))
+
+  (assert (equal? (type>= positive-type 5)
+                  (make-type-unification-state)))
+
+  (assert (not (type>= positive-type 0)))
+  (assert (not (type>= positive-type -4))))
