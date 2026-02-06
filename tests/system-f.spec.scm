@@ -54,3 +54,11 @@
 
   (assert (not (type>= positive-type 0)))
   (assert (not (type>= positive-type -4))))
+
+(assert (not (equal? (make-nom-type 'x) (make-nom-type 'x))))
+(assert (not (type>= (make-nom-type 'x) (make-nom-type 'x))))
+
+(let ([x (make-nom-type 'x)])
+  (assert (equal? x x))
+  (assert (equal? (type>= x x)
+                  (make-type-unification-state))))

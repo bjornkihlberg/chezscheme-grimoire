@@ -2,9 +2,12 @@
 
 (library (system-f)
   (export type>=
+
           make-new-type
           new-type?
           new-type-identifier
+
+          make-nom-type
 
           make-type-unification-state)
 
@@ -30,10 +33,10 @@
                     (new identifier ps is-supertype-of p?))))])
 
   (define-record-type nom-type
-    [fields name identifier])
+    [fields name])
 
   (define-record-type var-type
-    [fields name identifier])
+    [fields name])
 
   (define-record-type forall-type
     [fields variables expression])
