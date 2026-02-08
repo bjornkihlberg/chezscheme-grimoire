@@ -9,7 +9,7 @@
 
           make-nom-type
 
-          make-type-unification-state)
+          type-unification-state?)
 
   (import (chezscheme)
           (dbg))
@@ -39,7 +39,29 @@
     [fields name])
 
   (define-record-type forall-type
-    [fields variables expression])
+    [fields variables expression]
+    [protocol (lambda (new)
+                (lambda (variables expression)
+                  (meta-cond [(zero? (optimize-level))
+                                (unless (list? variables) (assertion-violationf 'make-forall-type "expected (list? variables) but got ~s" variables))
+                                (unless (procedure? expression) (assertion-violationf 'make-forall-type "expected (procedure? expression) but got ~s" expression))
+                                (unless (not (null? variables)) (assertion-violationf 'make-forall-type "expected (not (null? variables)) but got ~s" variables))
+                                (unless (logbit? (length variables) (procedure-arity-mask expression)) (assertion-violationf 'make-forall-type "expected (logbit? (length variables) (procedure-arity-mask expression)) but got ~s" (procedure-arity-mask expression)))
+                                (for-each
+                                  (lambda (variable)
+                                    (unless (or (string? variable) (symbol? variable)) (assertion-violationf 'make-forall-type "expected (or (string? variable) (symbol? variable)) but got ~s" variable)))
+                                  variables)])
+                  (new variables expression)))])
+
+  (define (forall-type-expression/nom-types t)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (forall-type? t) (assertion-violationf 'forall-type-expression/nom-types "expected (forall-type? t) but got ~s" t))])
+    (apply (forall-type-expression t) (map make-nom-type (forall-type-variables t))))
+
+  (define (forall-type-expression/var-types t)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (forall-type? t) (assertion-violationf 'forall-type-expression/var-types "expected (forall-type? t) but got ~s" t))])
+    (apply (forall-type-expression t) (map make-var-type (forall-type-variables t))))
 
   (define-record-type function-type
     [fields arguments returns])
@@ -49,10 +71,15 @@
     [protocol (lambda (new)
                 (rec make
                   (case-lambda
-                    [() (make (make-eq-hashtable))]
+                    [() (make '())]
                     [(substitutions)
                       (meta-cond [(zero? (optimize-level))
-                                    (unless (eq-hashtable? substitutions) (assertion-violationf 'make-type-unification-state "expected (eq-hashtable? substitutions) but got ~s" substitutions))])
+                                    (unless (list? substitutions) (assertion-violationf 'make-type-unification-state "expected (list? substitutions) but got ~s" substitutions))
+                                    (for-each
+                                      (lambda (substitution)
+                                        (unless (pair? substitution) (assertion-violationf 'make-type-unification-state "expected (pair? substitution) but got ~s" substitution))
+                                        (unless (var-type? (car substitution)) (assertion-violationf 'make-type-unification-state "expected (var-type? (car substitution)) but got ~s" substitution)))
+                                      substitutions)])
                       (new substitutions)])))])
 
   (define var-type-environment
@@ -72,7 +99,9 @@
         (meta-cond [(zero? (optimize-level))
                       (unless (type-unification-state? var-type-environment)
                         (assertion-violationf 'type>= "expected type-unification-state? but got ~s" var-type-environment))])
-        (cond [(equal? t0 t1) var-type-environment]
+        (cond [(forall-type? t0) todo]
+              [(forall-type? t1) todo]
+              [(equal? t0 t1) var-type-environment]
               [(and (new-type? t1) (new-type-is-subtype-of t1)) => (lambda (p?) (and (p? t0) var-type-environment))]
               [(new-type? t0)    (and ((new-type-is-supertype-of t0) t1) var-type-environment)]
               [(var-type? t0)    todo]
@@ -80,19 +109,4 @@
               [(forall-type? t0) todo]
               [(forall-type? t1) todo]
               [(and (function-type? t0) (function-type? t1)) todo]
-              [else #f])]))
-
-  (record-type-equal-procedure (record-type-descriptor type-unification-state)
-    (lambda (a b e?)
-      (let ([a-subst (type-unification-state-substitutions a)]
-            [b-subst (type-unification-state-substitutions b)])
-        (and
-          (= (hashtable-size a-subst) (hashtable-size b-subst))
-          (call/1cc
-            (lambda (k)
-              (let-values ([(ks vs) (hashtable-entries a-subst)])
-                (vector-for-each
-                  (lambda (k v)
-                    todo)
-                  ks vs)
-                #t))))))))
+              [else #f])])))
