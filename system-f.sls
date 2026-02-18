@@ -7,11 +7,10 @@
           new-type?
           new-type-identifier
 
-          make-nom-type
-
-          type-unification-state?)
+          make-nom-type)
 
   (import (chezscheme)
+          (prefix (unification) unification:)
           (dbg))
 
   (define-record-type new-type
@@ -35,9 +34,6 @@
   (define-record-type nom-type
     [fields name])
 
-  (define-record-type var-type
-    [fields name])
-
   (define-record-type forall-type
     [fields variables expression]
     [protocol (lambda (new)
@@ -58,55 +54,27 @@
                   (unless (forall-type? t) (assertion-violationf 'forall-type-expression/nom-types "expected (forall-type? t) but got ~s" t))])
     (apply (forall-type-expression t) (map make-nom-type (forall-type-variables t))))
 
-  (define (forall-type-expression/var-types t)
+  (define (forall-type-expression/vars t)
     (meta-cond [(zero? (optimize-level))
-                  (unless (forall-type? t) (assertion-violationf 'forall-type-expression/var-types "expected (forall-type? t) but got ~s" t))])
-    (apply (forall-type-expression t) (map make-var-type (forall-type-variables t))))
+                  (unless (forall-type? t) (assertion-violationf 'forall-type-expression/vars "expected (forall-type? t) but got ~s" t))])
+    (apply (forall-type-expression t) (map unification:make-var (forall-type-variables t))))
 
   (define-record-type function-type
     [fields arguments returns])
 
-  (define-record-type type-unification-state
-    [fields substitutions]
-    [protocol (lambda (new)
-                (rec make
-                  (case-lambda
-                    [() (make '())]
-                    [(substitutions)
-                      (meta-cond [(zero? (optimize-level))
-                                    (unless (list? substitutions) (assertion-violationf 'make-type-unification-state "expected (list? substitutions) but got ~s" substitutions))
-                                    (for-each
-                                      (lambda (substitution)
-                                        (unless (pair? substitution) (assertion-violationf 'make-type-unification-state "expected (pair? substitution) but got ~s" substitution))
-                                        (unless (var-type? (car substitution)) (assertion-violationf 'make-type-unification-state "expected (var-type? (car substitution)) but got ~s" substitution)))
-                                      substitutions)])
-                      (new substitutions)])))])
-
-  (define var-type-environment
-    (meta-cond
-      [(zero? (optimize-level))
-        (make-parameter (make-type-unification-state)
-                        (lambda (new-type-unification-state)
-                          (if (type-unification-state? new-type-unification-state)
-                              new-type-unification-state
-                              (assertion-violationf 'var-type-environment "expected type-unification-state? but got ~s" new-type-unification-state))))]
-      [else (make-parameter (make-type-unification-state))]))
-
-  (define type>=
-    (case-lambda
-      [(t0 t1) (type>= (var-type-environment) t0 t1)]
-      [(var-type-environment t0 t1)
-        (meta-cond [(zero? (optimize-level))
-                      (unless (type-unification-state? var-type-environment)
-                        (assertion-violationf 'type>= "expected type-unification-state? but got ~s" var-type-environment))])
-        (cond [(forall-type? t0) todo]
-              [(forall-type? t1) todo]
-              [(equal? t0 t1) var-type-environment]
-              [(and (new-type? t1) (new-type-is-subtype-of t1)) => (lambda (p?) (and (p? t0) var-type-environment))]
-              [(new-type? t0)    (and ((new-type-is-supertype-of t0) t1) var-type-environment)]
-              [(var-type? t0)    todo]
-              [(var-type? t1)    todo]
-              [(forall-type? t0) todo]
-              [(forall-type? t1) todo]
-              [(and (function-type? t0) (function-type? t1)) todo]
-              [else #f])])))
+  (define (type>= t0 t1 state)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (unification:state? state)
+                    (assertion-violationf 'type>= "expected (unification:state? state) but got ~s" state))])
+    (cond [(forall-type? t0) todo]
+          [(forall-type? t1) todo]
+          [(equal? t0 t1) state]
+          [(and (unification:var? t0) (unification:var? t1)) todo]
+          [(unification:var? t0) todo]
+          [(unification:var? t1) todo]
+          [(and (new-type? t1) (new-type-is-subtype-of t1)) => (lambda (p?) (and (p? t0) state))]
+          [(new-type? t0) (and ((new-type-is-supertype-of t0) t1) state)]
+          [(forall-type? t0) todo]
+          [(forall-type? t1) todo]
+          [(and (function-type? t0) (function-type? t1)) todo]
+          [else #f])))
