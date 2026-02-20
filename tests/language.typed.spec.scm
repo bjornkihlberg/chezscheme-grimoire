@@ -1,7 +1,24 @@
 #!chezscheme
 
 (import (chezscheme)
-        (language typed)
         (dbg))
 
 (print-gensym 'pretty)
+
+(define typed-language-environment (environment '(chezscheme) '(language typed)))
+
+(define (expand-typed-language expression)
+  (expand expression typed-language-environment))
+
+(assert (equal? (expand-typed-language '(: 2 2))
+                2))
+
+(guard (e [(and (syntax-violation? e) (message-condition? e))
+            (assert (not (syntax-violation-subform e)))
+            (assert (equal? (condition-message e)
+                            "expected 3 but got"))
+            (assert (equal? (syntax->datum (syntax-violation-form e))
+                            2))]
+          [else (assert #f)])
+  (expand-typed-language '(: 3 2))
+  (assert #f))
