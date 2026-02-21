@@ -22,3 +22,9 @@
           [else (assert #f)])
   (expand-typed-language '(: 3 2))
   (assert #f))
+
+(assert (equal? (expand-typed-language
+                  '(let ()
+                    (define-syntax x (make-compile-time-value 1337))
+                    (: x 1337)))
+                1337))
