@@ -5,7 +5,11 @@
 
 (print-gensym 'pretty)
 
-(define typed-language-environment (environment '(chezscheme) '(language typed)))
+(define typed-language-environment
+  (environment
+    '(chezscheme)
+    '(language typed)
+    '(prefix (unification) unification:)))
 
 (define (expand-typed-language expression)
   (expand expression typed-language-environment))
@@ -28,3 +32,10 @@
                     (define-syntax x (make-compile-time-value 1337))
                     (: x 1337)))
                 1337))
+
+(assert (equal? (expand-typed-language
+                  '(let ()
+                    (define-syntax x (make-compile-time-value (unification:make-var)))
+                    (: x 1337)
+                    (: x 42)))
+                '(begin 1337 42)))

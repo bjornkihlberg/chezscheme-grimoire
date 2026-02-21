@@ -37,7 +37,7 @@
     (primitive-type? t))
 
   (meta define (type>=? t0 t1)
-    (cond [else (equal? t0 t1)]))
+    (cond [else (unification:unify t0 t1 (local-type-state))]))
 
   (meta define (eval-type-expression expression)
     (define lookup (or (rho) (syntax-error expression "rho missing for expression")))
