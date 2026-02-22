@@ -23,7 +23,7 @@
           "severity": "error",
           "owner": "chez",
           "pattern": {
-            "regexp": "^Exception.*: (.+) at line (\\d+), char (\\d+) of (.+)$",
+            "regexp": "^Exception.*?: (.+) at line (\\d+), char (\\d+) of (.+)$",
             "message": 1,
             "line": 2,
             "column": 3,
@@ -43,7 +43,7 @@
           "severity": "warning",
           "owner": "chez",
           "pattern": {
-            "regexp": "^Warning.*: (.+) at line (\\d+), char (\\d+) of (.+)$",
+            "regexp": "^Warning.*?: (.+) at line (\\d+), char (\\d+) of (.+)$",
             "message": 1,
             "line": 2,
             "column": 3,
