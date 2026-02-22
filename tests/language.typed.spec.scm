@@ -26,7 +26,7 @@
                                   msg))
                   (assert (equal? (syntax->datum (syntax-violation-form e))
                                   irritant))]
-                [else (assert #f)])
+                [else (raise e)])
         (expand-typed-language 'expression)
         (assert #f))]))
 
@@ -52,3 +52,27 @@
 
 (expect-type-error "expected 11 but got" 20
   (: 11 (let () 20)))
+
+(expect-type-error "untyped identifier" 'y
+  (let ([y 11]) (: 11 (let () y))))
+
+(syntax-case (expand-typed-language '(: 55 (let ([x 55]) x))) (let)
+  [(let ([x 55]) y)
+    (begin
+      (assert (symbol? #'x))
+      (assert (symbol? #'y))
+      (assert (eq? #'x #'y)))]
+  [_ (assert #f)])
+
+(syntax-case (expand-typed-language '(: 55 (let ([x 55] [y 30]) x))) (let)
+  [(let ([y 30] [x 55]) z)
+    (begin
+      (assert (symbol? #'x))
+      (assert (symbol? #'y))
+      (assert (symbol? #'z))
+      (assert (eq? #'x #'z))
+      (assert (not (eq? #'x #'y))))]
+  [_ (assert #f)])
+
+(expect-type-error "expected 55 but got 33 in local variable" 'x
+  (: 55 (let ([x 33]) x)))

@@ -7,14 +7,42 @@
 
   (import (chezscheme)
           (language typed core)
+          (prefix (unification) unification:)
           (dbg))
 
   (define-typed-syntax (let target-type code)
     (syntax-case code ()
-      [(_ ([var* binding*] ...) body* ... body)
-        (begin
-          (unless (null? #'([var* binding*] ...)) todo)
+      [(_ ([var* binding-expression*] ...) body* ... body)
+        (let ([state (local-type-state)])
+          (let loop ([vars #'(var* ...)])
+            (unless (null? vars)
+              (unless (identifier? (car vars)) (syntax-error (car vars) "expected identifier but got"))
+              (for-each
+                (lambda (var) (when (free-identifier=? (car vars) var) (syntax-error var "expected unique identifiers but got found duplicate")))
+                (cdr vars))
+              (loop (cdr vars))))
           (unless (null? #'(body* ...)) todo)
-          (let-values ([(body-output state) (expand-typed-expression target-type #'body)])
-            (values #`(let () #,body-output) state)))]
-      [(_ ...) (syntax-error code "expected (let ([var* binding*] ...) body* ... body) but got")])))
+          (let ([binding-outputs_state_type-environment
+                  (fold-left
+                    (lambda (binding-outputs_state_type-environment var binding-expression)
+                      (let ([var-type (unification:make-var (string-append "type-of-" (symbol->string (syntax->datum var))))]
+                            [binding-outputs (vector-ref binding-outputs_state_type-environment 0)]
+                            [state (vector-ref binding-outputs_state_type-environment 1)]
+                            [type-environment (vector-ref binding-outputs_state_type-environment 2)])
+                        (assert (unification:state? state))
+                        (let-values ([(binding-output state)
+                                        (parameterize ([local-type-state state])
+                                          (expand-typed-expression var-type binding-expression))])
+                          `#((,binding-output . ,binding-outputs) ,state ([,var . ,var-type] . ,type-environment)))))
+                    `#(() ,state ,(type-environment))
+                    #'(var* ...)
+                    #'(binding-expression* ...))])
+            (let-values ([(body-output state)
+                            (parameterize ([local-type-state (vector-ref binding-outputs_state_type-environment 1)]
+                                           [type-environment (vector-ref binding-outputs_state_type-environment 2)])
+                              (expand-typed-expression target-type #'body))])
+              (values (with-syntax ([(binding-output* ...) (vector-ref binding-outputs_state_type-environment 0)]
+                                    [(var-output* ...) (reverse #'(var* ...))])
+                        #`(let ([var-output* binding-output*] ...) #,body-output))
+                      state))))]
+      [(_ ...) (syntax-error code "expected (let ([id* expr*] ...) expr expr* ...) but got")])))

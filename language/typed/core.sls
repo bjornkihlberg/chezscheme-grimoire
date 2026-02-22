@@ -3,6 +3,7 @@
 (library (language typed core)
   (export :
           define-typed-syntax
+          type-environment
           rho
           local-type-state
           eval-type-expression
@@ -15,21 +16,6 @@
 
   (meta define typed-expander)
 
-  (meta define type-environment)
-
-  (meta define rho (make-parameter #f))
-
-  (meta define local-type-state
-    (make-parameter
-      (unification:make-state)
-      (lambda (local-type-state)
-        (if (unification:state? local-type-state)
-            local-type-state
-            (assertion-violationf
-              'local-type-state
-              "expected (unification:state? local-type-state) but got ~s"
-              local-type-state)))))
-
   (meta define (primitive-type? t)
     (or (number? t)
         (boolean? t)
@@ -41,7 +27,40 @@
 
   (meta define (type? t)
     (or (primitive-type? t)
-        (eq? t (void))))
+        (eq? t (void))
+        (unification:var? t)))
+
+  (meta define type-environment
+    (make-parameter '()
+      (lambda (type-environment)
+        (if (and (list? type-environment) (for-all (lambda (x/t) (and (pair? x/t) (identifier? (car x/t)) (type? (cdr x/t)))) type-environment))
+            type-environment
+            (assertion-violationf
+              'type-environment
+              "expected association list of id/type but got ~s"
+              type-environment)))))
+
+  (meta define rho
+    (make-parameter
+      #f
+      (lambda (rho)
+        (if (or (not rho) (and (procedure? rho) (= (procedure-arity-mask rho) #b110)))
+            rho
+            (assertion-violationf
+              'rho
+              "expected #f or procedure with arity mask #b110 but got ~s"
+              rho)))))
+
+  (meta define local-type-state
+    (make-parameter
+      (unification:make-state)
+      (lambda (local-type-state)
+        (if (unification:state? local-type-state)
+            local-type-state
+            (assertion-violationf
+              'local-type-state
+              "expected (unification:state? local-type-state) but got ~s"
+              local-type-state)))))
 
   (meta define (type>= t0 t1)
     (cond [else (unification:unify t0 t1 (local-type-state))]))
@@ -57,7 +76,7 @@
         (if (identifier? expression)
             (lookup expression)
             (let ([e (syntax->datum expression)])
-              (if (primitive-type? e) e (syntax-error "unknown literal" expression))))]))
+              (if (primitive-type? e) e (syntax-error expression "unknown literal"))))]))
 
   (meta define (expand-typed-expression target-type code)
     (let ([lookup (or (rho) (syntax-error code "rho missing for code"))])
@@ -71,7 +90,16 @@
         [#(e* ...)            todo]
         [_
           (if (identifier? code)
-              todo
+              (cond [(assp (lambda (var) (free-identifier=? code var)) (type-environment)) =>
+                      (lambda (var/var-type)
+                        (cond [(type>= target-type (cdr var/var-type)) => (lambda (state) (values code state))]
+                              [else (syntax-violation
+                                      "type check"
+                                      (format "expected ~s but got ~s in local variable" target-type (unification:walk (cdr var/var-type) (local-type-state)))
+                                      code)]))]
+                    [(lookup code #'type-environment) =>
+                      (lambda (var-type) todo)]
+                    [else (syntax-error code "untyped identifier")])
               (let ([e (syntax->datum code)])
                 (if (primitive-type? e)
                     (cond [(type>= target-type e) => (lambda (state) (values code state))]
@@ -79,7 +107,7 @@
                                   "type check"
                                   (format "expected ~s but got" target-type)
                                   code)])
-                    (syntax-error "unknown literal" code))))])))
+                    (syntax-error code "unknown literal"))))])))
 
   (define-syntax (: code)
     (lambda (lookup)
