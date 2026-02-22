@@ -80,7 +80,7 @@
 
   (meta define (expand-typed-expression target-type code)
     (let ([lookup (or (rho) (syntax-error code "rho missing for code"))])
-      (syntax-case code (quote)
+      (syntax-case code (quote :)
         [()                   todo]
         ['e (identifier? #'e) todo]
         [(e e* ... . es)
@@ -93,10 +93,7 @@
               (cond [(assp (lambda (var) (free-identifier=? code var)) (type-environment)) =>
                       (lambda (var/var-type)
                         (cond [(type>= target-type (cdr var/var-type)) => (lambda (state) (values code state))]
-                              [else (syntax-violation
-                                      "type check"
-                                      (format "expected ~s but got ~s in local variable" target-type (unification:walk (cdr var/var-type) (local-type-state)))
-                                      code)]))]
+                              [else (syntax-error code (format "expected ~s but got ~s in local variable" target-type (unification:walk (cdr var/var-type) (local-type-state))))]))]
                     [(lookup code #'type-environment) =>
                       (lambda (var-type) todo)]
                     [else (syntax-error code "untyped identifier")])

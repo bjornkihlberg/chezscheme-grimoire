@@ -22,8 +22,8 @@
     [(_ msg irritant expression)
       (guard (e [(and (syntax-violation? e) (message-condition? e))
                   (assert (not (syntax-violation-subform e)))
-                  (assert (equal? (condition-message e)
-                                  msg))
+                  (unless (equal? (condition-message e) msg)
+                    (syntax-error #'msg (format "got ~s but expected" (condition-message e))))
                   (assert (equal? (syntax->datum (syntax-violation-form e))
                                   irritant))]
                 [else (raise e)])
@@ -76,3 +76,9 @@
 
 (expect-type-error "expected 55 but got 33 in local variable" 'x
   (: 55 (let ([x 33]) x)))
+
+(expect-type-error "expected 55 but got 70 in" '(: 70 x)
+  (: 55 (let ([x 55]) (: 70 x))))
+
+(expect-type-error "expected 55 but got 99 in local variable" 'x
+  (: 55 (let ([x 99]) (: 55 x))))

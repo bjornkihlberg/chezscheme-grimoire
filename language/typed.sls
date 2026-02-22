@@ -10,6 +10,16 @@
           (prefix (unification) unification:)
           (dbg))
 
+  (define-typed-syntax (: target-type code)
+    (syntax-case code ()
+      [(_ texpr expr)
+        (let ([type (eval-type-expression #'texpr)])
+          (cond [(type>= target-type type) =>
+                  (lambda (state)
+                    (parameterize ([local-type-state state])
+                      (expand-typed-expression type #'expr)))]
+                [else (syntax-error code (format "expected ~s but got ~s in" target-type type))]))]))
+
   (define-typed-syntax (let target-type code)
     (syntax-case code ()
       [(_ ([var* binding-expression*] ...) body* ... body)
