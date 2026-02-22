@@ -82,3 +82,14 @@
 
 (expect-type-error "expected 55 but got 99 in local variable" 'x
   (: 55 (let ([x 99]) (: 55 x))))
+
+(syntax-case (expand-typed-language '(: 55 (let ([x 55]) (let ([y x]) (: 55 y))))) (let)
+  [(let ([x0 55]) (let ([y0 x1]) y1))
+    (begin
+      (assert (symbol? #'x0))
+      (assert (symbol? #'x1))
+      (assert (symbol? #'y0))
+      (assert (symbol? #'y1))
+      (assert (eq? #'x0 #'x1))
+      (assert (eq? #'y0 #'y1)))]
+  [_ (assert #f)])
