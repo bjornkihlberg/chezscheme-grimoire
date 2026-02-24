@@ -3,7 +3,8 @@
 (library (language typed)
   (export :
           define-typed-syntax
-          let)
+          let
+          lambda)
 
   (import (chezscheme)
           (language typed core)
@@ -55,4 +56,10 @@
                                     [(var-output* ...) (reverse #'(var* ...))])
                         #`(let ([var-output* binding-output*] ...) #,body-output))
                       state))))]
-      [(_ ...) (syntax-error code "expected (let ([id* expr*] ...) expr expr* ...) but got")])))
+      [(_ ...) (syntax-error code "expected (let ([id* expr*] ...) expr expr* ...) but got")]))
+
+  (define-type-syntax (lambda code)
+    (syntax-error code "not implemented"))
+
+  (define-typed-syntax (lambda target-type code)
+    (syntax-error code "not implemented")))

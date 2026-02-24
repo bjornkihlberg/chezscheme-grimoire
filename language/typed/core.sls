@@ -3,6 +3,7 @@
 (library (language typed core)
   (export :
           define-typed-syntax
+          define-type-syntax
           type-environment
           rho
           local-type-state
@@ -14,21 +15,25 @@
           (prefix (unification) unification:)
           (dbg))
 
+  (meta module (primitive-type?
+                type?)
+    (define (primitive-type? t)
+      (or (symbol? t)
+          (number? t)
+          (boolean? t)
+          (string? t)
+          (bytevector? t)
+          (char? t)
+          (fxvector? t)
+          (flvector? t)))
+
+    (define (type? t)
+      (or (primitive-type? t)
+          (unification:var? t))))
+
   (meta define typed-expander)
 
-  (meta define (primitive-type? t)
-    (or (number? t)
-        (boolean? t)
-        (string? t)
-        (bytevector? t)
-        (char? t)
-        (fxvector? t)
-        (flvector? t)))
-
-  (meta define (type? t)
-    (or (primitive-type? t)
-        (eq? t (void))
-        (unification:var? t)))
+  (meta define type-expander)
 
   (meta define type-environment
     (make-parameter '()
@@ -65,18 +70,21 @@
   (meta define (type>= t0 t1)
     (cond [else (unification:unify t0 t1 (local-type-state))]))
 
-  (meta define (eval-type-expression expression)
-    (define lookup (or (rho) (syntax-error expression "rho missing for expression")))
-    (syntax-case expression (quote)
+  (meta define (eval-type-expression code)
+    (define lookup (or (rho) (syntax-error code "rho missing for code")))
+    (syntax-case code (quote)
       [()                   todo]
       ['e (identifier? #'e) todo]
-      [(e e* ... . es)      todo]
+      [(e e* ... . es)
+        (cond [(and (identifier? #'e) (lookup #'e #'type-expander)) =>
+                  (lambda (m) (m code))]
+                [else todo])]
       [#(e* ...)            todo]
       [_
-        (if (identifier? expression)
-            (lookup expression)
-            (let ([e (syntax->datum expression)])
-              (if (primitive-type? e) e (syntax-error expression "unknown literal"))))]))
+        (if (identifier? code)
+            (lookup code)
+            (let ([e (syntax->datum code)])
+              (if (primitive-type? e) e (syntax-error code "unknown literal"))))]))
 
   (meta define (expand-typed-expression target-type code)
     (let ([lookup (or (rho) (syntax-error code "rho missing for code"))])
@@ -116,7 +124,8 @@
                               (eval-type-expression #'texpr)
                               #'expr)])
               (assert (unification:state? state))
-              output-code)]))))
+              output-code)]
+          [(_ ...) (syntax-error code "expected (: type expr) but got")]))))
 
   (define-syntax (define-typed-syntax code)
     (lambda (lookup)
@@ -127,4 +136,14 @@
             (unless (identifier? #'code) (syntax-error #'code "expected identifier but got"))
             (unless (identifier? #'type) (syntax-error #'type "expected identifier but got"))
             (when (lookup #'name #'typed-expander) (syntax-error #'name "typed syntax already defined for"))
-            #'(define-property name typed-expander (lambda (type code) body body* ...)))]))))
+            #'(define-property name typed-expander (lambda (type code) body body* ...)))])))
+
+  (define-syntax (define-type-syntax code)
+    (lambda (lookup)
+      (syntax-case code ()
+        [(_ (name code) body body* ...)
+          (let ()
+            (unless (identifier? #'name) (syntax-error #'name "expected identifier but got"))
+            (unless (identifier? #'code) (syntax-error #'code "expected identifier but got"))
+            (when (lookup #'name #'type-expander) (syntax-error #'name "type syntax already defined for"))
+            #'(define-property name type-expander (lambda (code) body body* ...)))]))))

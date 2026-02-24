@@ -7,7 +7,7 @@
 
 (define typed-language-environment
   (environment
-    '(except (chezscheme) let)
+    '(chezscheme)
     '(language typed)
     '(prefix (unification) unification:)))
 
