@@ -11,7 +11,11 @@
           expand-typed-expression
           type>=
           type->string
-          make-one-of-type)
+          make-one-of-type
+          make-procedure-type
+          procedure-type?
+          procedure-type-argument-types
+          procedure-type-return-type)
 
   (import (chezscheme)
           (prefix (unification) unification:)
@@ -22,7 +26,11 @@
                 type?
                 make-one-of-type
                 one-of-type?
-                one-of-type-items)
+                one-of-type-items
+                make-procedure-type
+                procedure-type?
+                procedure-type-argument-types
+                procedure-type-return-type)
     (define (primitive-type? t)
       (or (symbol? t)
           (number? t)
@@ -35,6 +43,9 @@
 
     (define-record-type (one-of-type unsafe-make-one-of-type one-of-type?)
       [fields items])
+
+    (define-record-type (procedure-type unsafe-make-procedure-type procedure-type?)
+      [fields argument-types return-type])
 
     (define (type? t)
       (or (primitive-type? t)
@@ -52,6 +63,12 @@
               (unless (type? (car items)) (assertion-violationf 'make-one-of-type "expected (type? item) but got ~s" (car items)))
               (for-each (lambda (item) (when (equal? (car items) item) (warningf 'make-one-of-type "found duplicate alternative ~s" item))) (cdr items))
               (loop (cons (car items) acc) (cdr items))))))
+
+    (define (make-procedure-type argument-types return-type)
+      (unless (type? return-type) (assertion-violationf 'make-procedure-type "expected (type? return-type) but got ~s" return-type))
+      (unless (list? argument-types) (assertion-violationf 'make-procedure-type "expected (list? argument-types) but got ~s" argument-types))
+      (for-each (lambda (argument-type) (unless (type? argument-type) (assertion-violationf 'make-procedure-type "expected (type? argument-type) but got ~s" argument-type))) argument-types)
+      (unsafe-make-procedure-type argument-types return-type))
 
     (define (type->string t)
       (cond [(primitive-type? t) (format "~s" t)]

@@ -109,3 +109,36 @@
 
 (expect-type-error "expected 5 but got (one-of 8 1 5 9) in" '(: (one-of 8 1 5 9) 5)
   (: 5 (: (one-of 8 1 5 9) 5)))
+
+(expect-type-error "expected 5 but got procedure in" '(lambda () 4)
+  (: 5 (lambda () 4)))
+
+(expect-type-error "expected one parameter but got zero parameters in" '()
+  (: (lambda (4) 5) (lambda () 4)))
+
+(expect-type-error "expected one parameter but got two parameters in" '(x y)
+  (: (lambda (4) 5) (lambda (x y) 4)))
+
+(expect-type-error "expected identifier but got" 4
+  (: (lambda (4) 5) (lambda (4) 4)))
+
+(expect-type-error "expected unique identifiers but found duplicate" 'x
+  (: (lambda (4 5 6) 5) (lambda (x y x) 4)))
+
+(expect-type-error "expected 5 but got 4 in local variable" 'x
+  (: (lambda (4) 5) (lambda (x) x)))
+
+(expect-type-error "expected 5 but got" 4
+  (: (lambda (4) 5) (lambda (x) 4)))
+
+(syntax-case (expand-typed-language '(: (lambda (4) 4) (lambda (x) x))) (lambda)
+  [(lambda (x0) x1)
+    (begin
+      (assert (symbol? #'x0))
+      (assert (symbol? #'x1))
+      (assert (eq? #'x0 #'x1)))]
+  [_ (assert #f)])
+
+(syntax-case (expand-typed-language '(: (lambda (4) 4) (lambda (x) 4))) (lambda)
+  [(lambda (x) 4) (assert (symbol? #'x))]
+  [_ (assert #f)])

@@ -64,10 +64,33 @@
   (define-type-syntax (one-of code)
     (syntax-case code ()
       [(_ t0 t1 t* ...) (make-one-of-type (map eval-type-expression #'(t0 t1 t* ...)))]
-      [(_ _) (syntax-error code "expected (one-of t0 t1 t* ...) but got")]))
+      [(_ _) (syntax-error code "expected (one-of type0 type1 type* ...) but got")]))
 
   (define-type-syntax (lambda code)
-    (syntax-error code "not implemented type syntax"))
+    (syntax-case code ()
+      [(_ (argument-type* ...) return-type)
+        (make-procedure-type
+          (map eval-type-expression #'(argument-type* ...))
+          (eval-type-expression #'return-type))]
+      [(_ _ ...) (syntax-error code "expected (lambda (type* ...) type) but got")]))
 
   (define-typed-syntax (lambda target-type code)
-    (syntax-error code "not implemented typed syntax")))
+    (syntax-case code ()
+      [(_ (arg* ...) body* ... body)
+        (begin
+          (unless (null? #'(body* ...)) todo)
+          (unless (procedure-type? target-type) (syntax-error code (format "expected ~a but got procedure in" (type->string target-type))))
+          (let ([n0 (length (procedure-type-argument-types target-type))]
+                [n1 (length #'(arg* ...))])
+            (unless (= n0 n1) (syntax-error (cadr (syntax->list code)) (format "expected ~r parameter~:p but got ~r parameter~:p in" n0 n1))))
+          (let loop ([args #'(arg* ...)])
+            (unless (null? args)
+              (unless (identifier? (car args)) (syntax-error (car args) "expected identifier but got"))
+              (cond [(memp (lambda (arg) (free-identifier=? (car args) arg)) (cdr args)) =>
+                      (lambda (args) (syntax-error (car args) "expected unique identifiers but found duplicate"))]
+                    [else (loop (cdr args))])))
+          (let-values ([(body-output state)
+                          (parameterize ([type-environment (fold-left (lambda (acc var var-type) `([,var . ,var-type] . ,acc)) (type-environment) #'(arg* ...) (procedure-type-argument-types target-type))])
+                            (expand-typed-expression (procedure-type-return-type target-type) #'body))])
+            (values #`(lambda (arg* ...) body* ... #,body-output) state)))]
+      [(_ _ ...) (syntax-error code "expected (lambda (id* ...) expr expr* ...) but got")])))
