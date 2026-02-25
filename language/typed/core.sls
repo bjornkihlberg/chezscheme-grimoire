@@ -50,6 +50,7 @@
     (define (type? t)
       (or (primitive-type? t)
           (one-of-type? t)
+          (procedure-type? t)
           (unification:var? t)))
 
     (define (make-one-of-type items)
