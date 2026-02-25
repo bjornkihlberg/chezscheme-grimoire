@@ -9,14 +9,20 @@
           local-type-state
           eval-type-expression
           expand-typed-expression
-          type>=)
+          type>=
+          type->string
+          make-one-of-type)
 
   (import (chezscheme)
           (prefix (unification) unification:)
           (dbg))
 
-  (meta module (primitive-type?
-                type?)
+  (meta module (type->string
+                primitive-type?
+                type?
+                make-one-of-type
+                one-of-type?
+                one-of-type-items)
     (define (primitive-type? t)
       (or (symbol? t)
           (number? t)
@@ -27,9 +33,39 @@
           (fxvector? t)
           (flvector? t)))
 
+    (define-record-type (one-of-type unsafe-make-one-of-type one-of-type?)
+      [fields items])
+
     (define (type? t)
       (or (primitive-type? t)
-          (unification:var? t))))
+          (one-of-type? t)
+          (unification:var? t)))
+
+    (define (make-one-of-type items)
+      (unless (list? items) (assertion-violationf 'make-one-of-type "expected (list? items) but got ~s" items))
+      (unless (and (pair? items) (pair? (cdr items))) (assertion-violationf 'make-one-of-type "expected (and (pair? items) (pair? (cdr items))) but got ~s" items))
+      (let loop ([acc '()] [items (fold-left (lambda (acc item) (if (one-of-type? item) (append (one-of-type-items item) acc) (cons item acc))) '() items)])
+        (if (null? items)
+            (unsafe-make-one-of-type acc)
+            (begin
+              (assert (not (one-of-type? (car items))))
+              (unless (type? (car items)) (assertion-violationf 'make-one-of-type "expected (type? item) but got ~s" (car items)))
+              (for-each (lambda (item) (when (equal? (car items) item) (warningf 'make-one-of-type "found duplicate alternative ~s" item))) (cdr items))
+              (loop (cons (car items) acc) (cdr items))))))
+
+    (define (type->string t)
+      (cond [(primitive-type? t) (format "~s" t)]
+            [(one-of-type? t)
+              (call-with-string-output-port
+                (lambda (textual-output-port)
+                  (put-string textual-output-port "(one-of")
+                  (for-each (lambda (t)
+                              (put-char textual-output-port #\space)
+                              (put-string textual-output-port (type->string t)))
+                            (one-of-type-items t))
+                  (put-char textual-output-port #\))))]
+            [(unification:var? t) (format "~s" t)]
+            [else todo])))
 
   (meta define typed-expander)
 
@@ -68,7 +104,18 @@
               local-type-state)))))
 
   (meta define (type>= t0 t1)
-    (cond [else (unification:unify t0 t1 (local-type-state))]))
+    (cond [(and (one-of-type? t0) (one-of-type? t1))
+            (let loop ([t1s (one-of-type-items t1)])
+              (cond [(null? t1s) (local-type-state)]
+                    [(type>= t0 (car t1s)) =>
+                      (lambda (state) (parameterize ([local-type-state state])
+                                        (loop (cdr t1s))))]
+                    [else #f]))]
+          [(one-of-type? t0)
+            (let loop ([t0s (one-of-type-items t0)])
+              (and (pair? t0s) (or (type>= (car t0s) t1) (loop (cdr t0s)))))]
+          [(one-of-type? t1) #f]
+          [else (unification:unify t0 t1 (local-type-state))]))
 
   (meta define (eval-type-expression code)
     (define lookup (or (rho) (syntax-error code "rho missing for code")))
@@ -101,7 +148,10 @@
               (cond [(assp (lambda (var) (free-identifier=? code var)) (type-environment)) =>
                       (lambda (var/var-type)
                         (cond [(type>= target-type (cdr var/var-type)) => (lambda (state) (values code state))]
-                              [else (syntax-error code (format "expected ~s but got ~s in local variable" target-type (unification:walk (cdr var/var-type) (local-type-state))))]))]
+                              [else (syntax-error code
+                                                  (format "expected ~a but got ~a in local variable"
+                                                    (type->string target-type)
+                                                    (type->string (unification:walk (cdr var/var-type) (local-type-state)))))]))]
                     [(lookup code #'type-environment) =>
                       (lambda (var-type) todo)]
                     [else (syntax-error code "untyped identifier")])
@@ -110,7 +160,7 @@
                     (cond [(type>= target-type e) => (lambda (state) (values code state))]
                           [else (syntax-violation
                                   "type check"
-                                  (format "expected ~s but got" target-type)
+                                  (format "expected ~a but got" (type->string target-type))
                                   code)])
                     (syntax-error code "unknown literal"))))])))
 

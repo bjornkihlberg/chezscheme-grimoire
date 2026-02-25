@@ -4,6 +4,7 @@
   (export :
           define-typed-syntax
           let
+          one-of
           lambda)
 
   (import (chezscheme)
@@ -19,7 +20,7 @@
                   (lambda (state)
                     (parameterize ([local-type-state state])
                       (expand-typed-expression type #'expr)))]
-                [else (syntax-error code (format "expected ~s but got ~s in" target-type type))]))]))
+                [else (syntax-error code (format "expected ~a but got ~a in" (type->string target-type) (type->string type)))]))]))
 
   (define-typed-syntax (let target-type code)
     (syntax-case code ()
@@ -58,8 +59,15 @@
                       state))))]
       [(_ ...) (syntax-error code "expected (let ([id* expr*] ...) expr expr* ...) but got")]))
 
+  (meta define one-of)
+
+  (define-type-syntax (one-of code)
+    (syntax-case code ()
+      [(_ t0 t1 t* ...) (make-one-of-type (map eval-type-expression #'(t0 t1 t* ...)))]
+      [(_ _) (syntax-error code "expected (one-of t0 t1 t* ...) but got")]))
+
   (define-type-syntax (lambda code)
-    (syntax-error code "not implemented"))
+    (syntax-error code "not implemented type syntax"))
 
   (define-typed-syntax (lambda target-type code)
-    (syntax-error code "not implemented")))
+    (syntax-error code "not implemented typed syntax")))

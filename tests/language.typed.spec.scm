@@ -24,8 +24,9 @@
                   (assert (not (syntax-violation-subform e)))
                   (unless (equal? (condition-message e) msg)
                     (syntax-error #'msg (format "got ~s but expected" (condition-message e))))
-                  (assert (equal? (syntax->datum (syntax-violation-form e))
-                                  irritant))]
+                  (let ([datum (syntax->datum (syntax-violation-form e))])
+                    (unless (equal? datum irritant)
+                      (syntax-error #'irritant (format "got ~s but expected" datum))))]
                 [else (raise e)])
         (expand-typed-language 'expression)
         (assert #f))]))
@@ -93,3 +94,18 @@
       (assert (eq? #'x0 #'x1))
       (assert (eq? #'y0 #'y1)))]
   [_ (assert #f)])
+
+(assert (equal? (expand-typed-language '(: (one-of 2 3) 3)) 3))
+
+(assert (equal? (expand-typed-language '(: (one-of (one-of 2 4) 3) 4)) 4))
+
+(expect-type-error "expected (one-of 8 9 1) but got" 5
+  (: (one-of 8 9 1) 5))
+
+(assert (equal? (expand-typed-language '(: (one-of 2 3 7 9) (: (one-of 3 2) 3))) 3))
+
+(expect-type-error "expected (one-of 8 9 1) but got (one-of 8 1 5 9) in" '(: (one-of 8 1 5 9) 5)
+  (: (one-of 8 9 1) (: (one-of 8 1 5 9) 5)))
+
+(expect-type-error "expected 5 but got (one-of 8 1 5 9) in" '(: (one-of 8 1 5 9) 5)
+  (: 5 (: (one-of 8 1 5 9) 5)))
