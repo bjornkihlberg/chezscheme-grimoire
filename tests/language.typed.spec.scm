@@ -34,6 +34,18 @@
 (expect-type-error "expected 3 but got" 2
   (: 3 2))
 
+(expect-type-error "expected '() but got" 2
+  (: '() 2))
+
+(expect-type-error "expected 3 but got null literal" ''()
+  (: 3 '()))
+
+(expect-type-error "expected 'x but got" 2
+  (: 'x 2))
+
+(expect-type-error "expected 3 but got symbol literal" ''x
+  (: 3 'x))
+
 (assert (equal? (expand-typed-language
                   '(let ()
                     (define-syntax x (make-compile-time-value 1337))
@@ -159,7 +171,7 @@
   (: (lambda ((lambda (4) 5)) 6) (lambda (f) (f 3))))
 
 (expect-type-error "expected (lambda (3) 6) but got" 4
-  (: (lambda ((lambda (4) 5)) 6) (lambda (f) (4 3))))
+  (: 6 (4 3)))
 
 (syntax-case (expand-typed-language '(: (lambda ((lambda ((one-of 7 4)) 5)) (one-of 7 9 5 8)) (lambda (f) (f 4)))) (lambda)
   [(lambda (f0) (f1 4))
@@ -184,5 +196,5 @@
       (assert (eq? #'x0 #'x1)))]
   [_ (assert #f)])
 
-(expect-type-error "expected procedure but got 1 in local variable" 'x
+(expect-type-error "expected procedure but got 1 in variable" 'x
   (: (lambda (1) 2) (lambda (x) (x 7))))

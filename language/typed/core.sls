@@ -43,7 +43,8 @@
                 procedure-type-argument-types
                 procedure-type-return-type)
     (define (primitive-type? t)
-      (or (symbol? t)
+      (or (null? t)
+          (symbol? t)
           (number? t)
           (boolean? t)
           (string? t)
@@ -87,7 +88,9 @@
         [(t) (type->string t (local-type-state))]
         [(t state)
           (let type->string ([t t])
-            (cond [(primitive-type? t) (format "~s" t)]
+            (cond [(null? t) "'()"]
+                  [(symbol? t) (format "'~s" t)]
+                  [(primitive-type? t) (format "~s" t)]
                   [(one-of-type? t)
                     (call-with-string-output-port
                       (lambda (textual-output-port)
@@ -180,8 +183,8 @@
   (meta define (eval-type-expression code)
     (define lookup (or (rho) (syntax-error code "rho missing for code")))
     (syntax-case code (quote)
-      [()                   todo]
-      ['e (identifier? #'e) todo]
+      ['() '()]
+      ['e (identifier? #'e) (datum e)]
       [(e e* ... . es)
         (cond [(and (identifier? #'e) (lookup #'e #'type-expander)) =>
                   (lambda (m) (m code))]
@@ -199,12 +202,18 @@
                     [type>= (syntax-rules () [(_ t0 t1 s) (type>= t0 t1 s)])])
         (let expand-typed-expression ([target-type target-type] [code code] [state (local-type-state)])
           (syntax-case code (quote)
-            ['() todo]
+            ['()
+              (cond [(type>= target-type '() state) => (lambda (state) (values code state))]
+                    [else (syntax-error code (format "expected ~a but got null literal" (type->string target-type state)))])]
 
-            ['e (identifier? #'e) todo]
+            ['e (identifier? #'e)
+              (cond [(type>= target-type (datum e) state) => (lambda (state) (values code state))]
+                    [else (syntax-error code (format "expected ~a but got symbol literal" (type->string target-type state)))])]
 
             [(e e* ... . es)
-              (cond [(and (identifier? #'e) (lookup-type-environment #'e)) =>
+              (cond [(and (identifier? #'e)
+                          (or (lookup-type-environment #'e)
+                              (lookup #'e #'type-environment))) =>
                       (lambda (t)
                         (unless (null? (datum es)) (syntax-error code "invalid application expression"))
                         (cond [(unification:var? t) todo]
@@ -223,9 +232,7 @@
                                                         (cdr arg-types)
                                                         state)))))]
                                       [else (syntax-error code (format "expected ~a but got ~a in" (type->string target-type state) (type->string (procedure-type-return-type t) state)))])]
-                              [else (syntax-error #'e (format "expected procedure but got ~a in local variable" (type->string t state)))]))]
-
-                    [(and (identifier? #'e) (lookup #'e #'type-environment)) todo]
+                              [else (syntax-error #'e (format "expected procedure but got ~a in variable" (type->string t state)))]))]
 
                     [(and (identifier? #'e) (lookup #'e #'typed-expander)) =>
                       (lambda (m) (parameterize ([local-type-state state]) (m target-type code)))]
@@ -260,10 +267,7 @@
                   (let ([e (syntax->datum code)])
                     (if (primitive-type? e)
                         (cond [(type>= target-type e state) => (lambda (state) (values code state))]
-                              [else (syntax-violation
-                                      "type check"
-                                      (format "expected ~a but got" (type->string target-type state))
-                                      code)])
+                              [else (syntax-error code (format "expected ~a but got" (type->string target-type state)))])
                         (syntax-error code "unknown literal"))))])))))
 
   (define-syntax (: code)
