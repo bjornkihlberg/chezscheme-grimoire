@@ -6,7 +6,7 @@
   (import (chezscheme)
           (dbg))
 
-  (export make-var var?)
+  (export make-var var? var-name)
   (define-record-type var
     [fields name]
     [protocol (lambda (new)
