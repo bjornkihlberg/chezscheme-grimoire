@@ -142,3 +142,47 @@
 (syntax-case (expand-typed-language '(: (lambda (4) 4) (lambda (x) 4))) (lambda)
   [(lambda (x) 4) (assert (symbol? #'x))]
   [_ (assert #f)])
+
+(expect-type-error "procedure is defined for one argument but were applied on three arguments in" 'f
+  (: (lambda ((lambda (4) 5)) 6) (lambda (f) (f 4 5 6))))
+
+(expect-type-error "expected three parameters but got two parameters in" '(x y)
+  (: 5 ((lambda (x y) y) 4 5 6)))
+
+(expect-type-error "expected 6 but got (one-of 5 6) in" '(f 4)
+  (: (lambda ((lambda ((one-of 4 7)) (one-of 5 6))) 6) (lambda (f) (f 4))))
+
+(expect-type-error "expected (lambda (4) 6) but got (lambda (4) 5) in local variable" 'f
+  (: (lambda ((lambda (4) 5)) (lambda (4) 6)) (lambda (f) f)))
+
+(expect-type-error "expected 6 but got 5 in" '(f 3)
+  (: (lambda ((lambda (4) 5)) 6) (lambda (f) (f 3))))
+
+(expect-type-error "expected (lambda (3) 6) but got" 4
+  (: (lambda ((lambda (4) 5)) 6) (lambda (f) (4 3))))
+
+(syntax-case (expand-typed-language '(: (lambda ((lambda ((one-of 7 4)) 5)) (one-of 7 9 5 8)) (lambda (f) (f 4)))) (lambda)
+  [(lambda (f0) (f1 4))
+    (begin
+      (assert (symbol? #'f0))
+      (assert (symbol? #'f1))
+      (assert (eq? #'f0 #'f1)))]
+  [_ (assert #f)])
+
+(expect-type-error "expected 7 but got" 4
+  (: 7 ((lambda (x) 4) 6)))
+
+(expect-type-error "expected 7 but got 6 in local variable" 'x
+  (: 7 ((lambda (x) x) 6)))
+
+(syntax-case (expand-typed-language '(: (one-of 7 9) ((lambda (x y) x) 9 5))) (let)
+  [(let ([x0 9] [y 5]) x1)
+    (begin
+      (assert (symbol? #'x0))
+      (assert (symbol? #'x1))
+      (assert (symbol? #'y))
+      (assert (eq? #'x0 #'x1)))]
+  [_ (assert #f)])
+
+(expect-type-error "expected procedure but got 1 in local variable" 'x
+  (: (lambda (1) 2) (lambda (x) (x 7))))

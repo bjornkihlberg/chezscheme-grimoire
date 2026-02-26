@@ -21,6 +21,17 @@
           (prefix (unification) unification:)
           (dbg))
 
+  (meta define local-type-state
+    (make-parameter
+      (unification:make-state)
+      (lambda (local-type-state)
+        (if (unification:state? local-type-state)
+            local-type-state
+            (assertion-violationf
+              'local-type-state
+              "expected (unification:state? local-type-state) but got ~s"
+              local-type-state)))))
+
   (meta module (type->string
                 primitive-type?
                 type?
@@ -71,19 +82,41 @@
       (for-each (lambda (argument-type) (unless (type? argument-type) (assertion-violationf 'make-procedure-type "expected (type? argument-type) but got ~s" argument-type))) argument-types)
       (unsafe-make-procedure-type argument-types return-type))
 
-    (define (type->string t)
-      (cond [(primitive-type? t) (format "~s" t)]
-            [(one-of-type? t)
-              (call-with-string-output-port
-                (lambda (textual-output-port)
-                  (put-string textual-output-port "(one-of")
-                  (for-each (lambda (t)
-                              (put-char textual-output-port #\space)
-                              (put-string textual-output-port (type->string t)))
-                            (one-of-type-items t))
-                  (put-char textual-output-port #\))))]
-            [(unification:var? t) (format "~s" t)]
-            [else todo])))
+    (define type->string
+      (case-lambda
+        [(t) (type->string t (local-type-state))]
+        [(t state)
+          (let type->string ([t t])
+            (cond [(primitive-type? t) (format "~s" t)]
+                  [(one-of-type? t)
+                    (call-with-string-output-port
+                      (lambda (textual-output-port)
+                        (put-string textual-output-port "(one-of")
+                        (for-each (lambda (t)
+                                    (put-char textual-output-port #\space)
+                                    (put-string textual-output-port (type->string t)))
+                                  (one-of-type-items t))
+                        (put-char textual-output-port #\))))]
+                  [(unification:var? t)
+                    (let ([t (unification:walk t state)])
+                      (if (unification:var? t)
+                          (unification:var-name t)
+                          (type->string t)))]
+                  [(procedure-type? t)
+                    (call-with-string-output-port
+                      (lambda (textual-output-port)
+                        (put-string textual-output-port "(lambda (")
+                        (let ([arg-types (procedure-type-argument-types t)])
+                          (when (pair? arg-types)
+                            (put-string textual-output-port (type->string (car arg-types)))
+                            (for-each (lambda (t)
+                                        (put-char textual-output-port #\space)
+                                        (put-string textual-output-port (type->string t)))
+                                      (cdr arg-types))))
+                        (put-string textual-output-port ") ")
+                        (put-string textual-output-port (type->string (procedure-type-return-type t)))
+                        (put-char textual-output-port #\))))]
+                  [else (assertion-violationf 'type->string "not defined for type ~s" t)]))])))
 
   (meta define typed-expander)
 
@@ -99,6 +132,11 @@
               "expected association list of id/type but got ~s"
               type-environment)))))
 
+  (meta define (lookup-type-environment id)
+    (unless (identifier? id) (assertion-violationf 'lookup-type-environment "expected (identifier? id) but got ~s" id))
+    (cond [(assp (lambda (x) (free-identifier=? id x)) (type-environment)) => cdr]
+          [else #f]))
+
   (meta define rho
     (make-parameter
       #f
@@ -110,30 +148,34 @@
               "expected #f or procedure with arity mask #b110 but got ~s"
               rho)))))
 
-  (meta define local-type-state
-    (make-parameter
-      (unification:make-state)
-      (lambda (local-type-state)
-        (if (unification:state? local-type-state)
-            local-type-state
-            (assertion-violationf
-              'local-type-state
-              "expected (unification:state? local-type-state) but got ~s"
-              local-type-state)))))
-
-  (meta define (type>= t0 t1)
-    (cond [(and (one-of-type? t0) (one-of-type? t1))
-            (let loop ([t1s (one-of-type-items t1)])
-              (cond [(null? t1s) (local-type-state)]
-                    [(type>= t0 (car t1s)) =>
-                      (lambda (state) (parameterize ([local-type-state state])
-                                        (loop (cdr t1s))))]
-                    [else #f]))]
-          [(one-of-type? t0)
-            (let loop ([t0s (one-of-type-items t0)])
-              (and (pair? t0s) (or (type>= (car t0s) t1) (loop (cdr t0s)))))]
-          [(one-of-type? t1) #f]
-          [else (unification:unify t0 t1 (local-type-state))]))
+  (meta define type>=
+    (case-lambda
+      [(t0 t1) (type>= t0 t1 (local-type-state))]
+      [(t0 t1 state)
+        (let type>= ([t0 t0] [t1 t1] [state state])
+          (cond [(and (one-of-type? t0) (one-of-type? t1))
+                  (let loop ([t1s (one-of-type-items t1)] [state state])
+                    (cond [(null? t1s) state]
+                          [(type>= t0 (car t1s) state) =>
+                            (lambda (state) (loop (cdr t1s) state))]
+                          [else #f]))]
+                [(one-of-type? t0)
+                  (let loop ([t0s (one-of-type-items t0)])
+                    (and (pair? t0s) (or (type>= (car t0s) t1 state) (loop (cdr t0s)))))]
+                [(one-of-type? t1) #f]
+                [(and (procedure-type? t0) (procedure-type? t1))
+                  (and (= (length (procedure-type-argument-types t0))
+                          (length (procedure-type-argument-types t1)))
+                    (let loop  ([state (type>= (procedure-type-return-type t0) (procedure-type-return-type t1) state)]
+                                [t0-args (procedure-type-argument-types t0)]
+                                [t1-args (procedure-type-argument-types t1)])
+                      (if (null? t0-args)
+                          state
+                          (and state
+                            (loop (type>= (car t1-args) (car t0-args) state)
+                                  (cdr t0-args)
+                                  (cdr t1-args))))))]
+                [else (unification:unify t0 t1 state)]))]))
 
   (meta define (eval-type-expression code)
     (define lookup (or (rho) (syntax-error code "rho missing for code")))
@@ -153,34 +195,76 @@
 
   (meta define (expand-typed-expression target-type code)
     (let ([lookup (or (rho) (syntax-error code "rho missing for code"))])
-      (syntax-case code (quote :)
-        [()                   todo]
-        ['e (identifier? #'e) todo]
-        [(e e* ... . es)
-          (cond [(and (identifier? #'e) (lookup #'e #'typed-expander)) =>
-                  (lambda (m) (m target-type code))]
-                [else todo])]
-        [#(e* ...)            todo]
-        [_
-          (if (identifier? code)
-              (cond [(assp (lambda (var) (free-identifier=? code var)) (type-environment)) =>
-                      (lambda (var/var-type)
-                        (cond [(type>= target-type (cdr var/var-type)) => (lambda (state) (values code state))]
-                              [else (syntax-error code
-                                                  (format "expected ~a but got ~a in local variable"
-                                                    (type->string target-type)
-                                                    (type->string (unification:walk (cdr var/var-type) (local-type-state)))))]))]
-                    [(lookup code #'type-environment) =>
-                      (lambda (var-type) todo)]
-                    [else (syntax-error code "untyped identifier")])
-              (let ([e (syntax->datum code)])
-                (if (primitive-type? e)
-                    (cond [(type>= target-type e) => (lambda (state) (values code state))]
-                          [else (syntax-violation
-                                  "type check"
-                                  (format "expected ~a but got" (type->string target-type))
-                                  code)])
-                    (syntax-error code "unknown literal"))))])))
+      (let-syntax  ([type->string (syntax-rules () [(_ t s) (type->string t s)])]
+                    [type>= (syntax-rules () [(_ t0 t1 s) (type>= t0 t1 s)])])
+        (let expand-typed-expression ([target-type target-type] [code code] [state (local-type-state)])
+          (syntax-case code (quote)
+            ['() todo]
+
+            ['e (identifier? #'e) todo]
+
+            [(e e* ... . es)
+              (cond [(and (identifier? #'e) (lookup-type-environment #'e)) =>
+                      (lambda (t)
+                        (unless (null? (datum es)) (syntax-error code "invalid application expression"))
+                        (cond [(unification:var? t) todo]
+                              [(procedure-type? t)
+                                (let ([n0 (length (procedure-type-argument-types t))]
+                                      [n1 (length #'(e* ...))])
+                                  (unless (= n0 n1) (syntax-error #'e (format "procedure is defined for ~r argument~:p but were applied on ~r argument~:p in" n0 n1))))
+                                (cond [(type>= target-type (procedure-type-return-type t) state) =>
+                                        (lambda (state)
+                                          (let loop ([arg-outputs '()] [arg-inputs #'(e* ...)] [arg-types (procedure-type-argument-types t)] [state state])
+                                            (if (null? arg-inputs)
+                                                (values #`(e #,@(reverse arg-outputs)) state)
+                                                (let-values ([(arg-output state) (expand-typed-expression (car arg-types) (car arg-inputs) state)])
+                                                  (loop (cons arg-output arg-outputs)
+                                                        (cdr arg-inputs)
+                                                        (cdr arg-types)
+                                                        state)))))]
+                                      [else (syntax-error code (format "expected ~a but got ~a in" (type->string target-type state) (type->string (procedure-type-return-type t) state)))])]
+                              [else (syntax-error #'e (format "expected procedure but got ~a in local variable" (type->string t state)))]))]
+
+                    [(and (identifier? #'e) (lookup #'e #'type-environment)) todo]
+
+                    [(and (identifier? #'e) (lookup #'e #'typed-expander)) =>
+                      (lambda (m) (parameterize ([local-type-state state]) (m target-type code)))]
+
+                    [else (unless (null? (datum es)) (syntax-error code "invalid application expression"))
+                          (let loop ([output-args '()] [arg-types '()] [i 0] [input-args #'(e* ...)] [state state])
+                            (if (null? input-args)
+                                (let-values ([(output-proc state) (expand-typed-expression (make-procedure-type (reverse arg-types) target-type) #'e state)])
+                                  (values #`(#,output-proc #,@(reverse output-args)) state))
+                                (let ([arg-type (unification:make-var (format "arg-~s" i))])
+                                  (let-values ([(output-arg state) (expand-typed-expression arg-type (car input-args) state)])
+                                    (loop (cons output-arg output-args)
+                                          (cons arg-type arg-types)
+                                          (add1 i)
+                                          (cdr input-args)
+                                          state)))))])]
+
+            [#(e* ...) todo]
+
+            [_
+              (if (identifier? code)
+                  (cond [(assp (lambda (var) (free-identifier=? code var)) (type-environment)) =>
+                          (lambda (var/var-type)
+                            (cond [(type>= target-type (cdr var/var-type) state) => (lambda (state) (values code state))]
+                                  [else (syntax-error code
+                                                      (format "expected ~a but got ~a in local variable"
+                                                        (type->string target-type state)
+                                                        (type->string (cdr var/var-type) state)))]))]
+                        [(lookup code #'type-environment) =>
+                          (lambda (var-type) todo)]
+                        [else (syntax-error code "untyped identifier")])
+                  (let ([e (syntax->datum code)])
+                    (if (primitive-type? e)
+                        (cond [(type>= target-type e state) => (lambda (state) (values code state))]
+                              [else (syntax-violation
+                                      "type check"
+                                      (format "expected ~a but got" (type->string target-type state))
+                                      code)])
+                        (syntax-error code "unknown literal"))))])))))
 
   (define-syntax (: code)
     (lambda (lookup)
