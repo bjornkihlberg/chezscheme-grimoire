@@ -116,8 +116,10 @@
   (define (%app obj env state)
     todo)
 
-  (define (%var obj env state)
-    todo)
+  (define (%var obj value #:env #:state)
+    (contract (type? value) value)
+    (contract (or (identifier? obj) (symbol? obj)) obj)
+    value)
 
   (define (%vec obj env state)
     todo)

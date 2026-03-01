@@ -26,3 +26,7 @@
 (assert (not (core:type>= the-type-exact-number (core:compile-type-expression 4.0))))
 (assert (core:type>= the-type-exact-number the-type-exact-number))
 (assert (core:type>= the-type-exact-number (core:compile-type-expression 4)))
+
+(let ([type (core:compile-type-expression 'exact-number `([exact-number . ,the-type-exact-number]))])
+  (assert (core:type>= type the-type-exact-number))
+  (assert (core:type>= the-type-exact-number type)))
