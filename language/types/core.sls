@@ -19,7 +19,8 @@
     [parent type]
     [fields value])
 
-  (export super-type?
+  (export (rename [make-super-type super-type])
+          super-type?
           super-type-identifier
           super-type-gte
           super-type-lte)
@@ -100,8 +101,17 @@
   (define (%vec obj env state)
     todo)
 
-  (define (%lit obj env state)
-    todo)
+  (define (%lit obj #:env #:state)
+    (let ([x (syntax->datum obj)])
+      (if (or (number? x)
+              (boolean? x)
+              (string? x)
+              (char? x)
+              (bytevector? x)
+              (fxvector? x)
+              (flvector? x))
+          (make-base-type x)
+          (syntax-error obj "unknown literal"))))
 
   (export compile-type-expression)
 
@@ -117,6 +127,11 @@
           %var
           %vec
           %lit)]))
+
+  (record-type-equal-procedure (record-type-descriptor base-type)
+    (lambda (a b e?)
+      (e? (base-type-value a)
+          (base-type-value b))))
 
   (record-type-equal-procedure (record-type-descriptor nominal-type)
     (lambda (a b e?)
