@@ -8,6 +8,12 @@
           (prefix (language utilities) utilities:)
           (dbg))
 
+  (define-syntax contract
+    (syntax-rules ()
+      [(m expr value) (= (optimize-level) 0)
+        (unless expr (syntax-violation 'm (format "expected ~s but got ~s in" 'expr value) #'value))]
+      [(_ _ _) (begin)]))
+
   (export type?)
 
   (define-record-type type)
@@ -27,7 +33,14 @@
 
   (define-record-type super-type
     [parent type]
-    [fields identifier gte lte])
+    [fields identifier gte lte]
+    [protocol (lambda (new)
+                (rec make
+                  (case-lambda
+                    [(identifier gte) (make identifier gte #f)]
+                    [(identifier gte lte)
+                      (contract (symbol? identifier) identifier)
+                      ((new) identifier gte lte)])))])
 
   (export procedure-type?
           procedure-type-required-effects
@@ -82,7 +95,13 @@
                 [(forall-type? t1) todo]
                 [(case-procedure-type? t0) todo]
                 [(procedure-type? t0) todo]
-                [(super-type? t0) todo]
+                [(super-type? t0)
+                  (if (super-type? t1)
+                      (if (eq? (super-type-identifier t0) (super-type-identifier t1))
+                          state
+                          (cond [(super-type-lte t1) => (lambda (lte) todo)]
+                                [else todo]))
+                      ((super-type-gte t0) t1))]
                 [(case-procedure-type? t0) todo]
                 [else (and (equal? t0 t1) state)]))]))
 
