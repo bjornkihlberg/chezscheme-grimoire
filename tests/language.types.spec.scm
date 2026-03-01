@@ -19,3 +19,10 @@
 (assert (core:type>= the-type-number the-type-number))
 (assert (not (core:type>= (core:compile-type-expression 4) the-type-number)))
 (assert (core:type>= the-type-number (core:compile-type-expression 4)))
+
+(assert (core:type>= the-type-number (core:compile-type-expression 4.0)))
+(assert (core:type>= the-type-number the-type-exact-number))
+(assert (not (core:type>= the-type-exact-number the-type-number)))
+(assert (not (core:type>= the-type-exact-number (core:compile-type-expression 4.0))))
+(assert (core:type>= the-type-exact-number the-type-exact-number))
+(assert (core:type>= the-type-exact-number (core:compile-type-expression 4)))

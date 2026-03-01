@@ -28,19 +28,24 @@
   (export (rename [make-super-type super-type])
           super-type?
           super-type-identifier
+          super-type-parameters
           super-type-gte
           super-type-lte)
 
   (define-record-type super-type
     [parent type]
-    [fields identifier gte lte]
+    [fields identifier parameters gte lte]
     [protocol (lambda (new)
                 (rec make
                   (case-lambda
-                    [(identifier gte) (make identifier gte #f)]
-                    [(identifier gte lte)
+                    [(identifier parameters gte) (make identifier parameters gte #f)]
+                    [(identifier parameters gte lte)
                       (contract (symbol? identifier) identifier)
-                      ((new) identifier gte lte)])))])
+                      (contract (procedure? gte) gte)
+                      (contract (= (procedure-arity-mask gte) #b100) (procedure-arity-mask gte))
+                      (when lte (contract (procedure? lte) lte)
+                                (contract (= (procedure-arity-mask lte) #b100) (procedure-arity-mask lte)))
+                      ((new) identifier parameters gte lte)])))])
 
   (export procedure-type?
           procedure-type-required-effects
@@ -96,12 +101,9 @@
                 [(case-procedure-type? t0) todo]
                 [(procedure-type? t0) todo]
                 [(super-type? t0)
-                  (if (super-type? t1)
-                      (if (eq? (super-type-identifier t0) (super-type-identifier t1))
-                          state
-                          (cond [(super-type-lte t1) => (lambda (lte) todo)]
-                                [else todo]))
-                      ((super-type-gte t0) t1))]
+                  (cond [(and (super-type? t1) (super-type-lte t1)) =>
+                          (lambda (lte?) (lte? t0 state))]
+                        [else ((super-type-gte t0) t1 state)])]
                 [(case-procedure-type? t0) todo]
                 [else (and (equal? t0 t1) state)]))]))
 
