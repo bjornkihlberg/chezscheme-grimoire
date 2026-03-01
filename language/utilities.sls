@@ -17,9 +17,10 @@
 
   (export lookup)
   (define (lookup id env)
-    (unless (identifier? id) (assertion-violationf 'lookup "expected (identifier? id) but got ~s" id))
+    (unless (or (identifier? id) (symbol? id)) (assertion-violationf 'lookup "expected (or (identifier? id) (symbol? id)) but got ~s" id))
     (unless (list? env) (assertion-violationf 'lookup "expected (list? env) but got ~s" env))
-    (cond [(assp (lambda (x) (free-identifier=? id x)) env) => cdr]
+    (cond [(and (symbol? id) (assq id env)) => cdr]
+          [(and (identifier? id) (assp (lambda (x) (free-identifier=? id x)) env)) => cdr]
           [else #f]))
 
   (export make-expander expander? expander-macro)
@@ -36,11 +37,11 @@
       [() (%null obj env state)]
       [#(_ ...) (%vec obj env state)]
       [_
-        (if (identifier? obj)
+        (if (or (identifier? obj) (symbol? obj))
             (cond [(lookup obj env) =>
-                    (lambda (m)
-                      (if (expander? m)
-                          ((expander-macro m) obj env state)
-                          (%var obj env state)))]
+                    (lambda (value)
+                      (if (expander? value)
+                          ((expander-macro value) obj env state)
+                          (%var obj value env state)))]
                   [else (syntax-error obj "unbound identifier")])
             (%lit obj env state))])))
