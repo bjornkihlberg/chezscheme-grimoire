@@ -3,7 +3,8 @@
 (library (language utilities)
   (export)
 
-  (import (except (chezscheme) compile))
+  (import (except (chezscheme) compile)
+          (dbg))
 
   (export ensure-unique-identifiers)
   (define (ensure-unique-identifiers ids)
@@ -17,31 +18,37 @@
 
   (export lookup)
   (define (lookup id env)
-    (unless (or (identifier? id) (symbol? id)) (assertion-violationf 'lookup "expected (or (identifier? id) (symbol? id)) but got ~s" id))
     (unless (list? env) (assertion-violationf 'lookup "expected (list? env) but got ~s" env))
-    (cond [(and (symbol? id) (assq id env)) => cdr]
-          [(and (identifier? id) (assp (lambda (x) (free-identifier=? id x)) env)) => cdr]
-          [else #f]))
+    (and (identifier? id) (assp (lambda (x) (free-identifier=? id x)) env)))
 
   (export make-expander expander? expander-macro)
   (define-record-type expander
-    [fields macro])
+    [fields macro]
+    [protocol (lambda (new)
+                (lambda (macro)
+                  (contract (procedure? macro) macro)
+                  (contract (= (procedure-arity-mask macro) #b1000)
+                            (procedure-arity-mask macro))
+                  (new macro)))])
 
   (export compile)
-  (define (compile obj env state %null %app %var %vec %lit)
+  (define (compile obj env local-env %null %app %var %vec %lit)
     (syntax-case obj ()
       [(e e* ... . es)
-        (cond [(and (identifier? #'e) (let ([m (lookup #'e env)]) (and (expander? m) m))) =>
-                (lambda (m) ((expander-macro m) obj env state))]
-              [else (%app obj env state)])]
-      [() (%null obj env state)]
-      [#(_ ...) (%vec obj env state)]
+        (cond [(let ([m (lookup #'e env)]) (and (expander? (cdr m)) (cdr m))) =>
+                (lambda (m) ((expander-macro m) obj env local-env))]
+              [else (%app obj env local-env)])]
+      [() (%null obj env local-env)]
+      [#(_ ...) (%vec obj env local-env)]
       [_
-        (if (or (identifier? obj) (symbol? obj))
-            (cond [(lookup obj env) =>
-                    (lambda (value)
-                      (if (expander? value)
-                          ((expander-macro value) obj env state)
-                          (%var obj value env state)))]
+        (if (identifier? obj)
+            (cond [(lookup obj local-env) =>
+                    (lambda (obj/value) (%var obj (cdr obj/value) env local-env))]
+                  [(lookup obj env) =>
+                    (lambda (obj/value)
+                      (let ([value (cdr obj/value)])
+                        (if (expander? value)
+                            ((expander-macro value) obj env local-env)
+                            (%var obj value env local-env))))]
                   [else (syntax-error obj "unbound identifier")])
-            (%lit obj env state))])))
+            (%lit obj env local-env))])))

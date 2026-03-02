@@ -33,9 +33,11 @@
                   (let ([lte (cond [(assq 'lte kwargs) => cdr] [else #f])]
                         [parameter (cond [(assq 'parameter kwargs) => cdr] [else #f])])
                     (contract (procedure? gte) gte)
-                    (contract (= (procedure-arity-mask gte) #b100) (procedure-arity-mask gte))
+                    (contract (= (procedure-arity-mask gte) #b100)
+                              (procedure-arity-mask gte))
                     (when lte (contract (procedure? lte) lte)
-                              (contract (= (procedure-arity-mask lte) #b100) (procedure-arity-mask lte)))
+                              (contract (= (procedure-arity-mask lte) #b100)
+                                        (procedure-arity-mask lte)))
                     ((new) parameter gte lte))))])
 
   (export procedure-type?
@@ -70,14 +72,26 @@
     [parent type]
     [fields identifier])
 
-  (export forall-type?
+  (export (rename [make-forall-type forall-type])
+          forall-type?
           forall-type-body/nominals-constructor
           forall-type-body/variables-constructor)
 
   (define-record-type forall-type
     [parent type]
     [fields body/nominals-constructor
-            body/variables-constructor])
+            body/variables-constructor]
+    [protocol (lambda (new)
+                (lambda (body/nominals-constructor body/variables-constructor)
+                  (contract (procedure? body/nominals-constructor)
+                            body/nominals-constructor)
+                  (contract (= (procedure-arity-mask body/nominals-constructor) #b1)
+                            (procedure-arity-mask body/nominals-constructor))
+                  (contract (procedure? body/variables-constructor)
+                            body/variables-constructor)
+                  (contract (= (procedure-arity-mask body/variables-constructor) #b1)
+                            (procedure-arity-mask body/variables-constructor))
+                  ((new) body/nominals-constructor body/variables-constructor)))])
 
   (export type>=)
 
@@ -86,8 +100,8 @@
       [(t0 t1) (type>= t0 t1 (unification:make-state))]
       [(t0 t1 state)
         (let type>= ([t0 t0] [t1 t1] [state state])
-          (cond [(unification:var? t0) todo]
-                [(unification:var? t1) todo]
+          (cond [(unification:var? t0) (unification:unify t0 t1 state)]
+                [(unification:var? t1) (unification:unify t0 t1 state)]
                 [(forall-type? t0) todo]
                 [(forall-type? t1) todo]
                 [(case-procedure-type? t0) todo]

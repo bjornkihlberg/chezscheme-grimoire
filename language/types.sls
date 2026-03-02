@@ -2,6 +2,7 @@
 
 (library (language types)
   (export compile-type-expression
+          base-environment
           the-type-void
           the-type-number
           the-type-exact-number)
@@ -9,7 +10,18 @@
   (import (chezscheme)
           (prefix (language types core) core:)
           (prefix (language utilities) utilities:)
+          (prefix (unification) unification:)
           (dbg))
+
+  (define-syntax ->
+    (syntax-rules ()
+      [(_ (var) body* ... body) (lambda (var) body* ... body)]
+      [(_ (var var+ ...) body* ... body) (-> (var) (-> (var+ ...) body* ... body))]))
+
+  (define (lookup id env)
+    (contract (list? env) env)
+    (cond [(and (identifier? id) (assp (lambda (x) (free-identifier=? x id)) env)) => cdr]
+          [else #f]))
 
   (define the-type-number
     (core:super-type
@@ -35,20 +47,44 @@
 
   (define the-type-void (core:nominal-type '#:the-type-void))
 
-  (define (%null #:obj #:env #:state) the-type-void)
+  (define (for-all-macro code env local-env)
+    (syntax-case code ()
+      [(_ (var var* ...) type) (utilities:ensure-unique-identifiers #'(var var* ...))
+        (let loop ([local-env local-env] [var/var-names '()] [vars #'(var var* ...)])
+          (if (null? vars)
+              (let ([result (compile-type-expression #'type env local-env)]
+                    [var/var-names (reverse var/var-names)])
+                (-> (bindings state)
+                    (core:forall-type
+                      (lambda () ((result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (core:nominal-type (gensym (cdr x/n)))) acc)) bindings var/var-names)) state))
+                      (lambda () ((result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (unification:make-var (gensym (cdr x/n)))) acc)) bindings var/var-names)) state)))))
+              (loop (cons (cons (car vars) #f) local-env)
+                    (cons (cons (car vars) (symbol->string (syntax->datum (car vars)))) var/var-names)
+                    (cdr vars))))]
+      [_ todo]))
 
-  (define (%app obj env state)
-    todo)
+  (define base-environment
+    `([,#'=> . ,(utilities:make-expander for-all-macro)]))
 
-  (define (%var obj value #:env #:state)
-    (contract (core:type? value) value)
-    (contract (or (identifier? obj) (symbol? obj)) obj)
-    value)
+  (define (%null #:obj #:env #:local-env)
+    (-> (#:_ #:_) the-type-void))
 
-  (define (%vec obj env state)
-    todo)
+  (define (%app #:obj #:env #:local-env)
+    (-> (#:_ #:_) todo))
 
-  (define (%lit obj #:env #:state)
+  (define (%var id value #:env #:local-env)
+    (contract (identifier? id) id)
+    (-> (bindings #:_)
+      (let ([result (or (lookup id bindings) value)])
+        (contract (or (core:type? result)
+                      (unification:var? result))
+                  result)
+        result)))
+
+  (define (%vec obj env #:local-env)
+    (-> (#:_ #:_) todo))
+
+  (define (%lit obj #:env #:local-env)
     (let ([x (syntax->datum obj)])
       (if (or (number? x)
               (boolean? x)
@@ -57,16 +93,17 @@
               (bytevector? x)
               (fxvector? x)
               (flvector? x))
-          (core:base-type x)
+          (let ([result (core:base-type x)])
+            (-> (#:_ #:_) result))
           (syntax-error obj "unknown literal"))))
 
   (define compile-type-expression
     (case-lambda
       [(obj) (compile-type-expression obj '())]
-      [(obj env)
+      [(obj env) (compile-type-expression obj env '())]
+      [(obj env local-env)
         (utilities:compile
-          obj env
-          #f
+          obj env local-env
           %null
           %app
           %var
