@@ -5,20 +5,14 @@
 
   (import (chezscheme)
           (prefix (unification) unification:)
-          (prefix (language utilities) utilities:)
           (dbg))
-
-  (define-syntax contract
-    (syntax-rules ()
-      [(m expr value) (= (optimize-level) 0)
-        (unless expr (syntax-violation 'm (format "expected ~s but got ~s in" 'expr value) #'value))]
-      [(_ _ _) (begin)]))
 
   (export type?)
 
   (define-record-type type)
 
-  (export base-type?
+  (export (rename [make-base-type base-type])
+          base-type?
           base-type-value)
 
   (define-record-type base-type
@@ -68,7 +62,8 @@
     [parent type]
     [fields cases])
 
-  (export nominal-type?
+  (export (rename [make-nominal-type nominal-type])
+          nominal-type?
           nominal-type-identifier)
 
   (define-record-type nominal-type
@@ -76,13 +71,13 @@
     [fields identifier])
 
   (export forall-type?
-          forall-type-body/nominals
-          forall-type-body/variables)
+          forall-type-body/nominals-constructor
+          forall-type-body/variables-constructor)
 
   (define-record-type forall-type
     [parent type]
-    [fields body/nominals
-            body/variables])
+    [fields body/nominals-constructor
+            body/variables-constructor])
 
   (export type>=)
 
@@ -101,52 +96,7 @@
                   (cond [(and (super-type? t1) (super-type-lte t1)) =>
                           (lambda (lte?) (lte? t0 state))]
                         [else ((super-type-gte t0) t1 state)])]
-                [(case-procedure-type? t0) todo]
                 [else (and (equal? t0 t1) state)]))]))
-
-  (export the-type-void)
-
-  (define the-type-void (make-nominal-type '#:the-type-void))
-
-  (define (%null #:obj #:env #:state) the-type-void)
-
-  (define (%app obj env state)
-    todo)
-
-  (define (%var obj value #:env #:state)
-    (contract (type? value) value)
-    (contract (or (identifier? obj) (symbol? obj)) obj)
-    value)
-
-  (define (%vec obj env state)
-    todo)
-
-  (define (%lit obj #:env #:state)
-    (let ([x (syntax->datum obj)])
-      (if (or (number? x)
-              (boolean? x)
-              (string? x)
-              (char? x)
-              (bytevector? x)
-              (fxvector? x)
-              (flvector? x))
-          (make-base-type x)
-          (syntax-error obj "unknown literal"))))
-
-  (export compile-type-expression)
-
-  (define compile-type-expression
-    (case-lambda
-      [(obj) (compile-type-expression obj '())]
-      [(obj env)
-        (utilities:compile
-          obj env
-          #f
-          %null
-          %app
-          %var
-          %vec
-          %lit)]))
 
   (record-type-equal-procedure (record-type-descriptor base-type)
     (lambda (a b e?)

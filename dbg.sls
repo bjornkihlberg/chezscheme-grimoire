@@ -2,7 +2,8 @@
 
 (library (dbg)
   (export dbg
-          todo)
+          todo
+          contract)
 
   (import (chezscheme))
 
@@ -41,4 +42,10 @@
                     (format #t "\x1B;[34mtodo: found in ~s on line ~s, character ~s: \x1B;[35m~a\x1B;[0m\n" file line column (apply format (datum msg) (datum (irritant* ...))))
                     #`(let ([loc (format "in ~s on line ~s, character ~s" #,file #,line #,column)])
                         (assertion-violationf 'todo "\x1B;[31mreached ~a: ~a\x1B;[0m" loc (format msg irritant* ...))))
-                  #'(assertion-violationf 'todo "\x1B;[31mreached: ~a: ~a\x1B;[0m" (format msg irritant* ...))))]))))))
+                  #'(assertion-violationf 'todo "\x1B;[31mreached: ~a: ~a\x1B;[0m" (format msg irritant* ...))))])))))
+
+  (define-syntax contract
+    (syntax-rules ()
+      [(m expr value) (= (optimize-level) 0)
+        (unless expr (syntax-violation 'm (format "expected ~s but got ~s in" 'expr value) #'value))]
+      [(_ _ _) (begin)])))
