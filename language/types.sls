@@ -61,7 +61,7 @@
               (loop (cons (cons (car vars) #f) local-env)
                     (cons (cons (car vars) (symbol->string (syntax->datum (car vars)))) var/var-names)
                     (cdr vars))))]
-      [_ todo]))
+      [(m _ ...) (syntax-violation (datum m) (format "expected (~s (id id* ...) type) but got" (datum m)) code)]))
 
   (define base-environment
     `([,#'=> . ,(utilities:make-expander for-all-macro)]))
