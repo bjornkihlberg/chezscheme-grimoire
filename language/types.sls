@@ -26,7 +26,7 @@
                     (exact? (core:base-type-value t)))
                 state]
               [else #f]))
-      (lambda (t state)
-        (cond [(eq? t the-type-exact-number) state]
-              [(eq? t the-type-number) state]
-              [else #f])))))
+      `[lte . ,(lambda (t state)
+                  (cond [(eq? t the-type-exact-number) state]
+                        [(eq? t the-type-number) state]
+                        [else #f]))])))

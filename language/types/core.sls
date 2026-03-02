@@ -27,24 +27,22 @@
 
   (export (rename [make-super-type super-type])
           super-type?
-          super-type-parameters
+          super-type-parameter
           super-type-gte
           super-type-lte)
 
   (define-record-type super-type
     [parent type]
-    [fields parameters gte lte]
+    [fields parameter gte lte]
     [protocol (lambda (new)
-                (rec make-super-type
-                  (case-lambda
-                    [(gte) (make-super-type gte #f)]
-                    [(gte lte) (make-super-type gte lte #f)]
-                    [(gte lte parameters)
-                      (contract (procedure? gte) gte)
-                      (contract (= (procedure-arity-mask gte) #b100) (procedure-arity-mask gte))
-                      (when lte (contract (procedure? lte) lte)
-                                (contract (= (procedure-arity-mask lte) #b100) (procedure-arity-mask lte)))
-                      ((new) parameters gte lte)])))])
+                (lambda (gte . kwargs)
+                  (let ([lte (cond [(assq 'lte kwargs) => cdr] [else #f])]
+                        [parameter (cond [(assq 'parameter kwargs) => cdr] [else #f])])
+                    (contract (procedure? gte) gte)
+                    (contract (= (procedure-arity-mask gte) #b100) (procedure-arity-mask gte))
+                    (when lte (contract (procedure? lte) lte)
+                              (contract (= (procedure-arity-mask lte) #b100) (procedure-arity-mask lte)))
+                    ((new) parameter gte lte))))])
 
   (export procedure-type?
           procedure-type-required-effects
