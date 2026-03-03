@@ -2,6 +2,7 @@
 
 (library (utilities)
   (export vector-fold-left
+          option
           ~>
           ~~>
           displayln
@@ -64,6 +65,14 @@
     (display x)
     (display "\x1B;[0m")
     (newline))
+
+  (define-syntax option
+    (syntax-rules ()
+      [(_ k body* ... body)
+        (call/1cc
+          (lambda (return)
+            (let ([k (lambda (x) (if x x (return #f)))])
+              body* ... body)))]))
 
   (define-syntax (~> code)
     (syntax-case code ()
