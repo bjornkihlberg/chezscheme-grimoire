@@ -17,11 +17,6 @@
           (only (utilities) option)
           (dbg))
 
-  (define-syntax ->
-    (syntax-rules ()
-      [(_ (var) body* ... body) (lambda (var) body* ... body)]
-      [(_ (var var+ ...) body* ... body) (-> (var) (-> (var+ ...) body* ... body))]))
-
   (define (lookup id env)
     (contract (list? env) env)
     (cond [(and (identifier? id) (assp (lambda (x) (free-identifier=? x id)) env)) => cdr]
@@ -82,10 +77,10 @@
           (if (null? vars)
               (let ([result (compile-type-expression #'type env local-env)]
                     [var/var-names (reverse var/var-names)])
-                (-> (bindings state)
-                    (core:forall-type
-                      (lambda () ((result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (core:nominal-type (gensym (cdr x/n)))) acc)) bindings var/var-names)) state))
-                      (lambda () ((result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (unification:make-var (gensym (cdr x/n)))) acc)) bindings var/var-names)) state)))))
+                (lambda (bindings)
+                  (core:forall-type
+                    (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (core:nominal-type (gensym (cdr x/n)))) acc)) bindings var/var-names)))
+                    (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (unification:make-var (gensym (cdr x/n)))) acc)) bindings var/var-names))))))
               (loop (cons (cons (car vars) #f) local-env)
                     (cons (cons (car vars) (symbol->string (syntax->datum (car vars)))) var/var-names)
                     (cdr vars))))]
@@ -99,10 +94,10 @@
       [(_ t0 t1)
         (let ([t0 (compile-type-expression #'t0 env local-env)]
               [t1 (compile-type-expression #'t1 env local-env)])
-          (-> (bindings state)
-              (core:super-type
-                type-pair-gte
-                `[parameter ,(vector type-pair-identifier ((t0 bindings) state) ((t1 bindings) state))])))]
+          (lambda (bindings)
+            (core:super-type
+              type-pair-gte
+              `[parameter ,(vector type-pair-identifier (t0 bindings) (t1 bindings))])))]
       [(m _ ...) (syntax-violation (datum m) (format "expected (~s type type) but got" (datum m)) code)]))
 
   (define base-environment
@@ -112,20 +107,20 @@
       [,#'integer . ,the-type-exact-number]))
 
   (define (%null #:code #:env #:local-env)
-    (-> (#:_ #:_) the-type-void))
+    (lambda (#:_) the-type-void))
 
   (define (%app code #:env #:local-env)
     (syntax-error code "unexpected procedure application"))
 
   (define (%var id value #:env #:local-env)
     (contract (identifier? id) id)
-    (-> (bindings #:_)
+    (lambda (bindings)
       (let ([result (or (lookup id bindings) value)])
         (contract (type? result) result)
         result)))
 
   (define (%vec obj env #:local-env)
-    (-> (#:_ #:_) todo))
+    (lambda (#:_) todo))
 
   (define (%lit obj #:env #:local-env)
     (let ([x (syntax->datum obj)])
@@ -137,7 +132,7 @@
               (fxvector? x)
               (flvector? x))
           (let ([result (core:base-type x)])
-            (-> (#:_ #:_) result))
+            (lambda (#:_) result))
           (syntax-error obj "unknown literal"))))
 
   (define compile-type-expression
