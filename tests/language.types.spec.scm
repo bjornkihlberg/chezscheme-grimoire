@@ -47,3 +47,26 @@
   (assert (core:type>=
             ((core:forall-type-body/nominals-constructor type))
             ((core:forall-type-body/variables-constructor type)))))
+
+(guard (e [(syntax-violation? e)
+            (contract (equal? (condition-message e) "unexpected procedure application")
+                      (condition-message e))]
+          [else raise e])
+  (((compile-type-expression #'((pair number number) number number) base-environment) '()) #f)
+  (assert #f))
+
+(guard (e [(syntax-violation? e)
+            (contract (equal? (condition-message e) "expected (pair type type) but got")
+                      (condition-message e))]
+          [else raise e])
+  (((compile-type-expression #'(pair number) base-environment) '()) #f)
+  (assert #f))
+
+(let ([t0 (((compile-type-expression #'(pair number number) base-environment) '()) #f)]
+      [t1 (((compile-type-expression #'(pair integer integer) base-environment) '()) #f)])
+  (assert (core:super-type? t0))
+  (assert (core:super-type? t1))
+  (assert (core:type>= t0 t0))
+  (assert (core:type>= t1 t1))
+  (assert (core:type>= t0 t1))
+  (assert (not (core:type>= t1 t0))))

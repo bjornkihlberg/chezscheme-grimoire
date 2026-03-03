@@ -30,13 +30,13 @@
     [fields parameter gte lte]
     [protocol (lambda (new)
                 (lambda (gte . kwargs)
-                  (let ([lte (cond [(assq 'lte kwargs) => cdr] [else #f])]
-                        [parameter (cond [(assq 'parameter kwargs) => cdr] [else #f])])
+                  (let ([lte (cond [(assq 'lte kwargs) => cadr] [else #f])]
+                        [parameter (cond [(assq 'parameter kwargs) => cadr] [else #f])])
                     (contract (procedure? gte) gte)
-                    (contract (= (procedure-arity-mask gte) #b100)
+                    (contract (= (procedure-arity-mask gte) #b1000)
                               (procedure-arity-mask gte))
                     (when lte (contract (procedure? lte) lte)
-                              (contract (= (procedure-arity-mask lte) #b100)
+                              (contract (= (procedure-arity-mask lte) #b1000)
                                         (procedure-arity-mask lte)))
                     ((new) parameter gte lte))))])
 
@@ -108,8 +108,8 @@
                 [(procedure-type? t0) todo]
                 [(super-type? t0)
                   (cond [(and (super-type? t1) (super-type-lte t1)) =>
-                          (lambda (lte?) (lte? t0 state))]
-                        [else ((super-type-gte t0) t1 state)])]
+                          (lambda (lte?) (lte? t1 t0 state))]
+                        [else ((super-type-gte t0) t0 t1 state)])]
                 [else (and (equal? t0 t1) state)]))]))
 
   (record-type-equal-procedure (record-type-descriptor base-type)
