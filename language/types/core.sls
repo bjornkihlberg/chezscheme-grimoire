@@ -100,10 +100,21 @@
       [(t0 t1) (type>= t0 t1 (unification:make-state))]
       [(t0 t1 state)
         (let type>= ([t0 t0] [t1 t1] [state state])
-          (cond [(unification:var? t0) (unification:unify t0 t1 state)]
-                [(unification:var? t1) (unification:unify t0 t1 state)]
-                [(forall-type? t0) todo]
-                [(forall-type? t1) todo]
+          (contract (or (type? t0) (unification:var? t0)) t0)
+          (contract (or (type? t1) (unification:var? t1)) t1)
+          (contract (unification:state? state) state)
+          (cond [(unification:var? t0)
+                  (let ([t0 (unification:walk t0 state)])
+                    (if (unification:var? t0)
+                        (unification:unify t0 t1 state)
+                        (type>= t0 t1 state)))]
+                [(unification:var? t1)
+                  (let ([t1 (unification:walk t1 state)])
+                    (if (unification:var? t1)
+                        (unification:unify t0 t1 state)
+                        (type>= t0 t1 state)))]
+                [(forall-type? t0) (type>= ((forall-type-body/nominals-constructor t0)) t1 state)]
+                [(forall-type? t1) (type>= t0 ((forall-type-body/variables-constructor t1)) state)]
                 [(case-procedure-type? t0) todo]
                 [(procedure-type? t0) todo]
                 [(super-type? t0)
