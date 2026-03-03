@@ -35,7 +35,7 @@
   (define (compile obj env local-env %null %app %var %vec %lit)
     (syntax-case obj ()
       [(e e* ... . es)
-        (cond [(let ([m (lookup #'e env)]) (and (expander? (cdr m)) (cdr m))) =>
+        (cond [(let ([m (lookup #'e env)]) (and (pair? m) (expander? (cdr m)) (cdr m))) =>
                 (lambda (m) ((expander-macro m) obj env local-env))]
               [else (%app obj env local-env)])]
       [() (%null obj env local-env)]
