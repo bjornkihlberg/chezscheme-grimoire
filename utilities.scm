@@ -2,6 +2,7 @@
 
 (library (utilities)
   (export vector-fold-left
+          vector-for-all
           option
           ~>
           ~~>
@@ -97,11 +98,25 @@
     (meta-cond
       [(= (optimize-level) 0)
         (unless (for-all vector? (cons xs xss)) (assertion-violationf 'vector-fold-left "expected vectors but got ~s" (cons xs xss)))
+        (unless (apply = (map vector-length (cons xs xss))) (assertion-violationf 'vector-fold-left "expected same length vectors but got ~s" (cons xs xss)))
         (unless (procedure? f) (assertion-violationf 'vector-fold-left "expected procedure but got ~s" f))
         (unless (logbit? (+ 2 (length xss)) (procedure-arity-mask f)) (assertion-violationf 'vector-fold-left "expected procedure arity = ~s" (+ 2 (length xss))))])
-    (let* ([xss (cons xs xss)] [n (apply min (map vector-length xss))])
-      (do ([i 0 (add1 i)] [acc acc (apply f acc (map (lambda (xs) (vector-ref xs i)) xss))])
-          ((>= i n) acc))))
+    (let ([xss (cons xs xss)])
+      (do ([i (sub1 (vector-length xs)) (sub1 i)]
+           [acc acc (apply f acc (map (lambda (xs) (vector-ref xs i)) xss))])
+          ((negative? i) acc))))
+
+  (define (vector-for-all f xs . xss)
+    (meta-cond
+      [(= (optimize-level) 0)
+        (unless (for-all vector? (cons xs xss)) (assertion-violationf 'vector-for-all "expected vectors but got ~s" (cons xs xss)))
+        (unless (apply = (map vector-length (cons xs xss))) (assertion-violationf 'vector-for-all "expected same length vectors but got ~s" (cons xs xss)))
+        (unless (procedure? f) (assertion-violationf 'vector-for-all "expected procedure but got ~s" f))
+        (unless (logbit? (+ 1 (length xss)) (procedure-arity-mask f)) (assertion-violationf 'vector-for-all "expected procedure arity = ~s" (+ 1 (length xss))))])
+    (let ([xss (cons xs xss)])
+      (do ([i (sub1 (vector-length xs)) (sub1 i)]
+           [result #t (apply f (map (lambda (xs) (vector-ref xs i)) xss))])
+          ((if result (negative? i) #t) result))))
 
   (define-syntax begin0
     (syntax-rules ()
