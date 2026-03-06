@@ -83,3 +83,62 @@
   (assert (unification:state? (core:type>= t1 t0)))
   (assert (not (core:type>= t2 t0)))
   (assert (unification:state? (core:type>= t3 t0))))
+
+(let ([t0 ((compile-type-expression #'(lambda (integer integer) integer) base-environment) '())]
+      [t1 ((compile-type-expression #'(lambda (integer integer) number) base-environment) '())]
+      [t2 ((compile-type-expression #'(lambda (number number) integer) base-environment) '())])
+  (assert (unification:state? (core:type>= t0 t0)))
+  (assert (unification:state? (core:type>= t1 t0)))
+  (assert (not (core:type>= t0 t1)))
+  (assert (unification:state? (core:type>= t1 t2)))
+  (assert (not (core:type>= t2 t1))))
+
+(assert (unification:state?
+          (core:type>=
+            ((compile-type-expression #'(lambda (integer integer ..) integer) base-environment) '())
+            ((compile-type-expression #'(lambda (number number ..) integer) base-environment) '()))))
+
+(assert (unification:state?
+          (core:type>=
+            ((compile-type-expression #'(lambda (integer) integer) base-environment) '())
+            ((compile-type-expression #'(lambda (integer integer ..) integer) base-environment) '()))))
+
+(assert (unification:state?
+          (core:type>=
+            ((compile-type-expression #'(lambda (number integer) integer) base-environment) '())
+            ((compile-type-expression #'(lambda (number number ..) integer) base-environment) '()))))
+
+(assert (unification:state?
+          (core:type>=
+            ((compile-type-expression #'(lambda (integer integer number number integer) number) base-environment) '())
+            ((compile-type-expression #'(lambda (number number ..) integer) base-environment) '()))))
+
+(assert (unification:state?
+          (core:type>=
+            ((compile-type-expression #'(lambda (integer integer number number integer) number) base-environment) '())
+            ((compile-type-expression #'(lambda (number ..) integer) base-environment) '()))))
+
+(assert (unification:state?
+          (core:type>=
+            ((compile-type-expression #'(lambda () number) base-environment) '())
+            ((compile-type-expression #'(lambda (number ..) integer) base-environment) '()))))
+
+(assert (not
+          (core:type>=
+            ((compile-type-expression #'(lambda (number) number) base-environment) '())
+            ((compile-type-expression #'(lambda () integer) base-environment) '()))))
+
+(assert (not
+          (core:type>=
+            ((compile-type-expression #'(lambda () number) base-environment) '())
+            ((compile-type-expression #'(lambda (number) integer) base-environment) '()))))
+
+(assert (not
+          (core:type>=
+            ((compile-type-expression #'(lambda (number ..) number) base-environment) '())
+            ((compile-type-expression #'(lambda (number) integer) base-environment) '()))))
+
+(assert (not
+          (core:type>=
+            ((compile-type-expression #'(lambda (integer ..) number) base-environment) '())
+            ((compile-type-expression #'(lambda () integer) base-environment) '()))))

@@ -5,11 +5,14 @@
 
   (import (chezscheme)
           (prefix (unification) unification:)
+          (only (utilities) option)
           (dbg))
 
-  (export type?)
-
   (define-record-type type)
+
+  (export (rename [type-or-var? type?]))
+
+  (define (type-or-var? t) (or (type? t) (unification:var? t)))
 
   (export (rename [make-base-type base-type])
           base-type?
@@ -40,22 +43,40 @@
                                         (procedure-arity-mask lte)))
                     ((new) parameter gte lte))))])
 
-  (export procedure-type?
-          procedure-type-required-effects
-          procedure-type-activated-effects
-          procedure-type-deactivated-effects
+  (export (rename [make-procedure-type procedure-type])
+          procedure-type?
+          procedure-type-return-type
           procedure-type-argument-types
           procedure-type-rest-argument-type
-          procedure-type-return-type)
+          procedure-type-proof-model)
 
   (define-record-type procedure-type
     [parent type]
-    [fields required-effects
-            activated-effects
-            deactivated-effects
+    [fields return-type
             argument-types
             rest-argument-type
-            return-type])
+            proof-model]
+    [protocol (lambda (new)
+                (rec make-procedure-type
+                  (case-lambda
+                  [(return-type argument-types)
+                    (make-procedure-type
+                      return-type
+                      argument-types
+                      #f)]
+                  [(return-type argument-types rest-argument-type)
+                    (make-procedure-type
+                      return-type
+                      argument-types
+                      rest-argument-type
+                      #f)]
+                  [(return-type argument-types rest-argument-type proof-model)
+                    (contract (type-or-var? return-type) return-type)
+                    (contract (and (list? argument-types) (for-all type-or-var? argument-types))
+                              argument-types)
+                    (contract (or (not rest-argument-type) (type-or-var? rest-argument-type)) rest-argument-type)
+                    (contract (or (not proof-model) (procedure? proof-model) (= (procedure-arity-mask proof-model) #b100)) proof-model)
+                    ((new) return-type argument-types rest-argument-type proof-model)])))])
 
   (export case-procedure-type?
           case-procedure-type-cases)
@@ -100,8 +121,8 @@
       [(t0 t1) (type>= t0 t1 (unification:make-state))]
       [(t0 t1 state)
         (let type>= ([t0 t0] [t1 t1] [state state])
-          (contract (or (type? t0) (unification:var? t0)) t0)
-          (contract (or (type? t1) (unification:var? t1)) t1)
+          (contract (type-or-var? t0) t0)
+          (contract (type-or-var? t1) t1)
           (contract (unification:state? state) state)
           (cond [(unification:var? t0)
                   (let ([t0 (unification:walk t0 state)])
@@ -116,7 +137,34 @@
                 [(forall-type? t0) (type>= ((forall-type-body/nominals-constructor t0)) t1 state)]
                 [(forall-type? t1) (type>= t0 ((forall-type-body/variables-constructor t1)) state)]
                 [(case-procedure-type? t0) todo]
-                [(procedure-type? t0) todo]
+                [(procedure-type? t0)
+                  (option ?
+                    (? (procedure-type? t1))
+                    (let loop  ([t0-args (procedure-type-argument-types t0)]
+                                [t1-args (procedure-type-argument-types t1)]
+                                [t0-rest (procedure-type-rest-argument-type t0)]
+                                [t1-rest (procedure-type-rest-argument-type t1)]
+                                [state (? (type>= (procedure-type-return-type t0)
+                                                  (procedure-type-return-type t1)
+                                                  state))])
+                      (cond [(and (pair? t0-args) (pair? t1-args))
+                              (loop (cdr t0-args)
+                                    (cdr t1-args)
+                                    t0-rest
+                                    t1-rest
+                                    (? (type>= (car t1-args) (car t0-args) state)))]
+                            [(pair? t0-args)
+                              (and t1-rest
+                                (loop (cdr t0-args)
+                                      t1-args
+                                      t0-rest
+                                      t1-rest
+                                      (? (type>= t1-rest (car t0-args) state))))]
+                            [(pair? t1-args) #f]
+                            [(and t0-rest t1-rest) (type>= t1-rest t0-rest state)]
+                            [t0-rest #f]
+                            [t1-rest state]
+                            [else state])))]
                 [(super-type? t0)
                   (cond [(and (super-type? t1) (super-type-lte t1)) =>
                           (lambda (lte?) (lte? t1 t0 state))]

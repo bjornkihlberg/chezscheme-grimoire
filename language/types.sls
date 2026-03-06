@@ -8,7 +8,8 @@
           the-type-exact-number
           number
           integer
-          pair)
+          pair
+          ..)
 
   (import (chezscheme)
           (prefix (language types core) core:)
@@ -21,10 +22,6 @@
     (contract (list? env) env)
     (cond [(and (identifier? id) (assp (lambda (x) (free-identifier=? x id)) env)) => cdr]
           [else #f]))
-
-  (define (type? t)
-    (or (core:type? t)
-        (unification:var? t)))
 
   (define the-type-number
     (core:super-type
@@ -62,10 +59,10 @@
             [t0-b (vector-ref (core:super-type-parameter self) 2)]
             [t1-a (vector-ref (core:super-type-parameter t) 1)]
             [t1-b (vector-ref (core:super-type-parameter t) 2)])
-        (contract (type? t0-a) t0-a)
-        (contract (type? t0-b) t0-b)
-        (contract (type? t1-a) t1-a)
-        (contract (type? t1-b) t1-b)
+        (contract (core:type? t0-a) t0-a)
+        (contract (core:type? t0-b) t0-b)
+        (contract (core:type? t1-a) t1-a)
+        (contract (core:type? t1-b) t1-b)
         (core:type>= t0-b t1-b (? (core:type>= t0-a t1-a state))))))
 
   (define the-type-void (core:nominal-type '#:the-type-void))
@@ -100,8 +97,41 @@
               `[parameter ,(vector type-pair-identifier (t0 bindings) (t1 bindings))])))]
       [(m _ ...) (syntax-violation (datum m) (format "expected (~s type type) but got" (datum m)) code)]))
 
+  (define-syntax (.. code) (syntax-error code "misplaced aux keyword"))
+
+  (define (lambda-macro code env local-env)
+    (syntax-case code (..)
+      [(_ (arg arg* ... ..) return)
+        (let loop ([arg #'arg] [args #'(arg* ...)] [acc '()])
+          (if (null? args)
+              (let ([return-type (compile-type-expression #'return env local-env)]
+                    [rest-type (compile-type-expression arg env local-env)])
+                (lambda (bindings)
+                  (core:procedure-type
+                    (return-type bindings)
+                    (let loop ([acc acc] [args '()])
+                      (if (null? acc)
+                          args
+                          (loop (cdr acc)
+                                (cons ((car acc) bindings)
+                                      args))))
+                    (rest-type bindings))))
+              (loop (car args)
+                    (cdr args)
+                    (cons (compile-type-expression arg env local-env)
+                          acc))))]
+      [(_ (arg* ...) return)
+        (let ([arg-types (map (lambda (t) (compile-type-expression t env local-env)) #'(arg* ...))]
+              [return-type (compile-type-expression #'return env local-env)])
+          (lambda (bindings)
+            (core:procedure-type
+              (return-type bindings)
+              (map (lambda (arg-type) (arg-type bindings)) arg-types))))]
+      [(m _ ...) (syntax-violation (datum m) (format "expected (~s (type ...) type) or (~s (type ... type ..) type) but got" (datum m) (datum m)) code)]))
+
   (define base-environment
     `([,#'=>      . ,(utilities:make-expander for-all-macro)]
+      [,#'lambda  . ,(utilities:make-expander lambda-macro)]
       [,#'pair    . ,(utilities:make-expander pair)]
       [,#'number  . ,the-type-number]
       [,#'integer . ,the-type-exact-number]))
@@ -116,7 +146,7 @@
     (contract (identifier? id) id)
     (lambda (bindings)
       (let ([result (or (lookup id bindings) value)])
-        (contract (type? result) result)
+        (contract (core:type? result) result)
         result)))
 
   (define (%vec obj env #:local-env)
