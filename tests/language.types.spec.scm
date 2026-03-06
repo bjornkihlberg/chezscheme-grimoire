@@ -142,3 +142,8 @@
           (core:type>=
             ((compile-type-expression #'(lambda (integer ..) number) base-environment) '())
             ((compile-type-expression #'(lambda () integer) base-environment) '()))))
+
+(assert (unification:state?
+          (core:type>=
+            ((compile-type-expression #'(lambda (integer) number) base-environment) '())
+            ((compile-type-expression #'(lambda (number ..) integer) base-environment) '()))))

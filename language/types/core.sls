@@ -147,23 +147,21 @@
                                 [state (? (type>= (procedure-type-return-type t0)
                                                   (procedure-type-return-type t1)
                                                   state))])
-                      (cond [(and (pair? t0-args) (pair? t1-args))
-                              (loop (cdr t0-args)
-                                    (cdr t1-args)
-                                    t0-rest
-                                    t1-rest
-                                    (? (type>= (car t1-args) (car t0-args) state)))]
-                            [(pair? t0-args)
-                              (and t1-rest
-                                (loop (cdr t0-args)
-                                      t1-args
-                                      t0-rest
-                                      t1-rest
-                                      (? (type>= t1-rest (car t0-args) state))))]
+                      (cond [(pair? t0-args)
+                              (if (pair? t1-args)
+                                  (loop (cdr t0-args)
+                                        (cdr t1-args)
+                                        t0-rest
+                                        t1-rest
+                                        (? (type>= (car t1-args) (car t0-args) state)))
+                                  (and t1-rest
+                                    (loop (cdr t0-args)
+                                          '()
+                                          t0-rest
+                                          t1-rest
+                                          (? (type>= t1-rest (car t0-args) state)))))]
                             [(pair? t1-args) #f]
-                            [(and t0-rest t1-rest) (type>= t1-rest t0-rest state)]
-                            [t0-rest #f]
-                            [t1-rest state]
+                            [t0-rest (and t1-rest (type>= t1-rest t0-rest state))]
                             [else state])))]
                 [(super-type? t0)
                   (cond [(and (super-type? t1) (super-type-lte t1)) =>
