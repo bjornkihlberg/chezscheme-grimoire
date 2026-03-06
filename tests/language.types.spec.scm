@@ -53,7 +53,7 @@
   (assert (unification:state? (core:type>= type type))))
 
 (guard (e [(syntax-violation? e)
-            (contract (equal? (condition-message e) "unexpected procedure application")
+            (contract (equal? (condition-message e) "unexpected type expression")
                       (condition-message e))]
           [else raise e])
   ((compile-type-expression #'((pair number number) number number) base-environment) '())

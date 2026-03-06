@@ -140,7 +140,7 @@
     (lambda (#:_) the-type-void))
 
   (define (%app code #:env #:local-env)
-    (syntax-error code "unexpected procedure application"))
+    (syntax-error code "unexpected type expression"))
 
   (define (%var id value #:env #:local-env)
     (contract (identifier? id) id)
