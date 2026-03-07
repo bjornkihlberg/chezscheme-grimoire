@@ -47,5 +47,5 @@
   (define-syntax contract
     (syntax-rules ()
       [(m expr value) (= (optimize-level) 0)
-        (unless expr (syntax-violation 'm (format "expected ~s but got ~s in" 'expr value) #'value))]
+        (unless expr (syntax-violation 'm (format "expected ~a but got ~a in" 'expr value) #'value))]
       [(_ _ _) (begin)])))
