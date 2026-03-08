@@ -22,6 +22,24 @@
           expr
           (syntax-violation 'm "expected syntax error in" #'expr))]))
 
+(define-syntax (expect-type>= code)
+  (syntax-case code ()
+    [(m t0 t1)
+      #'(unless (unification:state?
+                  (core:type>=
+                    ((compile-type-expression #'t0 base-environment) '())
+                    ((compile-type-expression #'t1 base-environment) '())))
+          (syntax-error #'m "test failed at"))]))
+
+(define-syntax (expect-type=/= code)
+  (syntax-case code ()
+    [(m t0 t1)
+      #'(unless (not
+                  (core:type>=
+                    ((compile-type-expression #'t0 base-environment) '())
+                    ((compile-type-expression #'t1 base-environment) '())))
+          (syntax-error #'m "test failed at"))]))
+
 (assert (eq? ((compile-type-expression #'()) '()) the-type-void))
 (assert (unification:state? (core:type>= the-type-void the-type-void)))
 
@@ -99,60 +117,49 @@
   (assert (unification:state? (core:type>= t1 t2)))
   (assert (not (core:type>= t2 t1))))
 
-(assert (unification:state?
-          (core:type>=
-            ((compile-type-expression #'(lambda (integer integer ..) integer) base-environment) '())
-            ((compile-type-expression #'(lambda (number number ..) integer) base-environment) '()))))
+(expect-type>=
+  (lambda (integer integer ..) integer)
+  (lambda (number number ..) integer))
 
-(assert (unification:state?
-          (core:type>=
-            ((compile-type-expression #'(lambda (integer) integer) base-environment) '())
-            ((compile-type-expression #'(lambda (integer integer ..) integer) base-environment) '()))))
+(expect-type>=
+  (lambda (integer) integer)
+  (lambda (integer integer ..) integer))
 
-(assert (unification:state?
-          (core:type>=
-            ((compile-type-expression #'(lambda (number integer) integer) base-environment) '())
-            ((compile-type-expression #'(lambda (number number ..) integer) base-environment) '()))))
+(expect-type>=
+  (lambda (number integer) integer)
+  (lambda (number number ..) integer))
 
-(assert (unification:state?
-          (core:type>=
-            ((compile-type-expression #'(lambda (integer integer number number integer) number) base-environment) '())
-            ((compile-type-expression #'(lambda (number number ..) integer) base-environment) '()))))
+(expect-type>=
+  (lambda (integer integer number number integer) number)
+  (lambda (number number ..) integer))
 
-(assert (unification:state?
-          (core:type>=
-            ((compile-type-expression #'(lambda (integer integer number number integer) number) base-environment) '())
-            ((compile-type-expression #'(lambda (number ..) integer) base-environment) '()))))
+(expect-type>=
+  (lambda (integer integer number number integer) number)
+  (lambda (number ..) integer))
 
-(assert (unification:state?
-          (core:type>=
-            ((compile-type-expression #'(lambda () number) base-environment) '())
-            ((compile-type-expression #'(lambda (number ..) integer) base-environment) '()))))
+(expect-type>=
+  (lambda () number)
+  (lambda (number ..) integer))
 
-(assert (not
-          (core:type>=
-            ((compile-type-expression #'(lambda (number) number) base-environment) '())
-            ((compile-type-expression #'(lambda () integer) base-environment) '()))))
+(expect-type=/=
+  (lambda (number) number)
+  (lambda () integer))
 
-(assert (not
-          (core:type>=
-            ((compile-type-expression #'(lambda () number) base-environment) '())
-            ((compile-type-expression #'(lambda (number) integer) base-environment) '()))))
+(expect-type=/=
+  (lambda () number)
+  (lambda (number) integer))
 
-(assert (not
-          (core:type>=
-            ((compile-type-expression #'(lambda (number ..) number) base-environment) '())
-            ((compile-type-expression #'(lambda (number) integer) base-environment) '()))))
+(expect-type=/=
+  (lambda (number ..) number)
+  (lambda (number) integer))
 
-(assert (not
-          (core:type>=
-            ((compile-type-expression #'(lambda (integer ..) number) base-environment) '())
-            ((compile-type-expression #'(lambda () integer) base-environment) '()))))
+(expect-type=/=
+  (lambda (integer ..) number)
+  (lambda () integer))
 
-(assert (unification:state?
-          (core:type>=
-            ((compile-type-expression #'(lambda (integer) number) base-environment) '())
-            ((compile-type-expression #'(lambda (number ..) integer) base-environment) '()))))
+(expect-type>=
+  (lambda (integer) number)
+  (lambda (number ..) integer))
 
 (expect-syntax-error "expected (case-lambda clause clause clause ...) but got" (case-lambda integer)
   (compile-type-expression
@@ -211,173 +218,98 @@
                         [(integer ..) integer])
                     base-environment) '())))
 
-(assert (not
-          (core:type>=
-            ((compile-type-expression
-              #'(case-lambda
-                  [(number) number]
-                  [(integer ..) integer])
-              base-environment) '())
-            ((compile-type-expression
-              #'(lambda (integer ..) integer)
-              base-environment) '()))))
+(expect-type=/=
+  (case-lambda
+    [(number) number]
+    [(integer ..) integer])
+  (lambda (integer ..) integer))
 
-(assert (not
-          (core:type>=
-            ((compile-type-expression
-              #'(case-lambda
-                  [(integer) number]
-                  [(integer ..) integer])
-              base-environment) '())
-            ((compile-type-expression
-              #'(lambda (number ..) number)
-              base-environment) '()))))
+(expect-type=/=
+  (case-lambda
+    [(integer) number]
+    [(integer ..) integer])
+  (lambda (number ..) number))
 
-(assert (unification:state?
-          (core:type>=
-            ((compile-type-expression
-              #'(case-lambda
-                  [(integer) number]
-                  [(integer ..) number])
-              base-environment) '())
-            ((compile-type-expression
-              #'(lambda (number ..) integer)
-              base-environment) '()))))
+(expect-type>=
+  (case-lambda
+    [(integer) number]
+    [(integer ..) number])
+  (lambda (number ..) integer))
 
-(assert (unification:state?
-          (core:type>=
-            ((compile-type-expression
-              #'(lambda (integer) number)
-              base-environment) '())
-            ((compile-type-expression
-              #'(case-lambda
-                  [(number) integer]
-                  [(number ..) integer])
-              base-environment) '()))))
+(expect-type>=
+  (lambda (integer) number)
+  (case-lambda
+    [(number) integer]
+    [(number ..) integer]))
 
-(assert (unification:state?
-          (core:type>=
-            ((compile-type-expression
-              #'(lambda (integer integer ..) number)
-              base-environment) '())
-            ((compile-type-expression
-              #'(case-lambda
-                  [(number) integer]
-                  [(number ..) integer])
-              base-environment) '()))))
+(expect-type>=
+  (lambda (integer integer integer) number)
+  (case-lambda
+    [(number) integer]
+    [(number ..) integer]))
 
-(assert (not
-          (core:type>=
-            ((compile-type-expression
-              #'(lambda (integer integer ..) number)
-              base-environment) '())
-            ((compile-type-expression
-              #'(case-lambda
-                  [(number) integer]
-                  [(number number) integer])
-              base-environment) '()))))
+(expect-type=/=
+  (lambda (integer integer ..) number)
+  (case-lambda
+    [(number) integer]
+    [(number number) integer]))
 
-(assert (not
-          (core:type>=
-            ((compile-type-expression
-              #'(lambda (integer integer ..) number)
-              base-environment) '())
-            ((compile-type-expression
-              #'(case-lambda
-                  [() integer]
-                  [(number number) integer])
-              base-environment) '()))))
+(expect-type=/=
+  (lambda (integer integer ..) number)
+  (case-lambda
+    [() integer]
+    [(number number) integer]))
 
-(assert (not
-          (core:type>=
-            ((compile-type-expression
-              #'(lambda (integer integer ..) number)
-              base-environment) '())
-            ((compile-type-expression
-              #'(case-lambda
-                  [(number number number ..) integer]
-                  [() integer])
-              base-environment) '()))))
+(expect-type=/=
+  (lambda (integer integer ..) number)
+  (case-lambda
+    [(number number number ..) integer]
+    [() integer]))
 
-(assert (unification:state?
-          (core:type>=
-            ((compile-type-expression
-              #'(lambda (integer integer integer) number)
-              base-environment) '())
-            ((compile-type-expression
-              #'(case-lambda
-                  [(number number number ..) integer]
-                  [() integer])
-              base-environment) '()))))
+(expect-type>=
+  (lambda (integer integer integer) number)
+  (case-lambda
+    [(number number number ..) integer]
+    [() integer]))
 
-(assert (not
-          (core:type>=
-            ((compile-type-expression
-              #'(lambda (integer) number)
-              base-environment) '())
-            ((compile-type-expression
-              #'(case-lambda
-                  [(number number number ..) integer]
-                  [() integer])
-              base-environment) '()))))
+(expect-type=/=
+  (lambda (integer) number)
+  (case-lambda
+    [(number number number ..) integer]
+    [() integer]))
 
-(assert (not
-          (core:type>=
-            ((compile-type-expression
-              #'(lambda (integer) number)
-              base-environment) '())
-            ((compile-type-expression
-              #'(case-lambda
-                  [(number number number) integer]
-                  [() integer])
-              base-environment) '()))))
+(expect-type=/=
+  (lambda (integer) number)
+  (case-lambda
+    [(number number number) integer]
+    [() integer]))
 
-(assert (unification:state?
-          (core:type>=
-            ((compile-type-expression
-              #'(lambda (integer) number)
-              base-environment) '())
-            ((compile-type-expression
-              #'(case-lambda
-                  [(number number number ..) integer]
-                  [(number ..) integer])
-              base-environment) '()))))
+(expect-type>=
+  (lambda (integer) number)
+  (case-lambda
+    [(number number number ..) integer]
+    [(number ..) integer]))
 
-(assert (unification:state?
-          (core:type>=
-            ((compile-type-expression
-              #'(case-lambda
-                  [(integer integer integer ..) number]
-                  [(integer ..) number])
-              base-environment) '())
-            ((compile-type-expression
-              #'(case-lambda
-                  [(number number number ..) integer]
-                  [(number ..) integer])
-              base-environment) '()))))
+(expect-type>=
+  (case-lambda
+    [(integer integer integer ..) number]
+    [(integer ..) number])
+  (case-lambda
+    [(number number number ..) integer]
+    [(number ..) integer]))
 
-(assert (unification:state?
-          (core:type>=
-            ((compile-type-expression
-              #'(case-lambda
-                  [(integer integer ..) number]
-                  [(integer ..) number])
-              base-environment) '())
-            ((compile-type-expression
-              #'(case-lambda
-                  [(number number number ..) integer]
-                  [(number ..) integer])
-              base-environment) '()))))
+(expect-type>=
+  (case-lambda
+    [(integer integer ..) number]
+    [(integer ..) number])
+  (case-lambda
+    [(number number number ..) integer]
+    [(number ..) integer]))
 
-(assert (not
-          (core:type>=
-            ((compile-type-expression
-              #'(case-lambda
-                  [(integer integer integer ..) number]
-                  [(integer ..) number])
-              base-environment) '())
-            ((compile-type-expression
-              #'(case-lambda
-                  [(number number number ..) integer]
-                  [(number) integer])
-              base-environment) '()))))
+(expect-type=/=
+  (case-lambda
+    [(integer integer integer ..) number]
+    [(integer ..) number])
+  (case-lambda
+    [(number number number ..) integer]
+    [(number) integer]))
