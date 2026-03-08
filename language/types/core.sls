@@ -47,15 +47,13 @@
           procedure-type?
           procedure-type-return-type
           procedure-type-argument-types
-          procedure-type-rest-argument-type
-          procedure-type-proof-model)
+          procedure-type-rest-argument-type)
 
   (define-record-type procedure-type
     [parent type]
     [fields return-type
             argument-types
-            rest-argument-type
-            proof-model]
+            rest-argument-type]
     [protocol (lambda (new)
                 (rec make-procedure-type
                   (case-lambda
@@ -65,18 +63,11 @@
                       argument-types
                       #f)]
                   [(return-type argument-types rest-argument-type)
-                    (make-procedure-type
-                      return-type
-                      argument-types
-                      rest-argument-type
-                      #f)]
-                  [(return-type argument-types rest-argument-type proof-model)
                     (contract (type-or-var? return-type) return-type)
                     (contract (and (list? argument-types) (for-all type-or-var? argument-types))
                               argument-types)
                     (contract (or (not rest-argument-type) (type-or-var? rest-argument-type)) rest-argument-type)
-                    (contract (or (not proof-model) (procedure? proof-model) (= (procedure-arity-mask proof-model) #b100)) proof-model)
-                    ((new) return-type argument-types rest-argument-type proof-model)])))])
+                    ((new) return-type argument-types rest-argument-type)])))])
 
   (export (rename [make-case-procedure-type case-procedure-type])
           case-procedure-type?
