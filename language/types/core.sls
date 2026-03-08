@@ -5,7 +5,7 @@
 
   (import (chezscheme)
           (prefix (unification) unification:)
-          (only (utilities) option)
+          (only (utilities) option ~~>)
           (dbg))
 
   (define-record-type type)
@@ -78,12 +78,30 @@
                     (contract (or (not proof-model) (procedure? proof-model) (= (procedure-arity-mask proof-model) #b100)) proof-model)
                     ((new) return-type argument-types rest-argument-type proof-model)])))])
 
-  (export case-procedure-type?
+  (export (rename [make-case-procedure-type case-procedure-type])
+          case-procedure-type?
           case-procedure-type-cases)
 
   (define-record-type case-procedure-type
     [parent type]
-    [fields cases])
+    [fields cases]
+    [protocol (lambda (new)
+                (lambda (cases)
+                  (meta-cond [(zero? (optimize-level))
+                                (let loop ([cases cases] [case-count 0] [ns '()] [rs '()])
+                                  (if (null? cases)
+                                      (assert (>= case-count 2))
+                                      (begin
+                                        (assert (pair? cases))
+                                        (assert (procedure-type? (car cases)))
+                                        (let ([n0 (length (procedure-type-argument-types (car cases)))]
+                                              [r0 (not (not (procedure-type-rest-argument-type (car cases))))])
+                                          (assert (for-all (lambda (n1 r1) (if r1 (< n0 n1) (or r0 (not (= n0 n1))))) ns rs))
+                                          (loop (cdr cases)
+                                                (add1 case-count)
+                                                (cons n0 ns)
+                                                (cons r0 rs))))))])
+                  ((new) cases)))])
 
   (export (rename [make-nominal-type nominal-type])
           nominal-type?
@@ -136,36 +154,50 @@
                         (type>= t0 t1 state)))]
                 [(forall-type? t0) (type>= ((forall-type-body/nominals-constructor t0)) t1 state)]
                 [(forall-type? t1) (type>= t0 ((forall-type-body/variables-constructor t1)) state)]
-                [(case-procedure-type? t0) todo]
+                [(case-procedure-type? t0)
+                  (option ?
+                    (cond [(procedure-type? t1) (fold-left (lambda (state t0) (? (type>= t0 t1 state))) state (case-procedure-type-cases t0))]
+                          [(case-procedure-type? t1) (fold-left (lambda (state t0) (? (type>= t0 t1 state))) state (case-procedure-type-cases t0))]
+                          [else #f]))]
                 [(procedure-type? t0)
                   (option ?
-                    (? (procedure-type? t1))
-                    (let loop  ([t0-args (procedure-type-argument-types t0)]
-                                [t1-args (procedure-type-argument-types t1)]
-                                [t0-rest (procedure-type-rest-argument-type t0)]
-                                [t1-rest (procedure-type-rest-argument-type t1)]
-                                [state (? (type>= (procedure-type-return-type t0)
-                                                  (procedure-type-return-type t1)
-                                                  state))])
-                      (cond [(pair? t0-args)
-                              (if (pair? t1-args)
-                                  (loop (cdr t0-args)
-                                        (cdr t1-args)
-                                        t0-rest
-                                        t1-rest
-                                        (? (type>= (car t1-args) (car t0-args) state)))
-                                  (and t1-rest
-                                    (loop (cdr t0-args)
-                                          '()
-                                          t0-rest
-                                          t1-rest
-                                          (? (type>= t1-rest (car t0-args) state)))))]
-                            [(pair? t1-args) #f]
-                            [t0-rest (and t1-rest (type>= t1-rest t0-rest state))]
-                            [else state])))]
+                    (cond [(procedure-type? t1)
+                            (?  (if (procedure-type-rest-argument-type t1)
+                                    (>= (length (procedure-type-argument-types t0))
+                                        (length (procedure-type-argument-types t1)))
+                                    (and
+                                      (not (procedure-type-rest-argument-type t0))
+                                      (=  (length (procedure-type-argument-types t0))
+                                          (length (procedure-type-argument-types t1))))))
+                            (let loop  ([t0-args (procedure-type-argument-types t0)]
+                                        [t1-args (procedure-type-argument-types t1)]
+                                        [t0-rest (procedure-type-rest-argument-type t0)]
+                                        [t1-rest (procedure-type-rest-argument-type t1)]
+                                        [state (? (type>= (procedure-type-return-type t0)
+                                                          (procedure-type-return-type t1)
+                                                          state))])
+                              (cond [(pair? t0-args)
+                                      (if (pair? t1-args)
+                                          (loop (cdr t0-args)
+                                                (cdr t1-args)
+                                                t0-rest
+                                                t1-rest
+                                                (? (type>= (car t1-args) (car t0-args) state)))
+                                          (and t1-rest
+                                            (loop (cdr t0-args)
+                                                  '()
+                                                  t0-rest
+                                                  t1-rest
+                                                  (? (type>= t1-rest (car t0-args) state)))))]
+                                    [(pair? t1-args) #f]
+                                    [t0-rest (and t1-rest (type>= t1-rest t0-rest state))]
+                                    [else state]))]
+                          [(case-procedure-type? t1)
+                            (exists (lambda (t1) (type>= t0 t1 state))
+                                    (case-procedure-type-cases t1))]
+                          [else #f]))]
                 [(super-type? t0)
-                  (cond [(and (super-type? t1) (super-type-lte t1)) =>
-                          (lambda (lte?) (lte? t1 t0 state))]
+                  (cond [(and (super-type? t1) (super-type-lte t1)) => (~~> (<> t1 t0 state))]
                         [else ((super-type-gte t0) t0 t1 state)])]
                 [else (and (equal? t0 t1) state)]))]))
 

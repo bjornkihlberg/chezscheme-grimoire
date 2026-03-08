@@ -15,12 +15,12 @@
           (prefix (language types core) core:)
           (prefix (language utilities) utilities:)
           (prefix (unification) unification:)
-          (only (utilities) option)
+          (only (utilities) option ~~>)
           (dbg))
 
   (define (lookup id env)
     (contract (list? env) env)
-    (cond [(and (identifier? id) (assp (lambda (x) (free-identifier=? x id)) env)) => cdr]
+    (cond [(and (identifier? id) (assp (~~> (free-identifier=? <> id)) env)) => cdr]
           [else #f]))
 
   (define the-type-number
@@ -121,23 +121,55 @@
                     (cons (compile-type-expression arg env local-env)
                           acc))))]
       [(_ (arg* ...) return)
-        (let ([arg-types (map (lambda (t) (compile-type-expression t env local-env)) #'(arg* ...))]
+        (let ([arg-types (map (~~> (compile-type-expression <> env local-env)) #'(arg* ...))]
               [return-type (compile-type-expression #'return env local-env)])
           (lambda (bindings)
             (core:procedure-type
               (return-type bindings)
-              (map (lambda (arg-type) (arg-type bindings)) arg-types))))]
+              (map (~~> (<> bindings)) arg-types))))]
       [(m _ ...) (syntax-violation (datum m) (format "expected (~s (type ...) type) or (~s (type ... type ..) type) but got" (datum m) (datum m)) code)]))
 
+  (define (case-lambda-macro code env local-env)
+    (syntax-case code (..)
+      [(m clause0 clause1 clause* ...)
+        (let loop ([acc '()] [ns '()] [rs '()] [clauses #'(clause0 clause1 clause* ...)])
+          (if (null? clauses)
+              (lambda (bindings) (core:case-procedure-type (fold-left (lambda (cases f) (cons (f bindings) cases)) '() acc)))
+              (let-values ([(arg-types rest-type ret-type)
+                              (syntax-case (car clauses) (..)
+                                [[(arg-type arg-type* ... ..) ret-type]
+                                  (let ([arg-types (reverse #'(arg-type arg-type* ...))])
+                                    (values (reverse (cdr arg-types)) (car arg-types) #'ret-type))]
+                                [[(arg-type* ...) ret-type]
+                                  (values #'(arg-type* ...) #f #'ret-type)]
+                                [_ (syntax-violation (datum m) (format "expected ~s clause to be [(type ...) type] or [(type ... type ..) type] but got" (datum m)) (car clauses))])])
+                (let ([n1 (length arg-types)])
+                  (if (exists (lambda (n0 r) (if r (<= n0 n1) (= n0 n1))) ns rs)
+                      (syntax-violation (datum m) "redundant clause" (car clauses))
+                      (let ([ret-type (compile-type-expression ret-type env local-env)]
+                            [arg-types (map (~~> (compile-type-expression <> env local-env)) arg-types)]
+                            [rest-type (and rest-type (compile-type-expression rest-type env local-env))])
+                        (loop (cons (lambda (bindings)
+                                      (core:procedure-type
+                                        (ret-type bindings)
+                                        (map (~~> (<> bindings)) arg-types)
+                                        (and rest-type (rest-type bindings))))
+                                    acc)
+                              (cons n1 ns)
+                              (cons (not (not rest-type)) rs)
+                              (cdr clauses))))))))]
+      [(m _ ...) (syntax-violation (datum m) (format "expected (~s clause clause clause ...) but got" (datum m)) code)]))
+
   (define base-environment
-    `([,#'=>      . ,(utilities:make-expander for-all-macro)]
-      [,#'lambda  . ,(utilities:make-expander lambda-macro)]
-      [,#'pair    . ,(utilities:make-expander pair)]
-      [,#'number  . ,the-type-number]
-      [,#'integer . ,the-type-exact-number]))
+    `([,#'=>          . ,(utilities:make-expander for-all-macro)]
+      [,#'lambda      . ,(utilities:make-expander lambda-macro)]
+      [,#'case-lambda . ,(utilities:make-expander case-lambda-macro)]
+      [,#'pair        . ,(utilities:make-expander pair)]
+      [,#'number      . ,the-type-number]
+      [,#'integer     . ,the-type-exact-number]))
 
   (define (%null #:code #:env #:local-env)
-    (lambda (#:_) the-type-void))
+    (~~> the-type-void))
 
   (define (%app code #:env #:local-env)
     (syntax-error code "unexpected type expression"))
@@ -150,7 +182,7 @@
         result)))
 
   (define (%vec obj env #:local-env)
-    (lambda (#:_) todo))
+    (~~> todo))
 
   (define (%lit obj #:env #:local-env)
     (let ([x (syntax->datum obj)])
@@ -162,7 +194,7 @@
               (fxvector? x)
               (flvector? x))
           (let ([result (core:base-type x)])
-            (lambda (#:_) result))
+            (~~> result))
           (syntax-error obj "unknown literal"))))
 
   (define compile-type-expression
