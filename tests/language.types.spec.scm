@@ -64,7 +64,7 @@
   (assert (unification:state? (core:type>= type the-type-exact-number)))
   (assert (unification:state? (core:type>= the-type-exact-number type))))
 
-(let ([type ((compile-type-expression #'(=> (a) a) base-environment) '())])
+(let ([type ((compile-type-expression #'(forall (a) a) base-environment) '())])
   (assert (core:forall-type? type))
   (assert (core:nominal-type? ((core:forall-type-body/nominals-constructor type))))
   (assert (not (core:type>= ((core:forall-type-body/nominals-constructor type))
@@ -99,7 +99,7 @@
   (assert (unification:state? (core:type>= t0 t1)))
   (assert (not (core:type>= t1 t0))))
 
-(let ([t0 ((compile-type-expression #'(=> (a) (pair a a)) base-environment) '())]
+(let ([t0 ((compile-type-expression #'(forall (a) (pair a a)) base-environment) '())]
       [t1 ((compile-type-expression #'(pair number number) base-environment) '())]
       [t2 ((compile-type-expression #'(pair number integer) base-environment) '())]
       [t3 ((compile-type-expression #'(pair integer number) base-environment) '())])
@@ -313,3 +313,27 @@
   (case-lambda
     [(number number number ..) integer]
     [(number) integer]))
+
+(expect-type>=
+  (exists (a) a)
+  number)
+
+(expect-type=/=
+  number
+  (exists (a) a))
+
+(expect-type>=
+  (exists (a) a)
+  (forall (a) a))
+
+(expect-type=/=
+  (forall (a) a)
+  (exists (a) a))
+
+(expect-type>=
+  (exists (a) a)
+  (exists (a) a))
+
+(expect-type=/=
+  (exists (a) (lambda (a) (pair a a)))
+  (exists (a b) (lambda (a) (pair a b))))

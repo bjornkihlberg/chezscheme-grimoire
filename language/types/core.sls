@@ -132,6 +132,27 @@
                             (procedure-arity-mask body/variables-constructor))
                   ((new) body/nominals-constructor body/variables-constructor)))])
 
+  (export (rename [make-exists-type exists-type])
+          exists-type?
+          exists-type-body/nominals-constructor
+          exists-type-body/variables-constructor)
+
+  (define-record-type exists-type
+    [parent type]
+    [fields body/nominals-constructor
+            body/variables-constructor]
+    [protocol (lambda (new)
+                (lambda (body/nominals-constructor body/variables-constructor)
+                  (contract (procedure? body/nominals-constructor)
+                            body/nominals-constructor)
+                  (contract (= (procedure-arity-mask body/nominals-constructor) #b1)
+                            (procedure-arity-mask body/nominals-constructor))
+                  (contract (procedure? body/variables-constructor)
+                            body/variables-constructor)
+                  (contract (= (procedure-arity-mask body/variables-constructor) #b1)
+                            (procedure-arity-mask body/variables-constructor))
+                  ((new) body/nominals-constructor body/variables-constructor)))])
+
   (export type>=)
 
   (define type>=
@@ -154,6 +175,8 @@
                         (type>= t0 t1 state)))]
                 [(forall-type? t0) (type>= ((forall-type-body/nominals-constructor t0)) t1 state)]
                 [(forall-type? t1) (type>= t0 ((forall-type-body/variables-constructor t1)) state)]
+                [(exists-type? t0) (type>= ((exists-type-body/variables-constructor t0)) t1 state)]
+                [(exists-type? t1) (type>= t0 ((exists-type-body/nominals-constructor t1)) state)]
                 [(case-procedure-type? t0)
                   (option ?
                     (cond [(procedure-type? t1) (fold-left (lambda (state t0) (? (type>= t0 t1 state))) state (case-procedure-type-cases t0))]
