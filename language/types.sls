@@ -15,7 +15,11 @@
           (prefix (language types core) core:)
           (prefix (language utilities) utilities:)
           (prefix (unification) unification:)
-          (only (utilities) option ~~>)
+          (only (utilities)
+            option
+            ~~>
+            vector-for-all
+            vector-fold-left)
           (dbg))
 
   (define (lookup id env)
@@ -44,6 +48,29 @@
                 (cond [(eq? t the-type-exact-number) state]
                       [(eq? t the-type-number) state]
                       [else #f]))]))
+
+  (define the-type-tuple-identifier '#:type-tuple)
+
+  (define (type-tuple? type)
+    (and
+      (core:super-type? type)
+      (pair? (core:super-type-parameter type))
+      (eq? (car (core:super-type-parameter type)) the-type-tuple-identifier)))
+
+  (define (the-type-tuple items)
+    (contract (vector? items) items)
+    (contract (vector-for-all core:type? items) items)
+    (core:super-type
+      (lambda (t0 t1 state)
+        (cond [(type-tuple? t1)
+                (option ?
+                  (vector-fold-left
+                    (lambda (state t0 t1) (? (core:type>= t0 t1 state)))
+                    state
+                    (cdr (core:super-type-parameter t0))
+                    (cdr (core:super-type-parameter t1))))]
+              [else #f]))
+      `[parameter (,the-type-tuple-identifier . ,items)]))
 
   (define type-pair-identifier '#:type-pair)
 
@@ -198,11 +225,15 @@
         (contract (core:type? result) result)
         result)))
 
-  (define (%vec obj env #:local-env)
-    (~~> todo))
+  (define (%vec code env local-env)
+    (syntax-case code ()
+      [#(t* ...)
+        (let ([ts (vector-map (~~> (compile-type-expression <> env local-env)) (list->vector #'(t* ...)))])
+          (~~> (the-type-tuple (vector-map (lambda (t) (t <>)) ts))))]
+      [_ (syntax-violation '%vec "unexpected vector literal" code)]))
 
-  (define (%lit obj #:env #:local-env)
-    (let ([x (syntax->datum obj)])
+  (define (%lit code #:env #:local-env)
+    (let ([x (syntax->datum code)])
       (if (or (number? x)
               (boolean? x)
               (string? x)
@@ -212,15 +243,15 @@
               (flvector? x))
           (let ([result (core:base-type x)])
             (~~> result))
-          (syntax-error obj "unknown literal"))))
+          (syntax-error code "unknown literal"))))
 
   (define compile-type-expression
     (case-lambda
-      [(obj) (compile-type-expression obj '())]
-      [(obj env) (compile-type-expression obj env '())]
-      [(obj env local-env)
+      [(code) (compile-type-expression code '())]
+      [(code env) (compile-type-expression code env '())]
+      [(code env local-env)
         (utilities:compile
-          obj env local-env
+          code env local-env
           %null
           %app
           %var

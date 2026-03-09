@@ -334,6 +334,18 @@
   (exists (a) a)
   (exists (a) a))
 
+(expect-type>=
+  #(number integer number integer integer)
+  (forall (a b) #(a b a b b)))
+
 (expect-type=/=
-  (exists (a) (lambda (a) (pair a a)))
-  (exists (a b) (lambda (a) (pair a b))))
+  #(number integer number "hello" integer)
+  (forall (a b) #(a b a b b)))
+
+(expect-type>=
+  #(3 "dewey" 3 "dewey" "dewey")
+  (forall (a b) #(a b a b b)))
+
+(expect-type=/=
+  #(3 "dewey" 3 "dewey" "dewey")
+  number)
