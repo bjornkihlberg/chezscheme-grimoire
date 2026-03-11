@@ -22,6 +22,15 @@
 
     (define (make-state) (unsafe-make-state '()))
 
+    (export state-lookup)
+
+    (define (state-lookup e state)
+      (meta-cond [(zero? (optimize-level))
+                    (assert (state? state))])
+      (let loop ([e e])
+        (cond [(and (symbol? e) (assq e (state-substitutions state))) => (lambda (x/y) (loop (cdr x/y)))]
+              [else e])))
+
     (export unify)
 
     (define (unify x y state)
@@ -33,13 +42,6 @@
               [(symbol? x) (unsafe-make-state `([,x . ,y] . ,(state-substitutions state)))]
               [(symbol? y) (unsafe-make-state `([,y . ,x] . ,(state-substitutions state)))]
               [else #f]))))
-
-  (define (state-lookup e state)
-    (meta-cond [(zero? (optimize-level))
-                  (assert (state? state))])
-    (let loop ([e e])
-      (cond [(and (symbol? e) (assq e (state-substitutions state))) => (lambda (x/y) (loop (cdr x/y)))]
-            [else e])))
 
   (export (rename [make-base-type base-type])
           base-type?
