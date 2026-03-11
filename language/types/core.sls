@@ -8,18 +8,11 @@
           (only (utilities) option ~~>)
           (dbg))
 
-  (define-record-type type)
-
-  (export (rename [type-or-var? type?]))
-
-  (define (type-or-var? t) (or (type? t) (unification:var? t)))
-
   (export (rename [make-base-type base-type])
           base-type?
           base-type-value)
 
   (define-record-type base-type
-    [parent type]
     [fields value])
 
   (export (rename [make-super-type super-type])
@@ -29,7 +22,6 @@
           super-type-lte)
 
   (define-record-type super-type
-    [parent type]
     [fields parameter gte lte]
     [protocol (lambda (new)
                 (lambda (gte . kwargs)
@@ -41,7 +33,7 @@
                     (when lte (contract (procedure? lte) lte)
                               (contract (= (procedure-arity-mask lte) #b1000)
                                         (procedure-arity-mask lte)))
-                    ((new) parameter gte lte))))])
+                    (new parameter gte lte))))])
 
   (export (rename [make-procedure-type procedure-type])
           procedure-type?
@@ -50,7 +42,6 @@
           procedure-type-rest-argument-type)
 
   (define-record-type procedure-type
-    [parent type]
     [fields return-type
             argument-types
             rest-argument-type]
@@ -63,18 +54,17 @@
                       argument-types
                       #f)]
                   [(return-type argument-types rest-argument-type)
-                    (contract (type-or-var? return-type) return-type)
-                    (contract (and (list? argument-types) (for-all type-or-var? argument-types))
+                    (contract (type? return-type) return-type)
+                    (contract (and (list? argument-types) (for-all type? argument-types))
                               argument-types)
-                    (contract (or (not rest-argument-type) (type-or-var? rest-argument-type)) rest-argument-type)
-                    ((new) return-type argument-types rest-argument-type)])))])
+                    (contract (or (not rest-argument-type) (type? rest-argument-type)) rest-argument-type)
+                    (new return-type argument-types rest-argument-type)])))])
 
   (export (rename [make-case-procedure-type case-procedure-type])
           case-procedure-type?
           case-procedure-type-cases)
 
   (define-record-type case-procedure-type
-    [parent type]
     [fields cases]
     [protocol (lambda (new)
                 (lambda (cases)
@@ -92,14 +82,13 @@
                                                 (add1 case-count)
                                                 (cons n0 ns)
                                                 (cons r0 rs))))))])
-                  ((new) cases)))])
+                  (new cases)))])
 
   (export (rename [make-nominal-type nominal-type])
           nominal-type?
           nominal-type-identifier)
 
   (define-record-type nominal-type
-    [parent type]
     [fields identifier])
 
   (export (rename [make-forall-type forall-type])
@@ -108,7 +97,6 @@
           forall-type-body/variables-constructor)
 
   (define-record-type forall-type
-    [parent type]
     [fields body/nominals-constructor
             body/variables-constructor]
     [protocol (lambda (new)
@@ -121,7 +109,7 @@
                             body/variables-constructor)
                   (contract (= (procedure-arity-mask body/variables-constructor) #b1)
                             (procedure-arity-mask body/variables-constructor))
-                  ((new) body/nominals-constructor body/variables-constructor)))])
+                  (new body/nominals-constructor body/variables-constructor)))])
 
   (export (rename [make-exists-type exists-type])
           exists-type?
@@ -129,7 +117,6 @@
           exists-type-body/variables-constructor)
 
   (define-record-type exists-type
-    [parent type]
     [fields body/nominals-constructor
             body/variables-constructor]
     [protocol (lambda (new)
@@ -142,15 +129,27 @@
                             body/variables-constructor)
                   (contract (= (procedure-arity-mask body/variables-constructor) #b1)
                             (procedure-arity-mask body/variables-constructor))
-                  ((new) body/nominals-constructor body/variables-constructor)))])
+                  (new body/nominals-constructor body/variables-constructor)))])
+
+  (export type?)
+
+  (define (type? t)
+    (or (unification:var? t)
+        (nominal-type? t)
+        (forall-type? t)
+        (exists-type? t)
+        (base-type? t)
+        (super-type? t)
+        (procedure-type? t)
+        (case-procedure-type? t)))
 
   (export type>=)
 
   (define (type>= t0 t1)
     (lambda (state)
       (let type>= ([t0 t0] [t1 t1] [state state])
-        (contract (type-or-var? t0) t0)
-        (contract (type-or-var? t1) t1)
+        (contract (type? t0) t0)
+        (contract (type? t1) t1)
         (contract (unification:state? state) state)
         (cond [(unification:var? t0)
                 (let ([t0 (unification:walk t0 state)])
