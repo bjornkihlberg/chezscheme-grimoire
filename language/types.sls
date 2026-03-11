@@ -65,7 +65,7 @@
         (cond [(type-tuple? t1)
                 (option ?
                   (vector-fold-left
-                    (lambda (state t0 t1) (? (core:type>= t0 t1 state)))
+                    (lambda (state t0 t1) (? ((core:type>= t0 t1) state)))
                     state
                     (cdr (core:super-type-parameter t0))
                     (cdr (core:super-type-parameter t1))))]
@@ -90,7 +90,7 @@
         (contract (core:type? t0-b) t0-b)
         (contract (core:type? t1-a) t1-a)
         (contract (core:type? t1-b) t1-b)
-        (core:type>= t0-b t1-b (? (core:type>= t0-a t1-a state))))))
+        ((core:type>= t0-b t1-b) (? ((core:type>= t0-a t1-a) state))))))
 
   (define the-type-void (core:nominal-type '#:the-type-void))
 

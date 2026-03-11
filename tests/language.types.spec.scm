@@ -26,63 +26,63 @@
   (syntax-case code ()
     [(m t0 t1)
       #'(unless (unification:state?
-                  (core:type>=
+                  ((core:type>=
                     ((compile-type-expression #'t0 base-environment) '())
-                    ((compile-type-expression #'t1 base-environment) '())))
+                    ((compile-type-expression #'t1 base-environment) '())) (unification:make-state)))
           (syntax-error #'m "test failed at"))]))
 
 (define-syntax (expect-type=/= code)
   (syntax-case code ()
     [(m t0 t1)
       #'(unless (not
-                  (core:type>=
+                  ((core:type>=
                     ((compile-type-expression #'t0 base-environment) '())
-                    ((compile-type-expression #'t1 base-environment) '())))
+                    ((compile-type-expression #'t1 base-environment) '())) (unification:make-state)))
           (syntax-error #'m "test failed at"))]))
 
 (assert (eq? ((compile-type-expression #'()) '()) the-type-void))
-(assert (unification:state? (core:type>= the-type-void the-type-void)))
+(assert (unification:state? ((core:type>= the-type-void the-type-void) (unification:make-state))))
 
 (let ([type ((compile-type-expression #'5) '())])
   (assert (core:base-type? type))
   (assert (equal? (core:base-type-value type) 5))
-  (assert (unification:state? (core:type>= type ((compile-type-expression #'5) '()))))
-  (assert (not (core:type>= type ((compile-type-expression #'4) '())))))
+  (assert (unification:state? ((core:type>= type ((compile-type-expression #'5) '())) (unification:make-state))))
+  (assert (not ((core:type>= type ((compile-type-expression #'4) '())) (unification:make-state)))))
 
-(assert (unification:state? (core:type>= the-type-number the-type-number)))
-(assert (not (core:type>= ((compile-type-expression #'4) '()) the-type-number)))
-(assert (unification:state? (core:type>= the-type-number ((compile-type-expression #'4) '()))))
+(assert (unification:state? ((core:type>= the-type-number the-type-number) (unification:make-state))))
+(assert (not ((core:type>= ((compile-type-expression #'4) '()) the-type-number) (unification:make-state))))
+(assert (unification:state? ((core:type>= the-type-number ((compile-type-expression #'4) '())) (unification:make-state))))
 
-(assert (unification:state? (core:type>= the-type-number ((compile-type-expression #'4.0) '()))))
-(assert (unification:state? (core:type>= the-type-number the-type-exact-number)))
-(assert (not (core:type>= the-type-exact-number the-type-number)))
-(assert (not (core:type>= the-type-exact-number ((compile-type-expression #'4.0) '()))))
-(assert (unification:state? (core:type>= the-type-exact-number the-type-exact-number)))
-(assert (unification:state? (core:type>= the-type-exact-number ((compile-type-expression #'4) '()))))
+(assert (unification:state? ((core:type>= the-type-number ((compile-type-expression #'4.0) '())) (unification:make-state))))
+(assert (unification:state? ((core:type>= the-type-number the-type-exact-number) (unification:make-state))))
+(assert (not ((core:type>= the-type-exact-number the-type-number) (unification:make-state))))
+(assert (not ((core:type>= the-type-exact-number ((compile-type-expression #'4.0) '())) (unification:make-state))))
+(assert (unification:state? ((core:type>= the-type-exact-number the-type-exact-number) (unification:make-state))))
+(assert (unification:state? ((core:type>= the-type-exact-number ((compile-type-expression #'4) '())) (unification:make-state))))
 
 (let ([type ((compile-type-expression #'exact-number `([,#'exact-number . ,the-type-exact-number])) '())])
-  (assert (unification:state? (core:type>= type the-type-exact-number)))
-  (assert (unification:state? (core:type>= the-type-exact-number type))))
+  (assert (unification:state? ((core:type>= type the-type-exact-number) (unification:make-state))))
+  (assert (unification:state? ((core:type>= the-type-exact-number type) (unification:make-state)))))
 
 (let ([type ((compile-type-expression #'(forall (a) a) base-environment) '())])
   (assert (core:forall-type? type))
   (assert (core:nominal-type? ((core:forall-type-body/nominals-constructor type))))
-  (assert (not (core:type>= ((core:forall-type-body/nominals-constructor type))
-                            ((core:forall-type-body/nominals-constructor type)))))
+  (assert (not ((core:type>= ((core:forall-type-body/nominals-constructor type))
+                            ((core:forall-type-body/nominals-constructor type))) (unification:make-state))))
   (assert (unification:var? ((core:forall-type-body/variables-constructor type))))
   (assert (unification:state?
-            (core:type>=
+            ((core:type>=
               ((core:forall-type-body/variables-constructor type))
-              ((core:forall-type-body/variables-constructor type)))))
+              ((core:forall-type-body/variables-constructor type))) (unification:make-state))))
   (assert (unification:state?
-            (core:type>=
+            ((core:type>=
               ((core:forall-type-body/variables-constructor type))
-              ((core:forall-type-body/nominals-constructor type)))))
+              ((core:forall-type-body/nominals-constructor type))) (unification:make-state))))
   (assert (unification:state?
-            (core:type>=
+            ((core:type>=
               ((core:forall-type-body/nominals-constructor type))
-              ((core:forall-type-body/variables-constructor type)))))
-  (assert (unification:state? (core:type>= type type))))
+              ((core:forall-type-body/variables-constructor type))) (unification:make-state))))
+  (assert (unification:state? ((core:type>= type type) (unification:make-state)))))
 
 (expect-syntax-error "unexpected type expression" ((pair number number) number number)
   ((compile-type-expression #'((pair number number) number number) base-environment) '()))
@@ -94,28 +94,28 @@
       [t1 ((compile-type-expression #'(pair integer integer) base-environment) '())])
   (assert (core:super-type? t0))
   (assert (core:super-type? t1))
-  (assert (unification:state? (core:type>= t0 t0)))
-  (assert (unification:state? (core:type>= t1 t1)))
-  (assert (unification:state? (core:type>= t0 t1)))
-  (assert (not (core:type>= t1 t0))))
+  (assert (unification:state? ((core:type>= t0 t0) (unification:make-state))))
+  (assert (unification:state? ((core:type>= t1 t1) (unification:make-state))))
+  (assert (unification:state? ((core:type>= t0 t1) (unification:make-state))))
+  (assert (not ((core:type>= t1 t0) (unification:make-state)))))
 
 (let ([t0 ((compile-type-expression #'(forall (a) (pair a a)) base-environment) '())]
       [t1 ((compile-type-expression #'(pair number number) base-environment) '())]
       [t2 ((compile-type-expression #'(pair number integer) base-environment) '())]
       [t3 ((compile-type-expression #'(pair integer number) base-environment) '())])
-  (assert (not (core:type>= t0 t1)))
-  (assert (unification:state? (core:type>= t1 t0)))
-  (assert (not (core:type>= t2 t0)))
-  (assert (unification:state? (core:type>= t3 t0))))
+  (assert (not ((core:type>= t0 t1) (unification:make-state))))
+  (assert (unification:state? ((core:type>= t1 t0) (unification:make-state))))
+  (assert (not ((core:type>= t2 t0) (unification:make-state))))
+  (assert (unification:state? ((core:type>= t3 t0) (unification:make-state)))))
 
 (let ([t0 ((compile-type-expression #'(lambda (integer integer) integer) base-environment) '())]
       [t1 ((compile-type-expression #'(lambda (integer integer) number) base-environment) '())]
       [t2 ((compile-type-expression #'(lambda (number number) integer) base-environment) '())])
-  (assert (unification:state? (core:type>= t0 t0)))
-  (assert (unification:state? (core:type>= t1 t0)))
-  (assert (not (core:type>= t0 t1)))
-  (assert (unification:state? (core:type>= t1 t2)))
-  (assert (not (core:type>= t2 t1))))
+  (assert (unification:state? ((core:type>= t0 t0) (unification:make-state))))
+  (assert (unification:state? ((core:type>= t1 t0) (unification:make-state))))
+  (assert (not ((core:type>= t0 t1) (unification:make-state))))
+  (assert (unification:state? ((core:type>= t1 t2) (unification:make-state))))
+  (assert (not ((core:type>= t2 t1) (unification:make-state)))))
 
 (expect-type>=
   (lambda (integer integer ..) integer)
