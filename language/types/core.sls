@@ -8,6 +8,17 @@
           (only (utilities) option ~~>)
           (dbg))
 
+  (export (rename [make-state state])
+          state?)
+
+  (define (state? state)
+    (unification:state? state))
+
+  (define make-state
+    (case-lambda
+      [() (unification:make-state)]
+      [(bindings) todo]))
+
   (export (rename [make-base-type base-type])
           base-type?
           base-type-value)
