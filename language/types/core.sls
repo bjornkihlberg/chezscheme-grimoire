@@ -7,34 +7,39 @@
           (only (utilities) option ~~>)
           (dbg))
 
-  (export (rename [make-state state])
+  (export state
           state?
-          state-lookup)
+          state-lookup
+          unify)
 
-  (define (state? state)
-    (and (list? state) (for-all (lambda (x/t) (and (pair? x/t) (symbol? (car x/t)) (type? (cdr x/t)))) state)))
+  (module ()
+    (export (rename [make-state state])
+            state?
+            state-substitutions)
 
-  (define make-state
-    (case-lambda
-      [() '()]
-      [(bindings) todo]))
+    (define-record-type (state unsafe-make-state state?)
+      [fields substitutions])
+
+    (define (make-state) (unsafe-make-state '()))
+
+    (export unify)
+
+    (define (unify x y state)
+      (meta-cond [(zero? (optimize-level))
+                    (assert (state? state))])
+      (let ([x (state-lookup x state)]
+            [y (state-lookup y state)])
+        (cond [(equal? x y) state]
+              [(symbol? x) (unsafe-make-state `([,x . ,y] . ,(state-substitutions state)))]
+              [(symbol? y) (unsafe-make-state `([,y . ,x] . ,(state-substitutions state)))]
+              [else #f]))))
 
   (define (state-lookup e state)
     (meta-cond [(zero? (optimize-level))
                   (assert (state? state))])
     (let loop ([e e])
-      (cond [(and (symbol? e) (assq e state)) => (lambda (x/y) (loop (cdr x/y)))]
+      (cond [(and (symbol? e) (assq e (state-substitutions state))) => (lambda (x/y) (loop (cdr x/y)))]
             [else e])))
-
-  (define (extend-state x y state)
-    (meta-cond [(zero? (optimize-level))
-                  (assert (state? state))])
-    (let ([x (state-lookup x state)]
-          [y (state-lookup y state)])
-      (cond [(equal? x y) state]
-            [(symbol? x) `([,x . ,y] . ,state)]
-            [(symbol? y) `([,y . ,x] . ,state)]
-            [else (assertion-violationf 'extend-state "expected a variable but got ~s and ~s" x y)])))
 
   (export (rename [make-base-type base-type])
           base-type?
@@ -182,12 +187,12 @@
         (cond [(symbol? t0)
                 (let ([t0 (state-lookup t0 state)])
                   (if (symbol? t0)
-                      (extend-state t0 t1 state)
+                      (unify t0 t1 state)
                       (type>= t0 t1 state)))]
               [(symbol? t1)
                 (let ([t1 (state-lookup t1 state)])
                   (if (symbol? t1)
-                      (extend-state t0 t1 state)
+                      (unify t0 t1 state)
                       (type>= t0 t1 state)))]
               [(forall-type? t0) (type>= ((forall-type-body/nominals-constructor t0)) t1 state)]
               [(forall-type? t1) (type>= t0 ((forall-type-body/variables-constructor t1)) state)]
