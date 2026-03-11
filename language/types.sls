@@ -14,7 +14,6 @@
   (import (chezscheme)
           (prefix (language types core) core:)
           (prefix (language utilities) utilities:)
-          (prefix (unification) unification:)
           (only (utilities)
             option
             ~~>
@@ -104,7 +103,7 @@
                 (lambda (bindings)
                   (core:forall-type
                     (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (core:nominal-type (gensym (cdr x/n)))) acc)) bindings var/var-names)))
-                    (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (unification:make-var (gensym (cdr x/n)))) acc)) bindings var/var-names))))))
+                    (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (gensym (cdr x/n))) acc)) bindings var/var-names))))))
               (loop (cons (cons (car vars) #f) local-env)
                     (cons (cons (car vars) (symbol->string (syntax->datum (car vars)))) var/var-names)
                     (cdr vars))))]
@@ -197,7 +196,7 @@
                 (lambda (bindings)
                   (core:exists-type
                     (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (core:nominal-type (gensym (cdr x/n)))) acc)) bindings var/var-names)))
-                    (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (unification:make-var (gensym (cdr x/n)))) acc)) bindings var/var-names))))))
+                    (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (gensym (cdr x/n))) acc)) bindings var/var-names))))))
               (loop (cons (cons (car vars) #f) local-env)
                     (cons (cons (car vars) (symbol->string (syntax->datum (car vars)))) var/var-names)
                     (cdr vars))))]

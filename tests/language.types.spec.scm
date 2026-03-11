@@ -3,7 +3,6 @@
 (import (chezscheme)
         (language types)
         (prefix (language types core) core:)
-        (prefix (unification) unification:)
         (dbg))
 
 (print-gensym 'pretty)
@@ -69,7 +68,7 @@
   (assert (core:nominal-type? ((core:forall-type-body/nominals-constructor type))))
   (assert (not ((core:type>= ((core:forall-type-body/nominals-constructor type))
                             ((core:forall-type-body/nominals-constructor type))) (core:state))))
-  (assert (unification:var? ((core:forall-type-body/variables-constructor type))))
+  (assert (symbol? ((core:forall-type-body/variables-constructor type))))
   (assert (core:state?
             ((core:type>=
               ((core:forall-type-body/variables-constructor type))

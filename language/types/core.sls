@@ -4,7 +4,6 @@
   (export)
 
   (import (chezscheme)
-          (prefix (unification) unification:)
           (only (utilities) option ~~>)
           (dbg))
 
@@ -13,18 +12,18 @@
           state-lookup)
 
   (define (state? state)
-    (unification:state? state))
+    (and (list? state) (for-all (lambda (x/t) (and (pair? x/t) (symbol? (car x/t)) (type? (cdr x/t)))) state)))
 
   (define make-state
     (case-lambda
-      [() (unification:make-state)]
+      [() '()]
       [(bindings) todo]))
 
   (define (state-lookup e state)
     (meta-cond [(zero? (optimize-level))
                   (assert (state? state))])
     (let loop ([e e])
-      (cond [(and (unification:var? e) (assq e (unification:state-substitutions state))) => (lambda (x/y) (loop (cdr x/y)))]
+      (cond [(and (symbol? e) (assq e state)) => (lambda (x/y) (loop (cdr x/y)))]
             [else e])))
 
   (define (extend-state x y state)
@@ -32,9 +31,10 @@
                   (assert (state? state))])
     (let ([x (state-lookup x state)]
           [y (state-lookup y state)])
-      (if (equal? x y)
-          state
-          (unification:unify x y state))))
+      (cond [(equal? x y) state]
+            [(symbol? x) `([,x . ,y] . ,state)]
+            [(symbol? y) `([,y . ,x] . ,state)]
+            [else (assertion-violationf 'extend-state "expected a variable but got ~s and ~s" x y)])))
 
   (export (rename [make-base-type base-type])
           base-type?
@@ -162,7 +162,7 @@
   (export type?)
 
   (define (type? t)
-    (or (unification:var? t)
+    (or (symbol? t)
         (nominal-type? t)
         (forall-type? t)
         (exists-type? t)
@@ -179,14 +179,14 @@
         (contract (type? t0) t0)
         (contract (type? t1) t1)
         (contract (state? state) state)
-        (cond [(unification:var? t0)
+        (cond [(symbol? t0)
                 (let ([t0 (state-lookup t0 state)])
-                  (if (unification:var? t0)
+                  (if (symbol? t0)
                       (extend-state t0 t1 state)
                       (type>= t0 t1 state)))]
-              [(unification:var? t1)
+              [(symbol? t1)
                 (let ([t1 (state-lookup t1 state)])
-                  (if (unification:var? t1)
+                  (if (symbol? t1)
                       (extend-state t0 t1 state)
                       (type>= t0 t1 state)))]
               [(forall-type? t0) (type>= ((forall-type-body/nominals-constructor t0)) t1 state)]
