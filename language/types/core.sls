@@ -9,7 +9,8 @@
           (dbg))
 
   (export (rename [make-state state])
-          state?)
+          state?
+          state-lookup)
 
   (define (state? state)
     (unification:state? state))
@@ -18,6 +19,22 @@
     (case-lambda
       [() (unification:make-state)]
       [(bindings) todo]))
+
+  (define (state-lookup e state)
+    (meta-cond [(zero? (optimize-level))
+                  (assert (state? state))])
+    (let loop ([e e])
+      (cond [(and (unification:var? e) (assq e (unification:state-substitutions state))) => (lambda (x/y) (loop (cdr x/y)))]
+            [else e])))
+
+  (define (extend-state x y state)
+    (meta-cond [(zero? (optimize-level))
+                  (assert (state? state))])
+    (let ([x (state-lookup x state)]
+          [y (state-lookup y state)])
+      (if (equal? x y)
+          state
+          (unification:unify x y state))))
 
   (export (rename [make-base-type base-type])
           base-type?
@@ -161,16 +178,16 @@
       (let type>= ([t0 t0] [t1 t1] [state state])
         (contract (type? t0) t0)
         (contract (type? t1) t1)
-        (contract (unification:state? state) state)
+        (contract (state? state) state)
         (cond [(unification:var? t0)
-                (let ([t0 (unification:walk t0 state)])
+                (let ([t0 (state-lookup t0 state)])
                   (if (unification:var? t0)
-                      (unification:unify t0 t1 state)
+                      (extend-state t0 t1 state)
                       (type>= t0 t1 state)))]
               [(unification:var? t1)
-                (let ([t1 (unification:walk t1 state)])
+                (let ([t1 (state-lookup t1 state)])
                   (if (unification:var? t1)
-                      (unification:unify t0 t1 state)
+                      (extend-state t0 t1 state)
                       (type>= t0 t1 state)))]
               [(forall-type? t0) (type>= ((forall-type-body/nominals-constructor t0)) t1 state)]
               [(forall-type? t1) (type>= t0 ((forall-type-body/variables-constructor t1)) state)]
