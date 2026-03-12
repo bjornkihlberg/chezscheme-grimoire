@@ -48,7 +48,18 @@
           base-type-value)
 
   (define-record-type base-type
-    [fields value])
+    [fields value]
+    [protocol (lambda (new)
+                (lambda (value)
+                  (contract (or (number? value)
+                                (boolean? value)
+                                (string? value)
+                                (char? value)
+                                (bytevector? value)
+                                (fxvector? value)
+                                (flvector? value))
+                            value)
+                  (new value)))])
 
   (export (rename [make-super-type super-type])
           super-type?
