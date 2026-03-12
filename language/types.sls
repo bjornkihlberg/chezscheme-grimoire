@@ -5,7 +5,6 @@
           base-environment
           the-type-void
           the-type-number
-          the-type-exact-number
           number
           integer
           pair
@@ -27,71 +26,24 @@
           [else #f]))
 
   (define the-type-number
-    (core:super-type
-      (lambda (#:self t state)
-        (cond [(eq? t the-type-number) state]
-              [(and (core:base-type? t)
-                    (number? (core:base-type-value t)))
-                state]
-              [else #f]))))
-
-  (define the-type-exact-number
-    (core:super-type
-      (lambda (#:self t state)
-        (cond [(and (core:base-type? t)
-                    (number? (core:base-type-value t))
-                    (exact? (core:base-type-value t)))
-                state]
-              [else #f]))
-      `[lte ,(lambda (#:self t state)
-                (cond [(eq? t the-type-exact-number) state]
-                      [(eq? t the-type-number) state]
-                      [else #f]))]))
-
-  (define the-type-tuple-identifier '#:type-tuple)
-
-  (define (type-tuple? type)
-    (and
-      (core:super-type? type)
-      (pair? (core:super-type-parameter type))
-      (eq? (car (core:super-type-parameter type)) the-type-tuple-identifier)))
+    (core:nominal-type
+      '#:number
+      number?
+      #f))
 
   (define (the-type-tuple items)
-    (contract (vector? items) items)
-    (contract (vector-for-all core:type? items) items)
-    (core:super-type
-      (lambda (t0 t1 state)
-        (cond [(type-tuple? t1)
-                (option ?
-                  (vector-fold-left
-                    (lambda (state t0 t1) (? ((core:type>= t0 t1) state)))
-                    state
-                    (cdr (core:super-type-parameter t0))
-                    (cdr (core:super-type-parameter t1))))]
-              [else #f]))
-      `[parameter (,the-type-tuple-identifier . ,items)]))
+    (core:nominal-type
+      '#:tuple
+      items
+      #f))
 
-  (define type-pair-identifier '#:type-pair)
+  (define (the-type-pair fst snd)
+    (core:nominal-type
+      '#:pair
+      (vector fst snd)
+      #f))
 
-  (define (type-pair-gte self t state)
-    (option ?
-      (? (core:super-type? t))
-      (? (vector? (core:super-type-parameter t)))
-      (? (>= (vector-length (core:super-type-parameter t)) 1))
-      (? (eq? (vector-ref (core:super-type-parameter t) 0) type-pair-identifier))
-      (contract (= (vector-length (core:super-type-parameter t)) 3)
-                (core:super-type-parameter t))
-      (let ([t0-a (vector-ref (core:super-type-parameter self) 1)]
-            [t0-b (vector-ref (core:super-type-parameter self) 2)]
-            [t1-a (vector-ref (core:super-type-parameter t) 1)]
-            [t1-b (vector-ref (core:super-type-parameter t) 2)])
-        (contract (core:type? t0-a) t0-a)
-        (contract (core:type? t0-b) t0-b)
-        (contract (core:type? t1-a) t1-a)
-        (contract (core:type? t1-b) t1-b)
-        ((core:type>= t0-b t1-b) (? ((core:type>= t0-a t1-a) state))))))
-
-  (define the-type-void (core:nominal-type '#:the-type-void))
+  (define the-type-void (core:nominal-type '#:void #f #f))
 
   (define (for-all-macro code env local-env)
     (syntax-case code ()
@@ -102,7 +54,7 @@
                     [var/var-names (reverse var/var-names)])
                 (lambda (bindings)
                   (core:forall-type
-                    (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (core:nominal-type (gensym (cdr x/n)))) acc)) bindings var/var-names)))
+                    (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (core:nominal-type (gensym (cdr x/n)) #f #f)) acc)) bindings var/var-names)))
                     (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (gensym (cdr x/n))) acc)) bindings var/var-names))))))
               (loop (cons (cons (car vars) #f) local-env)
                     (cons (cons (car vars) (symbol->string (syntax->datum (car vars)))) var/var-names)
@@ -118,9 +70,9 @@
         (let ([t0 (compile-type-expression #'t0 env local-env)]
               [t1 (compile-type-expression #'t1 env local-env)])
           (lambda (bindings)
-            (core:super-type
-              type-pair-gte
-              `[parameter ,(vector type-pair-identifier (t0 bindings) (t1 bindings))])))]
+            (the-type-pair
+              (t0 bindings)
+              (t1 bindings))))]
       [(m _ ...) (syntax-violation (datum m) (format "expected (~s type type) but got" (datum m)) code)]))
 
   (define-syntax (.. code) (syntax-error code "misplaced aux keyword"))
@@ -195,7 +147,7 @@
                     [var/var-names (reverse var/var-names)])
                 (lambda (bindings)
                   (core:exists-type
-                    (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (core:nominal-type (gensym (cdr x/n)))) acc)) bindings var/var-names)))
+                    (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (core:nominal-type (gensym (cdr x/n)) #f #f)) acc)) bindings var/var-names)))
                     (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (gensym (cdr x/n))) acc)) bindings var/var-names))))))
               (loop (cons (cons (car vars) #f) local-env)
                     (cons (cons (car vars) (symbol->string (syntax->datum (car vars)))) var/var-names)
@@ -208,8 +160,7 @@
       [,#'lambda      . ,(utilities:make-expander lambda-macro)]
       [,#'case-lambda . ,(utilities:make-expander case-lambda-macro)]
       [,#'pair        . ,(utilities:make-expander pair)]
-      [,#'number      . ,the-type-number]
-      [,#'integer     . ,the-type-exact-number]))
+      [,#'number      . ,the-type-number]))
 
   (define (%null #:code #:env #:local-env)
     (~~> the-type-void))

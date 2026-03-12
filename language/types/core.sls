@@ -4,7 +4,7 @@
   (export)
 
   (import (chezscheme)
-          (only (utilities) option ~~>)
+          (only (utilities) option ~~> vector-for-all vector-fold-left)
           (dbg))
 
   (export state
@@ -61,26 +61,6 @@
                             value)
                   (new value)))])
 
-  (export (rename [make-super-type super-type])
-          super-type?
-          super-type-parameter
-          super-type-gte
-          super-type-lte)
-
-  (define-record-type super-type
-    [fields parameter gte lte]
-    [protocol (lambda (new)
-                (lambda (gte . kwargs)
-                  (let ([lte (cond [(assq 'lte kwargs) => cadr] [else #f])]
-                        [parameter (cond [(assq 'parameter kwargs) => cadr] [else #f])])
-                    (contract (procedure? gte) gte)
-                    (contract (= (procedure-arity-mask gte) #b1000)
-                              (procedure-arity-mask gte))
-                    (when lte (contract (procedure? lte) lte)
-                              (contract (= (procedure-arity-mask lte) #b1000)
-                                        (procedure-arity-mask lte)))
-                    (new parameter gte lte))))])
-
   (export (rename [make-procedure-type procedure-type])
           procedure-type?
           procedure-type-return-type
@@ -132,10 +112,22 @@
 
   (export (rename [make-nominal-type nominal-type])
           nominal-type?
-          nominal-type-identifier)
+          nominal-type-identifier
+          nominal-type-upper-parameters
+          nominal-type-lower-parameters)
 
   (define-record-type nominal-type
-    [fields identifier])
+    [fields identifier upper-parameters lower-parameters]
+    [protocol (lambda (new)
+                (lambda (identifier upper-parameters lower-parameters)
+                  (meta-cond [(zero? (optimize-level))
+                                (assert (symbol? identifier))
+                                (cond [(vector? upper-parameters) (assert (vector-for-all type? upper-parameters))]
+                                      [(procedure? upper-parameters) (assert (logbit? 1 (procedure-arity-mask upper-parameters)))]
+                                      [else (assert (not upper-parameters))])
+                                (cond [(vector? lower-parameters) (assert (vector-for-all type? lower-parameters))]
+                                      [else (assert (not lower-parameters))])])
+                  (new identifier upper-parameters lower-parameters)))])
 
   (export (rename [make-forall-type forall-type])
           forall-type?
@@ -185,7 +177,6 @@
         (forall-type? t)
         (exists-type? t)
         (base-type? t)
-        (super-type? t)
         (procedure-type? t)
         (case-procedure-type? t)))
 
@@ -253,9 +244,45 @@
                           (exists (lambda (t1) (type>= t0 t1 state))
                                   (case-procedure-type-cases t1))]
                         [else #f]))]
-              [(super-type? t0)
-                (cond [(and (super-type? t1) (super-type-lte t1)) => (~~> (<> t1 t0 state))]
-                      [else ((super-type-gte t0) t0 t1 state)])]
+              [(nominal-type? t0)
+                (option ?
+                  (if (nominal-type? t1)
+                      (and (eq? (nominal-type-identifier t0)
+                                (nominal-type-identifier t1))
+                        (let ([state  (cond [(vector? (nominal-type-upper-parameters t0))
+                                              (assert (vector? (nominal-type-upper-parameters t1)))
+                                              (assert (=  (vector-length (nominal-type-upper-parameters t0))
+                                                          (vector-length (nominal-type-upper-parameters t1))))
+                                              (vector-fold-left
+                                                (lambda (state t0 t1) (? (type>= t0 t1 state)))
+                                                state
+                                                (nominal-type-upper-parameters t0)
+                                                (nominal-type-upper-parameters t1))]
+                                            [(procedure? (nominal-type-upper-parameters t0))
+                                              (assert (eq? (nominal-type-upper-parameters t0) (nominal-type-upper-parameters t1)))
+                                              state]
+                                            [else
+                                              (assert (not (nominal-type-upper-parameters t0)))
+                                              (assert (not (nominal-type-upper-parameters t1)))
+                                              state])])
+                          (cond [(nominal-type-lower-parameters t0)
+                                  (assert (vector? (nominal-type-lower-parameters t0)))
+                                  (assert (vector? (nominal-type-lower-parameters t1)))
+                                  (assert (=  (vector-length (nominal-type-lower-parameters t0))
+                                              (vector-length (nominal-type-lower-parameters t1))))
+                                  (vector-fold-left
+                                    (lambda (state t1 t0) (? (type>= t0 t1 state)))
+                                    state
+                                    (nominal-type-lower-parameters t0)
+                                    (nominal-type-lower-parameters t1))]
+                                [else
+                                  (assert (not (nominal-type-lower-parameters t0)))
+                                  (assert (not (nominal-type-lower-parameters t1)))
+                                  state])))
+                      (and (base-type? t1)
+                        (procedure? (nominal-type-upper-parameters t0))
+                        ((nominal-type-upper-parameters t0) (base-type-value t1))
+                        state)))]
               [else (and (equal? t0 t1) state)]))))
 
   (record-type-equal-procedure (record-type-descriptor base-type)

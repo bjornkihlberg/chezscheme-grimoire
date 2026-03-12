@@ -51,17 +51,24 @@
 (assert (core:state? ((core:type>= the-type-number the-type-number) (core:state))))
 (assert (not ((core:type>= ((compile-type-expression #'4) '()) the-type-number) (core:state))))
 (assert (core:state? ((core:type>= the-type-number ((compile-type-expression #'4) '())) (core:state))))
-
 (assert (core:state? ((core:type>= the-type-number ((compile-type-expression #'4.0) '())) (core:state))))
-(assert (core:state? ((core:type>= the-type-number the-type-exact-number) (core:state))))
-(assert (not ((core:type>= the-type-exact-number the-type-number) (core:state))))
-(assert (not ((core:type>= the-type-exact-number ((compile-type-expression #'4.0) '())) (core:state))))
-(assert (core:state? ((core:type>= the-type-exact-number the-type-exact-number) (core:state))))
-(assert (core:state? ((core:type>= the-type-exact-number ((compile-type-expression #'4) '())) (core:state))))
+(assert (core:state? ((core:type>= ((compile-type-expression #'4) '()) ((compile-type-expression #'4) '())) (core:state))))
 
-(let ([type ((compile-type-expression #'exact-number `([,#'exact-number . ,the-type-exact-number])) '())])
-  (assert (core:state? ((core:type>= type the-type-exact-number) (core:state))))
-  (assert (core:state? ((core:type>= the-type-exact-number type) (core:state)))))
+(let ([type ((compile-type-expression #'number `([,#'number . ,(core:base-type 777)])) '())])
+  (assert (core:state? ((core:type>= type (core:base-type 777)) (core:state))))
+  (assert (core:state? ((core:type>= (core:base-type 777) type) (core:state)))))
+
+(let ([id '#:type])
+  (let ([t0 (core:nominal-type id #f (vector (core:base-type 777)))]
+        [t1 (core:nominal-type id #f (vector the-type-number))])
+    (assert (core:state? ((core:type>= t0 t1) (core:state))))))
+
+(let ([id '#:type])
+  (let ([t0 (core:nominal-type id (vector the-type-number) #f)]
+        [t1 (core:nominal-type id (vector (core:base-type 777)) #f)])
+  (assert (core:state? ((core:type>= t0 t1) (core:state))))))
+
+(assert (not ((core:type>= (core:nominal-type '#:type #f #f) (core:base-type 777)) (core:state))))
 
 (let ([type ((compile-type-expression #'(forall (a) a) base-environment) '())])
   (assert (core:forall-type? type))
@@ -90,9 +97,9 @@
   ((compile-type-expression #'(pair number) base-environment) '()))
 
 (let ([t0 ((compile-type-expression #'(pair number number) base-environment) '())]
-      [t1 ((compile-type-expression #'(pair integer integer) base-environment) '())])
-  (assert (core:super-type? t0))
-  (assert (core:super-type? t1))
+      [t1 ((compile-type-expression #'(pair 1337 1337) base-environment) '())])
+  (assert (core:type? t0))
+  (assert (core:type? t1))
   (assert (core:state? ((core:type>= t0 t0) (core:state))))
   (assert (core:state? ((core:type>= t1 t1) (core:state))))
   (assert (core:state? ((core:type>= t0 t1) (core:state))))
@@ -100,16 +107,16 @@
 
 (let ([t0 ((compile-type-expression #'(forall (a) (pair a a)) base-environment) '())]
       [t1 ((compile-type-expression #'(pair number number) base-environment) '())]
-      [t2 ((compile-type-expression #'(pair number integer) base-environment) '())]
-      [t3 ((compile-type-expression #'(pair integer number) base-environment) '())])
+      [t2 ((compile-type-expression #'(pair number 1337) base-environment) '())]
+      [t3 ((compile-type-expression #'(pair 1337 number) base-environment) '())])
   (assert (not ((core:type>= t0 t1) (core:state))))
   (assert (core:state? ((core:type>= t1 t0) (core:state))))
   (assert (not ((core:type>= t2 t0) (core:state))))
   (assert (core:state? ((core:type>= t3 t0) (core:state)))))
 
-(let ([t0 ((compile-type-expression #'(lambda (integer integer) integer) base-environment) '())]
-      [t1 ((compile-type-expression #'(lambda (integer integer) number) base-environment) '())]
-      [t2 ((compile-type-expression #'(lambda (number number) integer) base-environment) '())])
+(let ([t0 ((compile-type-expression #'(lambda (1337 1337) 1337) base-environment) '())]
+      [t1 ((compile-type-expression #'(lambda (1337 1337) number) base-environment) '())]
+      [t2 ((compile-type-expression #'(lambda (number number) 1337) base-environment) '())])
   (assert (core:state? ((core:type>= t0 t0) (core:state))))
   (assert (core:state? ((core:type>= t1 t0) (core:state))))
   (assert (not ((core:type>= t0 t1) (core:state))))
@@ -117,96 +124,101 @@
   (assert (not ((core:type>= t2 t1) (core:state)))))
 
 (expect-type>=
-  (lambda (integer integer ..) integer)
-  (lambda (number number ..) integer))
+  (lambda (1337 1337 ..) 1337)
+  (lambda (number number ..) 1337))
 
 (expect-type>=
-  (lambda (integer) integer)
-  (lambda (integer integer ..) integer))
+  (lambda (1337) 1337)
+  (lambda (1337 1337 ..) 1337))
 
 (expect-type>=
-  (lambda (number integer) integer)
-  (lambda (number number ..) integer))
+  (lambda (number 1337) 1337)
+  (lambda (number number ..) 1337))
 
 (expect-type>=
-  (lambda (integer integer number number integer) number)
-  (lambda (number number ..) integer))
+  (lambda (1337 1337 number number 1337) number)
+  (lambda (number number ..) 1337))
 
 (expect-type>=
-  (lambda (integer integer number number integer) number)
-  (lambda (number ..) integer))
+  (lambda (1337 1337 number number 1337) number)
+  (lambda (number ..) 1337))
 
 (expect-type>=
   (lambda () number)
-  (lambda (number ..) integer))
+  (lambda (number ..) 1337))
 
 (expect-type=/=
   (lambda (number) number)
-  (lambda () integer))
+  (lambda () 1337))
 
 (expect-type=/=
   (lambda () number)
-  (lambda (number) integer))
+  (lambda (number) 1337))
 
 (expect-type=/=
   (lambda (number ..) number)
-  (lambda (number) integer))
+  (lambda (number) 1337))
 
 (expect-type=/=
-  (lambda (integer ..) number)
-  (lambda () integer))
+  (lambda (1337 ..) number)
+  (lambda () 1337))
 
 (expect-type>=
-  (lambda (integer) number)
-  (lambda (number ..) integer))
+  (lambda (1337) number)
+  (lambda (number ..) 1337))
 
-(expect-syntax-error "expected (case-lambda clause clause clause ...) but got" (case-lambda integer)
+(assert (not ((core:type>=
+                (core:nominal-type '#:type #f #f)
+                ((compile-type-expression #'(lambda (1337) number) base-environment) '()))
+              (core:state))))
+
+(expect-syntax-error "expected (case-lambda clause clause clause ...) but got" (case-lambda 1337)
   (compile-type-expression
     #'(case-lambda
-        integer)
+        1337)
     base-environment))
 
-(expect-syntax-error "expected case-lambda clause to be [(type ...) type] or [(type ... type ..) type] but got" integer
+(expect-syntax-error "expected case-lambda clause to be [(type ...) type] or [(type ... type ..) type] but got" 1337
   ((compile-type-expression
     #'(case-lambda
-        integer
+        1337
         number)
     base-environment) '()))
 
-(expect-syntax-error "redundant clause" [(integer) integer]
+(expect-syntax-error "redundant clause" [(1337) 1337]
   ((compile-type-expression
     #'(case-lambda
         [(number) number]
-        [(integer) integer])
+        [(1337) 1337])
     base-environment) '()))
 
-(expect-syntax-error "redundant clause" [(integer) integer]
+(expect-syntax-error "redundant clause" [(1337) 1337]
   ((compile-type-expression
     #'(case-lambda
-        [(integer ..) number]
-        [(integer) integer])
+        [(1337 ..) number]
+        [(1337) 1337])
     base-environment) '()))
 
-(expect-syntax-error "redundant clause" [(integer integer integer) integer]
+(expect-syntax-error "redundant clause" [(1337 1337 1337) 1337]
   ((compile-type-expression
     #'(case-lambda
-        [(integer ..) number]
-        [(integer integer integer) integer])
+        [(1337 ..) number]
+        [(1337 1337 1337) 1337])
     base-environment) '()))
 
-(expect-syntax-error "redundant clause" [(integer ..) number]
+(expect-syntax-error "redundant clause" [(1337 ..) number]
   ((compile-type-expression
     #'(case-lambda
-        [(integer) integer]
-        [(integer ..) number]
-        [(integer ..) number])
+        [(1337) 1337]
+        [(1337 ..) number]
+        [(1337 ..) number])
     base-environment) '()))
 
 (expect-syntax-error "redundant clause" [() number]
   ((compile-type-expression
     #'(case-lambda
-        [(integer) integer]
-        [(integer ..) number]
+        [(1337) 1337]
+        [(1337 ..) number]
         [() number])
     base-environment) '()))
 
@@ -214,104 +226,104 @@
           ((compile-type-expression
                     #'(case-lambda
                         [(number) number]
-                        [(integer ..) integer])
+                        [(1337 ..) 1337])
                     base-environment) '())))
 
 (expect-type=/=
   (case-lambda
     [(number) number]
-    [(integer ..) integer])
-  (lambda (integer ..) integer))
+    [(1337 ..) 1337])
+  (lambda (1337 ..) 1337))
 
 (expect-type=/=
   (case-lambda
-    [(integer) number]
-    [(integer ..) integer])
+    [(1337) number]
+    [(1337 ..) 1337])
   (lambda (number ..) number))
 
 (expect-type>=
   (case-lambda
-    [(integer) number]
-    [(integer ..) number])
-  (lambda (number ..) integer))
+    [(1337) number]
+    [(1337 ..) number])
+  (lambda (number ..) 1337))
 
 (expect-type>=
-  (lambda (integer) number)
+  (lambda (1337) number)
   (case-lambda
-    [(number) integer]
-    [(number ..) integer]))
+    [(number) 1337]
+    [(number ..) 1337]))
 
 (expect-type>=
-  (lambda (integer integer integer) number)
+  (lambda (1337 1337 1337) number)
   (case-lambda
-    [(number) integer]
-    [(number ..) integer]))
+    [(number) 1337]
+    [(number ..) 1337]))
 
 (expect-type=/=
-  (lambda (integer integer ..) number)
+  (lambda (1337 1337 ..) number)
   (case-lambda
-    [(number) integer]
-    [(number number) integer]))
+    [(number) 1337]
+    [(number number) 1337]))
 
 (expect-type=/=
-  (lambda (integer integer ..) number)
+  (lambda (1337 1337 ..) number)
   (case-lambda
-    [() integer]
-    [(number number) integer]))
+    [() 1337]
+    [(number number) 1337]))
 
 (expect-type=/=
-  (lambda (integer integer ..) number)
+  (lambda (1337 1337 ..) number)
   (case-lambda
-    [(number number number ..) integer]
-    [() integer]))
+    [(number number number ..) 1337]
+    [() 1337]))
 
 (expect-type>=
-  (lambda (integer integer integer) number)
+  (lambda (1337 1337 1337) number)
   (case-lambda
-    [(number number number ..) integer]
-    [() integer]))
+    [(number number number ..) 1337]
+    [() 1337]))
 
 (expect-type=/=
-  (lambda (integer) number)
+  (lambda (1337) number)
   (case-lambda
-    [(number number number ..) integer]
-    [() integer]))
+    [(number number number ..) 1337]
+    [() 1337]))
 
 (expect-type=/=
-  (lambda (integer) number)
+  (lambda (1337) number)
   (case-lambda
-    [(number number number) integer]
-    [() integer]))
+    [(number number number) 1337]
+    [() 1337]))
 
 (expect-type>=
-  (lambda (integer) number)
+  (lambda (1337) number)
   (case-lambda
-    [(number number number ..) integer]
-    [(number ..) integer]))
-
-(expect-type>=
-  (case-lambda
-    [(integer integer integer ..) number]
-    [(integer ..) number])
-  (case-lambda
-    [(number number number ..) integer]
-    [(number ..) integer]))
+    [(number number number ..) 1337]
+    [(number ..) 1337]))
 
 (expect-type>=
   (case-lambda
-    [(integer integer ..) number]
-    [(integer ..) number])
+    [(1337 1337 1337 ..) number]
+    [(1337 ..) number])
   (case-lambda
-    [(number number number ..) integer]
-    [(number ..) integer]))
+    [(number number number ..) 1337]
+    [(number ..) 1337]))
+
+(expect-type>=
+  (case-lambda
+    [(1337 1337 ..) number]
+    [(1337 ..) number])
+  (case-lambda
+    [(number number number ..) 1337]
+    [(number ..) 1337]))
 
 (expect-type=/=
   (case-lambda
-    [(integer integer integer ..) number]
-    [(integer ..) number])
+    [(1337 1337 1337 ..) number]
+    [(1337 ..) number])
   (case-lambda
-    [(number number number ..) integer]
-    [(number) integer]))
+    [(number number number ..) 1337]
+    [(number) 1337]))
 
 (expect-type>=
   (exists (a) a)
@@ -334,11 +346,11 @@
   (exists (a) a))
 
 (expect-type>=
-  #(number integer number integer integer)
+  #(number 1337 number 1337 1337)
   (forall (a b) #(a b a b b)))
 
 (expect-type=/=
-  #(number integer number "hello" integer)
+  #(number 1337 number "hello" 1337)
   (forall (a b) #(a b a b b)))
 
 (expect-type>=
