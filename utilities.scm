@@ -2,6 +2,7 @@
 
 (library (utilities)
   (export vector-fold-left
+          vector-fold-right
           vector-for-all
           option
           ~>
@@ -101,6 +102,18 @@
         (unless (apply = (map vector-length (cons xs xss))) (assertion-violationf 'vector-fold-left "expected same length vectors but got ~s" (cons xs xss)))
         (unless (procedure? f) (assertion-violationf 'vector-fold-left "expected procedure but got ~s" f))
         (unless (logbit? (+ 2 (length xss)) (procedure-arity-mask f)) (assertion-violationf 'vector-fold-left "expected procedure arity = ~s" (+ 2 (length xss))))])
+    (let ([xss (cons xs xss)])
+      (do ([i 0 (add1 i)]
+           [acc acc (apply f acc (map (lambda (xs) (vector-ref xs i)) xss))])
+          ((>= i (vector-length xs)) acc))))
+
+  (define (vector-fold-right f acc xs . xss)
+    (meta-cond
+      [(= (optimize-level) 0)
+        (unless (for-all vector? (cons xs xss)) (assertion-violationf 'vector-fold-right "expected vectors but got ~s" (cons xs xss)))
+        (unless (apply = (map vector-length (cons xs xss))) (assertion-violationf 'vector-fold-right "expected same length vectors but got ~s" (cons xs xss)))
+        (unless (procedure? f) (assertion-violationf 'vector-fold-right "expected procedure but got ~s" f))
+        (unless (logbit? (+ 2 (length xss)) (procedure-arity-mask f)) (assertion-violationf 'vector-fold-right "expected procedure arity = ~s" (+ 2 (length xss))))])
     (let ([xss (cons xs xss)])
       (do ([i (sub1 (vector-length xs)) (sub1 i)]
            [acc acc (apply f acc (map (lambda (xs) (vector-ref xs i)) xss))])
