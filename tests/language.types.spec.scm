@@ -335,3 +335,26 @@
                         [(number number number ..) 1337]
                         [(number) 1337])))
               (core:state))))
+
+(let ([state (core:state)])
+  (let ([result ((core:type>=
+                  (type (case-lambda
+                          [(7.9) 7.9]
+                          [(7.9 ..) 7.9]))
+                  (type (for-all (a)
+                          (case-lambda
+                            [(a a) 1]
+                            [(a ..) a]))))
+                  state)])
+    (assert (core:state? result))
+    (assert (not (eq? result state)))))
+
+(assert (not ((core:type>=
+                (type (case-lambda
+                        [(7.9) 3.14]
+                        [(7.9 ..) 7.9]))
+                (type (for-all (a)
+                        (case-lambda
+                          [(a a) 1]
+                          [(a ..) a]))))
+              (core:state))))
