@@ -7,20 +7,31 @@
           (only (utilities) option ~~> vector-for-all vector-fold-left)
           (dbg))
 
-  (export state
+  (export (rename [make-state state])
           state?
           state-lookup
           unify)
 
   (module ()
-    (export (rename [make-state state])
+    (export make-state
             state?
             state-substitutions)
 
     (define-record-type (state unsafe-make-state state?)
       [fields substitutions])
 
-    (define (make-state) (unsafe-make-state '()))
+    (define make-state
+      (case-lambda
+        [() (unsafe-make-state '())]
+        [(substitutions)
+          (meta-cond [(zero? (optimize-level))
+                        (assert (list? substitutions))
+                        (for-each (lambda (substitution)
+                                    (assert (pair? substitution))
+                                    (assert (symbol? (car substitution)))
+                                    (assert (type? (cdr substitution))))
+                                  substitutions)])
+          (unsafe-make-state substitutions)]))
 
     (export state-lookup)
 
@@ -38,7 +49,7 @@
                     (assert (state? state))])
       (let ([x (state-lookup x state)]
             [y (state-lookup y state)])
-        (cond [(equal? x y) state]
+        (cond [(equal? x y) #t]
               [(symbol? x) (unsafe-make-state `([,x . ,y] . ,(state-substitutions state)))]
               [(symbol? y) (unsafe-make-state `([,y . ,x] . ,(state-substitutions state)))]
               [else #f]))))
@@ -68,9 +79,7 @@
           procedure-type-rest-argument-type)
 
   (define-record-type procedure-type
-    [fields return-type
-            argument-types
-            rest-argument-type]
+    [fields return-type argument-types rest-argument-type]
     [protocol (lambda (new)
                 (rec make-procedure-type
                   (case-lambda
@@ -131,43 +140,29 @@
 
   (export (rename [make-forall-type forall-type])
           forall-type?
-          forall-type-body/nominals-constructor
-          forall-type-body/variables-constructor)
+          forall-type-constructor)
 
   (define-record-type forall-type
-    [fields body/nominals-constructor
-            body/variables-constructor]
+    [fields constructor]
     [protocol (lambda (new)
-                (lambda (body/nominals-constructor body/variables-constructor)
-                  (contract (procedure? body/nominals-constructor)
-                            body/nominals-constructor)
-                  (contract (= (procedure-arity-mask body/nominals-constructor) #b1)
-                            (procedure-arity-mask body/nominals-constructor))
-                  (contract (procedure? body/variables-constructor)
-                            body/variables-constructor)
-                  (contract (= (procedure-arity-mask body/variables-constructor) #b1)
-                            (procedure-arity-mask body/variables-constructor))
-                  (new body/nominals-constructor body/variables-constructor)))])
+                (lambda (constructor)
+                  (contract (procedure? constructor) constructor)
+                  (contract (logbit? 0 (procedure-arity-mask constructor))
+                            (procedure-arity-mask constructor))
+                  (new constructor)))])
 
   (export (rename [make-exists-type exists-type])
           exists-type?
-          exists-type-body/nominals-constructor
-          exists-type-body/variables-constructor)
+          exists-type-constructor)
 
   (define-record-type exists-type
-    [fields body/nominals-constructor
-            body/variables-constructor]
+    [fields constructor]
     [protocol (lambda (new)
-                (lambda (body/nominals-constructor body/variables-constructor)
-                  (contract (procedure? body/nominals-constructor)
-                            body/nominals-constructor)
-                  (contract (= (procedure-arity-mask body/nominals-constructor) #b1)
-                            (procedure-arity-mask body/nominals-constructor))
-                  (contract (procedure? body/variables-constructor)
-                            body/variables-constructor)
-                  (contract (= (procedure-arity-mask body/variables-constructor) #b1)
-                            (procedure-arity-mask body/variables-constructor))
-                  (new body/nominals-constructor body/variables-constructor)))])
+                (lambda (constructor)
+                  (contract (procedure? constructor) constructor)
+                  (contract (logbit? 0 (procedure-arity-mask constructor))
+                            (procedure-arity-mask constructor))
+                  (new constructor)))])
 
   (export type?)
 
@@ -183,30 +178,42 @@
   (export type>=)
 
   (define (type>= t0 t1)
+    (contract (type? t0) t0)
+    (contract (type? t1) t1)
     (lambda (state)
       (let type>= ([t0 t0] [t1 t1] [state state])
-        (contract (type? t0) t0)
-        (contract (type? t1) t1)
-        (contract (state? state) state)
-        (cond [(symbol? t0)
-                (let ([t0 (state-lookup t0 state)])
-                  (if (symbol? t0)
+        (assert (state? state))
+        (cond [(and (eq? t0 t1) state)]
+
+              [(or (symbol? t0) (symbol? t1))
+                (let ([t0 (state-lookup t0 state)]
+                      [t1 (state-lookup t1 state)])
+                  (if (or (symbol? t0) (symbol? t1))
                       (unify t0 t1 state)
                       (type>= t0 t1 state)))]
-              [(symbol? t1)
-                (let ([t1 (state-lookup t1 state)])
-                  (if (symbol? t1)
-                      (unify t0 t1 state)
-                      (type>= t0 t1 state)))]
-              [(forall-type? t0) (type>= ((forall-type-body/nominals-constructor t0)) t1 state)]
-              [(forall-type? t1) (type>= t0 ((forall-type-body/variables-constructor t1)) state)]
-              [(exists-type? t0) (type>= ((exists-type-body/variables-constructor t0)) t1 state)]
-              [(exists-type? t1) (type>= t0 ((exists-type-body/nominals-constructor t1)) state)]
+
+              [(forall-type? t0)
+                (let-values ([(var-syms t0) ((forall-type-constructor t0))])
+                  (type>= t0 t1 (fold-left (lambda (state var-sym) (unify var-sym (make-nominal-type var-sym #f #f) state)) state var-syms)))]
+
+              [(forall-type? t1)
+                (let-values ([(#:var-syms t1) ((forall-type-constructor t1))])
+                  (type>= t0 t1 state))]
+
+              [(exists-type? t0)
+                (let-values ([(#:var-syms t0) ((exists-type-constructor t0))])
+                  (type>= t0 t1 state))]
+
+              [(exists-type? t1)
+                (let-values ([(var-syms t1) ((exists-type-constructor t1))])
+                  (type>= t0 t1 (fold-left (lambda (state var-sym) (unify var-sym (make-nominal-type var-sym #f #f) state)) state var-syms)))]
+
               [(case-procedure-type? t0)
                 (option ?
                   (cond [(procedure-type? t1) (fold-left (lambda (state t0) (? (type>= t0 t1 state))) state (case-procedure-type-cases t0))]
                         [(case-procedure-type? t1) (fold-left (lambda (state t0) (? (type>= t0 t1 state))) state (case-procedure-type-cases t0))]
                         [else #f]))]
+
               [(procedure-type? t0)
                 (option ?
                   (cond [(procedure-type? t1)
@@ -244,27 +251,28 @@
                           (exists (lambda (t1) (type>= t0 t1 state))
                                   (case-procedure-type-cases t1))]
                         [else #f]))]
+
               [(nominal-type? t0)
                 (option ?
                   (if (nominal-type? t1)
                       (and (eq? (nominal-type-identifier t0)
                                 (nominal-type-identifier t1))
-                        (let ([state  (cond [(vector? (nominal-type-upper-parameters t0))
-                                              (assert (vector? (nominal-type-upper-parameters t1)))
-                                              (assert (=  (vector-length (nominal-type-upper-parameters t0))
-                                                          (vector-length (nominal-type-upper-parameters t1))))
-                                              (vector-fold-left
-                                                (lambda (state t0 t1) (? (type>= t0 t1 state)))
-                                                state
-                                                (nominal-type-upper-parameters t0)
-                                                (nominal-type-upper-parameters t1))]
-                                            [(procedure? (nominal-type-upper-parameters t0))
-                                              (assert (eq? (nominal-type-upper-parameters t0) (nominal-type-upper-parameters t1)))
-                                              state]
-                                            [else
-                                              (assert (not (nominal-type-upper-parameters t0)))
-                                              (assert (not (nominal-type-upper-parameters t1)))
-                                              state])])
+                        (let ([state (? (cond [(vector? (nominal-type-upper-parameters t0))
+                                                (assert (vector? (nominal-type-upper-parameters t1)))
+                                                (assert (=  (vector-length (nominal-type-upper-parameters t0))
+                                                            (vector-length (nominal-type-upper-parameters t1))))
+                                                (vector-fold-left
+                                                  (lambda (state t0 t1) (? (type>= t0 t1 state)))
+                                                  state
+                                                  (nominal-type-upper-parameters t0)
+                                                  (nominal-type-upper-parameters t1))]
+                                              [(procedure? (nominal-type-upper-parameters t0))
+                                                (assert (eq? (nominal-type-upper-parameters t0) (nominal-type-upper-parameters t1)))
+                                                state]
+                                              [else
+                                                (assert (not (nominal-type-upper-parameters t0)))
+                                                (assert (not (nominal-type-upper-parameters t1)))
+                                                state]))])
                           (cond [(nominal-type-lower-parameters t0)
                                   (assert (vector? (nominal-type-lower-parameters t0)))
                                   (assert (vector? (nominal-type-lower-parameters t1)))
@@ -283,6 +291,7 @@
                         (procedure? (nominal-type-upper-parameters t0))
                         ((nominal-type-upper-parameters t0) (base-type-value t1))
                         state)))]
+
               [else (and (equal? t0 t1) state)]))))
 
   (record-type-equal-procedure (record-type-descriptor base-type)

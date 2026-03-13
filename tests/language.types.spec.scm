@@ -21,74 +21,93 @@
           expr
           (syntax-violation 'm "expected syntax error in" #'expr))]))
 
-(define-syntax (expect-type>= code)
+(define-syntax (type code)
   (syntax-case code ()
-    [(m t0 t1)
-      #'(unless (core:state?
-                  ((core:type>=
-                    ((compile-type-expression #'t0 base-environment) '())
-                    ((compile-type-expression #'t1 base-environment) '())) (core:state)))
-          (syntax-error #'m "test failed at"))]))
+    [(m expr)
+      #'((compile-type-expression #'expr base-environment) '())]))
 
-(define-syntax (expect-type=/= code)
-  (syntax-case code ()
-    [(m t0 t1)
-      #'(unless (not
-                  ((core:type>=
-                    ((compile-type-expression #'t0 base-environment) '())
-                    ((compile-type-expression #'t1 base-environment) '())) (core:state)))
-          (syntax-error #'m "test failed at"))]))
+(assert (eq? (type ()) the-type-void))
 
-(assert (eq? ((compile-type-expression #'()) '()) the-type-void))
-(assert (core:state? ((core:type>= the-type-void the-type-void) (core:state))))
+(let ([state (core:state)]) (assert (eq? state ((core:type>= (type ()) (type ())) state))))
+(let ([state (core:state)]) (assert (eq? state ((core:type>= (type 5) (type 5)) state))))
+(assert (not ((core:type>= (type 7) (type 4)) (core:state))))
+(let ([state (core:state)]) (assert (eq? state ((core:type>= (type number) (type number)) state))))
+(assert (not ((core:type>= (type 33) (type number)) (core:state))))
+(let ([state (core:state)]) (assert (eq? state ((core:type>= (type number) (type 33)) state))))
 
-(let ([type ((compile-type-expression #'5) '())])
-  (assert (core:base-type? type))
-  (assert (equal? (core:base-type-value type) 5))
-  (assert (core:state? ((core:type>= type ((compile-type-expression #'5) '())) (core:state))))
-  (assert (not ((core:type>= type ((compile-type-expression #'4) '())) (core:state)))))
-
-(assert (core:state? ((core:type>= the-type-number the-type-number) (core:state))))
-(assert (not ((core:type>= ((compile-type-expression #'4) '()) the-type-number) (core:state))))
-(assert (core:state? ((core:type>= the-type-number ((compile-type-expression #'4) '())) (core:state))))
-(assert (core:state? ((core:type>= the-type-number ((compile-type-expression #'4.0) '())) (core:state))))
-(assert (core:state? ((core:type>= ((compile-type-expression #'4) '()) ((compile-type-expression #'4) '())) (core:state))))
-
-(let ([type ((compile-type-expression #'number `([,#'number . ,(core:base-type 777)])) '())])
-  (assert (core:state? ((core:type>= type (core:base-type 777)) (core:state))))
-  (assert (core:state? ((core:type>= (core:base-type 777) type) (core:state)))))
+(let ([type ((compile-type-expression #'x `([,#'x . ,(core:base-type 777)])) '())])
+  (let ([state (core:state)]) (assert (eq? state ((core:type>= type (core:base-type 777)) state))))
+  (let ([state (core:state)]) (assert (eq? state ((core:type>= (core:base-type 777) type) state)))))
 
 (let ([id '#:type])
   (let ([t0 (core:nominal-type id #f (vector (core:base-type 777)))]
         [t1 (core:nominal-type id #f (vector the-type-number))])
-    (assert (core:state? ((core:type>= t0 t1) (core:state))))))
+    (let ([state (core:state)]) (assert (eq? state ((core:type>= t0 t1) state))))))
 
 (let ([id '#:type])
   (let ([t0 (core:nominal-type id (vector the-type-number) #f)]
         [t1 (core:nominal-type id (vector (core:base-type 777)) #f)])
-  (assert (core:state? ((core:type>= t0 t1) (core:state))))))
+  (let ([state (core:state)]) (assert (eq? state ((core:type>= t0 t1) state))))))
 
-(assert (not ((core:type>= (core:nominal-type '#:type #f #f) (core:base-type 777)) (core:state))))
+(assert (not ((core:type>= (core:nominal-type '#:type #f #f) (type 777)) (core:state))))
+(assert (not ((core:type>= (core:nominal-type '#:type string? #f) (type 777)) (core:state))))
+(let ([state (core:state)]) (assert (eq? state ((core:type>= (core:nominal-type '#:type string? #f) (type "yo")) state))))
 
-(let ([type ((compile-type-expression #'(forall (a) a) base-environment) '())])
-  (assert (core:forall-type? type))
-  (assert (core:nominal-type? ((core:forall-type-body/nominals-constructor type))))
-  (assert (not ((core:type>= ((core:forall-type-body/nominals-constructor type))
-                            ((core:forall-type-body/nominals-constructor type))) (core:state))))
-  (assert (symbol? ((core:forall-type-body/variables-constructor type))))
-  (assert (core:state?
-            ((core:type>=
-              ((core:forall-type-body/variables-constructor type))
-              ((core:forall-type-body/variables-constructor type))) (core:state))))
-  (assert (core:state?
-            ((core:type>=
-              ((core:forall-type-body/variables-constructor type))
-              ((core:forall-type-body/nominals-constructor type))) (core:state))))
-  (assert (core:state?
-            ((core:type>=
-              ((core:forall-type-body/nominals-constructor type))
-              ((core:forall-type-body/variables-constructor type))) (core:state))))
-  (assert (core:state? ((core:type>= type type) (core:state)))))
+(let ([x '#:x] [state (core:state)])
+  (let ([result ((core:type>= x (type #\a)) state)])
+    (assert (core:state? result))
+    (assert (not (eq? result state)))
+    (let ([result (core:state-lookup x result)])
+      (assert (core:base-type? result))
+      (assert (equal? (core:base-type-value result)
+                      #\a)))))
+
+(let ([x '#:x] [state (core:state)])
+  (let ([result ((core:type>= (type "huey dewey louie") x) state)])
+    (assert (core:state? result))
+    (assert (not (eq? result state)))
+    (let ([result (core:state-lookup x result)])
+      (assert (core:base-type? result))
+      (assert (equal? (core:base-type-value result)
+                      "huey dewey louie")))))
+
+(let ([state (core:state)]) (assert (eq? state ((core:type>= 'x 'x) state))))
+
+(let ([x '#:x] [y '#:y] [state (core:state)])
+  (let ([result ((core:type>= x y) (core:state))])
+    (assert (core:state? result))
+    (assert (not (eq? result state)))
+    (assert (eq? (core:state-lookup x result) y))))
+
+(let ([state (core:state)]) (assert (eq? state ((core:type>= (type 5) (type (for-all (a) 5))) state))))
+(let* ([state (core:state)] [result ((core:type>= (type 5) (type (for-all (a) a))) state)])
+  (assert (core:state? result))
+  (assert (not (eq? state result))))
+(let* ([state (core:state)] [result ((core:type>= (type (for-all (a) 3.14)) (type 3.14)) state)])
+  (assert (core:state? result))
+  (assert (not (eq? state result))))
+(assert (not ((core:type>= (type (for-all (a) a)) (type 5)) (core:state))))
+(let* ([state (core:state)] [result ((core:type>= '#:x (type (for-all (a) a))) state)])
+  (assert (core:state? result))
+  (assert (not (eq? state result))))
+(let* ([state (core:state)] [result ((core:type>= (type (for-all (a) a)) '#:x) state)])
+  (assert (core:state? result))
+  (assert (not (eq? state result))))
+
+(let ([state (core:state)]) (assert (eq? state ((core:type>= (type (exists (a) 5)) (type 5)) state))))
+(let* ([state (core:state)] [result ((core:type>= (type (exists (a) a)) (type 5)) state)])
+  (assert (core:state? result))
+  (assert (not (eq? state result))))
+(let* ([state (core:state)] [result ((core:type>= (type 3.14) (type (exists (a) 3.14))) state)])
+  (assert (core:state? result))
+  (assert (not (eq? state result))))
+(assert (not ((core:type>= (type 5) (type (exists (a) a))) (core:state))))
+(let* ([state (core:state)] [result ((core:type>= (type (exists (a) a)) '#:x) state)])
+  (assert (core:state? result))
+  (assert (not (eq? state result))))
+(let* ([state (core:state)] [result ((core:type>= '#:x (type (exists (a) a))) state)])
+  (assert (core:state? result))
+  (assert (not (eq? state result))))
 
 (expect-syntax-error "unexpected type expression" ((pair number number) number number)
   ((compile-type-expression #'((pair number number) number number) base-environment) '()))
@@ -96,81 +115,39 @@
 (expect-syntax-error "expected (pair type type) but got" (pair number)
   ((compile-type-expression #'(pair number) base-environment) '()))
 
-(let ([t0 ((compile-type-expression #'(pair number number) base-environment) '())]
-      [t1 ((compile-type-expression #'(pair 1337 1337) base-environment) '())])
-  (assert (core:type? t0))
-  (assert (core:type? t1))
-  (assert (core:state? ((core:type>= t0 t0) (core:state))))
-  (assert (core:state? ((core:type>= t1 t1) (core:state))))
-  (assert (core:state? ((core:type>= t0 t1) (core:state))))
-  (assert (not ((core:type>= t1 t0) (core:state)))))
+(assert (core:state? ((core:type>= (type (pair number number)) (type (pair number number))) (core:state))))
+(assert (core:state? ((core:type>= (type (pair number number)) (type (pair 3 4))) (core:state))))
+(assert (not ((core:type>= (type (pair 3 4)) (type (pair number number))) (core:state))))
 
-(let ([t0 ((compile-type-expression #'(forall (a) (pair a a)) base-environment) '())]
-      [t1 ((compile-type-expression #'(pair number number) base-environment) '())]
-      [t2 ((compile-type-expression #'(pair number 1337) base-environment) '())]
-      [t3 ((compile-type-expression #'(pair 1337 number) base-environment) '())])
-  (assert (not ((core:type>= t0 t1) (core:state))))
-  (assert (core:state? ((core:type>= t1 t0) (core:state))))
-  (assert (not ((core:type>= t2 t0) (core:state))))
-  (assert (core:state? ((core:type>= t3 t0) (core:state)))))
+(assert (not ((core:type>= (type (pair 5 7)) (type (for-all (a) (pair a a)))) (core:state))))
+(assert (core:state? ((core:type>= (type (pair 3 3)) (type (for-all (a) (pair a a)))) (core:state))))
+(assert (core:state? ((core:type>= (type (pair 8 9)) (type (for-all (a) (pair 8 a)))) (core:state))))
+(assert (core:state? ((core:type>= (type (pair 1 0)) (type (for-all (a) (pair a 0)))) (core:state))))
+(assert (not ((core:type>= (type (pair 2 1)) (type (for-all (a) (pair a 4)))) (core:state))))
+(assert (not ((core:type>= (type (pair 3 2)) (type (for-all (a) (pair 5 a)))) (core:state))))
 
-(let ([t0 ((compile-type-expression #'(lambda (1337 1337) 1337) base-environment) '())]
-      [t1 ((compile-type-expression #'(lambda (1337 1337) number) base-environment) '())]
-      [t2 ((compile-type-expression #'(lambda (number number) 1337) base-environment) '())])
-  (assert (core:state? ((core:type>= t0 t0) (core:state))))
-  (assert (core:state? ((core:type>= t1 t0) (core:state))))
-  (assert (not ((core:type>= t0 t1) (core:state))))
-  (assert (core:state? ((core:type>= t1 t2) (core:state))))
-  (assert (not ((core:type>= t2 t1) (core:state)))))
+(assert (core:state? ((core:type>= (type (lambda (1 2) 3)) (type (lambda (1 2) 3))) (core:state))))
+(assert (core:state? ((core:type>= (type (lambda (1 4) number)) (type (lambda (1 number) 9))) (core:state))))
+(assert (core:state? ((core:type>= (type (lambda (1 4) number)) (type (lambda (number number) 9))) (core:state))))
+(assert (not ((core:type>= (type (lambda (2 4) number)) (type (lambda (1 number) 9))) (core:state))))
 
-(expect-type>=
-  (lambda (1337 1337 ..) 1337)
-  (lambda (number number ..) 1337))
+(assert (not ((core:type>= (type (lambda (1 2) 3)) (type (for-all (a) (lambda (a a) 3)))) (core:state))))
 
-(expect-type>=
-  (lambda (1337) 1337)
-  (lambda (1337 1337 ..) 1337))
+(let ([state (core:state)]) (assert (eq? state ((core:type>= (type (lambda (1) 3)) (type (lambda (number number ..) 3))) state))))
+(let ([state (core:state)]) (assert (eq? state ((core:type>= (type (lambda (2) number)) (type (lambda (number ..) 3))) state))))
+(let ([state (core:state)]) (assert (eq? state ((core:type>= (type (lambda (number 2 ..) 3)) (type (lambda (number number ..) 3))) state))))
+(let ([state (core:state)]) (assert (eq? state ((core:type>= (type (lambda (number number ..) 3)) (type (lambda (number number ..) 3))) state))))
+(let ([state (core:state)]) (assert (eq? state ((core:type>= (type (lambda (number 6) 3)) (type (lambda (number number ..) 3))) state))))
+(let ([state (core:state)]) (assert (eq? state ((core:type>= (type (lambda (number 6 4 number number 1 1) 3)) (type (lambda (number number ..) 3))) state))))
+(let ([state (core:state)]) (assert (eq? state ((core:type>= (type (lambda () number)) (type (lambda (number ..) 3))) state))))
 
-(expect-type>=
-  (lambda (number 1337) 1337)
-  (lambda (number number ..) 1337))
+(assert (not ((core:type>= (type (lambda (number) number)) (type (lambda () 3))) (core:state))))
+(assert (not ((core:type>= (type (lambda () number)) (type (lambda (number) 3))) (core:state))))
+(assert (not ((core:type>= (type (lambda (number ..) number)) (type (lambda (number) 3))) (core:state))))
+(assert (not ((core:type>= (type (lambda (2 ..) number)) (type (lambda () 3))) (core:state))))
 
-(expect-type>=
-  (lambda (1337 1337 number number 1337) number)
-  (lambda (number number ..) 1337))
-
-(expect-type>=
-  (lambda (1337 1337 number number 1337) number)
-  (lambda (number ..) 1337))
-
-(expect-type>=
-  (lambda () number)
-  (lambda (number ..) 1337))
-
-(expect-type=/=
-  (lambda (number) number)
-  (lambda () 1337))
-
-(expect-type=/=
-  (lambda () number)
-  (lambda (number) 1337))
-
-(expect-type=/=
-  (lambda (number ..) number)
-  (lambda (number) 1337))
-
-(expect-type=/=
-  (lambda (1337 ..) number)
-  (lambda () 1337))
-
-(expect-type>=
-  (lambda (1337) number)
-  (lambda (number ..) 1337))
-
-(assert (not ((core:type>=
-                (core:nominal-type '#:type #f #f)
-                ((compile-type-expression #'(lambda (1337) number) base-environment) '()))
-              (core:state))))
+(assert (not ((core:type>= (core:nominal-type '#:type #f #f) (type (lambda (1337) number))) (core:state))))
+(assert (not ((core:type>= (type (lambda (1337) number)) (core:nominal-type '#:type #f #f)) (core:state))))
 
 (expect-syntax-error "expected (case-lambda clause clause clause ...) but got" (case-lambda 1337)
   (compile-type-expression
@@ -223,140 +200,138 @@
     base-environment) '()))
 
 (assert (core:case-procedure-type?
-          ((compile-type-expression
-                    #'(case-lambda
+          (type (case-lambda
+                  [(number) number]
+                  [(1337 ..) 1337]))))
+
+(assert (not ((core:type>=
+                (type (case-lambda
                         [(number) number]
-                        [(1337 ..) 1337])
-                    base-environment) '())))
+                        [(1337 ..) 1337]))
+                (type (lambda (1337 ..) 1337)))
+              (core:state))))
 
-(expect-type=/=
-  (case-lambda
-    [(number) number]
-    [(1337 ..) 1337])
-  (lambda (1337 ..) 1337))
+(assert (not ((core:type>=
+                (type (case-lambda
+                        [(1337) number]
+                        [(1337 ..) 1337]))
+                (type (lambda (number ..) number)))
+              (core:state))))
 
-(expect-type=/=
-  (case-lambda
-    [(1337) number]
-    [(1337 ..) 1337])
-  (lambda (number ..) number))
+(let ([state (core:state)])
+  (assert (eq?
+            ((core:type>=
+              (type (case-lambda
+                      [(1337) number]
+                      [(1337 ..) number]))
+              (type (lambda (number ..) 1337)))
+              state)
+              state)))
 
-(expect-type>=
-  (case-lambda
-    [(1337) number]
-    [(1337 ..) number])
-  (lambda (number ..) 1337))
+(let ([state (core:state)])
+  (assert (eq?
+            ((core:type>=
+              (type (lambda (1337) number))
+              (type (case-lambda
+                      [(number) 1337]
+                      [(number ..) 1337])))
+              state)
+              state)))
 
-(expect-type>=
-  (lambda (1337) number)
-  (case-lambda
-    [(number) 1337]
-    [(number ..) 1337]))
+(let ([state (core:state)])
+  (assert (eq?
+            ((core:type>=
+              (type (lambda (1337 1337 1337) number))
+              (type (case-lambda
+                      [(number) 1337]
+                      [(number ..) 1337])))
+              state)
+              state)))
 
-(expect-type>=
-  (lambda (1337 1337 1337) number)
-  (case-lambda
-    [(number) 1337]
-    [(number ..) 1337]))
+(assert (not ((core:type>=
+                (type (lambda (1337 1337 ..) number))
+                (type (case-lambda
+                        [(number) 1337]
+                        [(number number) 1337])))
+              (core:state))))
 
-(expect-type=/=
-  (lambda (1337 1337 ..) number)
-  (case-lambda
-    [(number) 1337]
-    [(number number) 1337]))
+(assert (not ((core:type>=
+                (type (lambda (1337 1337 ..) number))
+                (type (case-lambda
+                        [() 1337]
+                        [(number number) 1337])))
+              (core:state))))
 
-(expect-type=/=
-  (lambda (1337 1337 ..) number)
-  (case-lambda
-    [() 1337]
-    [(number number) 1337]))
+(assert (not ((core:type>=
+                (type (lambda (1337 1337 ..) number))
+                (type (case-lambda
+                        [(number number number ..) 1337]
+                        [() 1337])))
+              (core:state))))
 
-(expect-type=/=
-  (lambda (1337 1337 ..) number)
-  (case-lambda
-    [(number number number ..) 1337]
-    [() 1337]))
+(let ([state (core:state)])
+  (assert (eq?
+            ((core:type>=
+              (type (lambda (1337 1337 1337) number))
+              (type (case-lambda
+                      [(number number number ..) 1337]
+                      [() 1337])))
+              state)
+              state)))
 
-(expect-type>=
-  (lambda (1337 1337 1337) number)
-  (case-lambda
-    [(number number number ..) 1337]
-    [() 1337]))
+(assert (not ((core:type>=
+                (type (lambda (1337) number))
+                (type (case-lambda
+                        [(number number number ..) 1337]
+                        [() 1337])))
+              (core:state))))
 
-(expect-type=/=
-  (lambda (1337) number)
-  (case-lambda
-    [(number number number ..) 1337]
-    [() 1337]))
+(assert (not ((core:type>=
+                (type (lambda (1337) number))
+                (type (case-lambda
+                        [(number number number) 1337]
+                        [() 1337])))
+              (core:state))))
 
-(expect-type=/=
-  (lambda (1337) number)
-  (case-lambda
-    [(number number number) 1337]
-    [() 1337]))
+(let ([state (core:state)])
+  (assert (eq?
+            ((core:type>=
+              (type (lambda (1337) number))
+              (type (case-lambda
+                      [(number number number ..) 1337]
+                      [(number ..) 1337])))
+              state)
+              state)))
 
-(expect-type>=
-  (lambda (1337) number)
-  (case-lambda
-    [(number number number ..) 1337]
-    [(number ..) 1337]))
+(let ([state (core:state)])
+  (assert (eq?
+            ((core:type>=
+              (type (case-lambda
+                      [(1337 1337 1337 ..) number]
+                      [(1337 ..) number]))
+              (type (case-lambda
+                      [(number number number ..) 1337]
+                      [(number ..) 1337])))
+              state)
+              state)))
 
-(expect-type>=
-  (case-lambda
-    [(1337 1337 1337 ..) number]
-    [(1337 ..) number])
-  (case-lambda
-    [(number number number ..) 1337]
-    [(number ..) 1337]))
+(let ([state (core:state)])
+  (assert (eq?
+            ((core:type>=
+              (type (case-lambda
+                      [(1337 1337 ..) number]
+                      [(1337 ..) number]))
+              (type (case-lambda
+                      [(number number number ..) 1337]
+                      [(number ..) 1337])))
+              state)
+              state)))
 
-(expect-type>=
-  (case-lambda
-    [(1337 1337 ..) number]
-    [(1337 ..) number])
-  (case-lambda
-    [(number number number ..) 1337]
-    [(number ..) 1337]))
-
-(expect-type=/=
-  (case-lambda
-    [(1337 1337 1337 ..) number]
-    [(1337 ..) number])
-  (case-lambda
-    [(number number number ..) 1337]
-    [(number) 1337]))
-
-(expect-type>=
-  (exists (a) a)
-  number)
-
-(expect-type=/=
-  number
-  (exists (a) a))
-
-(expect-type>=
-  (exists (a) a)
-  (forall (a) a))
-
-(expect-type=/=
-  (forall (a) a)
-  (exists (a) a))
-
-(expect-type>=
-  (exists (a) a)
-  (exists (a) a))
-
-(expect-type>=
-  #(number 1337 number 1337 1337)
-  (forall (a b) #(a b a b b)))
-
-(expect-type=/=
-  #(number 1337 number "hello" 1337)
-  (forall (a b) #(a b a b b)))
-
-(expect-type>=
-  #(3 "dewey" 3 "dewey" "dewey")
-  (forall (a b) #(a b a b b)))
-
-(expect-type=/=
-  #(3 "dewey" 3 "dewey" "dewey")
-  number)
+(assert (not ((core:type>=
+                (type (case-lambda
+                        [(1337 1337 1337 ..) number]
+                        [(1337 ..) number]))
+                (type (case-lambda
+                        [(number number number ..) 1337]
+                        [(number) 1337])))
+              (core:state))))

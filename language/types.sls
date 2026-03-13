@@ -48,17 +48,41 @@
   (define (for-all-macro code env local-env)
     (syntax-case code ()
       [(_ (var var* ...) type) (utilities:ensure-unique-identifiers #'(var var* ...))
-        (let loop ([local-env local-env] [var/var-names '()] [vars #'(var var* ...)])
-          (if (null? vars)
-              (let ([result (compile-type-expression #'type env local-env)]
-                    [var/var-names (reverse var/var-names)])
-                (lambda (bindings)
-                  (core:forall-type
-                    (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (core:nominal-type (gensym (cdr x/n)) #f #f)) acc)) bindings var/var-names)))
-                    (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (gensym (cdr x/n))) acc)) bindings var/var-names))))))
-              (loop (cons (cons (car vars) #f) local-env)
-                    (cons (cons (car vars) (symbol->string (syntax->datum (car vars)))) var/var-names)
-                    (cdr vars))))]
+        (let ([vars #'(var var* ...)])
+          (let ([var-sym-names (map (~~> (symbol->string (syntax->datum <>))) vars)]
+                [result (compile-type-expression #'type env (append (map (~~> (cons <> #f)) vars) local-env))])
+            (lambda (bindings)
+              (core:forall-type
+                (lambda ()
+                  (let ([var-syms (map gensym var-sym-names)])
+                    (values
+                      var-syms
+                      (result
+                        (fold-left
+                          (lambda (bindings var sym) (cons (cons var sym) bindings))
+                          bindings
+                          vars
+                          var-syms)))))))))]
+      [(m _ ...) (syntax-violation (datum m) (format "expected (~s (id id* ...) type) but got" (datum m)) code)]))
+
+  (define (exists-macro code env local-env)
+    (syntax-case code ()
+      [(_ (var var* ...) type) (utilities:ensure-unique-identifiers #'(var var* ...))
+        (let ([vars #'(var var* ...)])
+          (let ([var-sym-names (map (~~> (symbol->string (syntax->datum <>))) vars)]
+                [result (compile-type-expression #'type env (append (map (~~> (cons <> #f)) vars) local-env))])
+            (lambda (bindings)
+              (core:exists-type
+                (lambda ()
+                  (let ([var-syms (map gensym var-sym-names)])
+                    (values
+                      var-syms
+                      (result
+                        (fold-left
+                          (lambda (bindings var sym) (cons (cons var sym) bindings))
+                          bindings
+                          vars
+                          var-syms)))))))))]
       [(m _ ...) (syntax-violation (datum m) (format "expected (~s (id id* ...) type) but got" (datum m)) code)]))
 
   (define number)
@@ -138,24 +162,8 @@
                               (cdr clauses))))))))]
       [(m _ ...) (syntax-violation (datum m) (format "expected (~s clause clause clause ...) but got" (datum m)) code)]))
 
-  (define (exists-macro code env local-env)
-    (syntax-case code (..)
-      [(m (var var* ...) type) (utilities:ensure-unique-identifiers #'(var var* ...))
-        (let loop ([local-env local-env] [var/var-names '()] [vars #'(var var* ...)])
-          (if (null? vars)
-              (let ([result (compile-type-expression #'type env local-env)]
-                    [var/var-names (reverse var/var-names)])
-                (lambda (bindings)
-                  (core:exists-type
-                    (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (core:nominal-type (gensym (cdr x/n)) #f #f)) acc)) bindings var/var-names)))
-                    (lambda () (result (fold-left (lambda (acc x/n) (cons (cons (car x/n) (gensym (cdr x/n))) acc)) bindings var/var-names))))))
-              (loop (cons (cons (car vars) #f) local-env)
-                    (cons (cons (car vars) (symbol->string (syntax->datum (car vars)))) var/var-names)
-                    (cdr vars))))]
-      [(m _ ...) (syntax-violation (datum m) (format "expected (~s (id id* ...) type) but got" (datum m)) code)]))
-
   (define base-environment
-    `([,#'forall      . ,(utilities:make-expander for-all-macro)]
+    `([,#'for-all     . ,(utilities:make-expander for-all-macro)]
       [,#'exists      . ,(utilities:make-expander exists-macro)]
       [,#'lambda      . ,(utilities:make-expander lambda-macro)]
       [,#'case-lambda . ,(utilities:make-expander case-lambda-macro)]
