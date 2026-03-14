@@ -46,7 +46,9 @@
 
     (define (unify x y state)
       (meta-cond [(zero? (optimize-level))
-                    (assert (state? state))])
+                    (assert (state? state))
+                    (assert (type? x))
+                    (assert (type? y))])
       (let ([x (state-lookup x state)]
             [y (state-lookup y state)])
         (cond [(equal? x y) #t]
