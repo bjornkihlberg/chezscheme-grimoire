@@ -378,3 +378,13 @@
           (core:type>=
             (type (lambda ((for-all (u) (lambda (u) u)) (lambda (5) 5)) 42))
             (type (for-all (x) (lambda (x x) 42))))))
+
+(assert (core:state?
+          (core:type>=
+            (type (exists (a) (pair (pair a 4) (pair a (pair 5 4)))))
+            (type (for-all (x) (pair x (pair 5 x)))))))
+
+(assert (not
+          (core:type>=
+            (type (exists (a) (pair (pair a 4) (pair a (pair 6 4)))))
+            (type (for-all (x) (pair x (pair 5 x)))))))
