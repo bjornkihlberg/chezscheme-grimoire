@@ -343,3 +343,38 @@
                         (case-lambda
                           [(a a) 1]
                           [(a ..) a]))))))
+
+(assert (core:state?
+          (core:type>=
+            (type (for-all (a) (lambda ((for-all (r) (lambda (r) a))) a)))
+            (type (for-all (k) (lambda ((for-all (u) (lambda (u) k))) k))))))
+
+(assert (core:state?
+          (core:type>=
+            (type (for-all (a) (lambda ((for-all (r) (lambda (r) a))) a)))
+            (type (for-all (k) (lambda ((lambda (number) k)) k))))))
+
+(assert (core:state?
+          (core:type>=
+            (type (for-all (a) (lambda ((for-all (r) (lambda (r r) a))) a)))
+            (type (for-all (k) (lambda ((lambda (k k) k)) k))))))
+
+(assert (not
+          (core:type>=
+            (type (for-all (a) (lambda ((lambda (a a) a)) a)))
+            (type (for-all (k) (lambda ((for-all (r) (lambda (r r) k))) k))))))
+
+(assert (core:state?
+          (core:type>=
+            (type (lambda ((for-all (r) (lambda (r) r)) (for-all (u) (lambda (u) u))) 42))
+            (type (for-all (x) (lambda (x x) 42))))))
+
+(assert (core:state?
+          (core:type>=
+            (type (lambda ((lambda (5) 5) (for-all (u) (lambda (u) u))) 42))
+            (type (for-all (x) (lambda (x x) 42))))))
+
+(assert (not
+          (core:type>=
+            (type (lambda ((for-all (u) (lambda (u) u)) (lambda (5) 5)) 42))
+            (type (for-all (x) (lambda (x x) 42))))))
