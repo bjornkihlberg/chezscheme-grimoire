@@ -166,6 +166,21 @@
                             (procedure-arity-mask constructor))
                   (new constructor)))])
 
+  (export (rename [make-one-of-type one-of-type])
+          one-of-type?
+          one-of-type-alternatives)
+
+  (define-record-type one-of-type
+    [fields alternatives]
+    [protocol (lambda (new)
+                (lambda (alternatives)
+                  (meta-cond [(zero? (optimize-level))
+                                (assert (list? alternatives))
+                                (assert (>= (length alternatives) 2))
+                                (for-each (lambda (alternative) (assert (type? alternative)))
+                                          alternatives)])
+                  (new alternatives)))])
+
   (export type?)
 
   (define (type? t)
@@ -175,7 +190,8 @@
         (exists-type? t)
         (base-type? t)
         (procedure-type? t)
-        (case-procedure-type? t)))
+        (case-procedure-type? t)
+        (one-of-type? t)))
 
   (export type>=)
 
@@ -295,6 +311,15 @@
                           (procedure? (nominal-type-upper-parameters t0))
                           ((nominal-type-upper-parameters t0) (base-type-value t1))
                           state)))]
+
+                [(one-of-type? t0)
+                  (if (one-of-type? t1)
+                      todo
+                      todo)]
+
+                [(one-of-type? t1)
+                  (assert (not (one-of-type? t0)))
+                  todo]
 
                 [else (and (equal? t0 t1) state)]))]))
 

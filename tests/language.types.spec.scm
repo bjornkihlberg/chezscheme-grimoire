@@ -388,3 +388,6 @@
           (core:type>=
             (type (exists (a) (pair (pair a 4) (pair a (pair 6 4)))))
             (type (for-all (x) (pair x (pair 5 x)))))))
+
+(expect-syntax-error "expected (or type type type ...) but got" (or)
+  (type (or)))

@@ -162,11 +162,20 @@
                               (cdr clauses))))))))]
       [(m _ ...) (syntax-violation (datum m) (format "expected (~s clause clause clause ...) but got" (datum m)) code)]))
 
+  (define (or-macro code env local-env)
+    (syntax-case code (..)
+      [(m type0 type1 type* ...)
+        (let ([ts (map (~~> (compile-type-expression <> env local-env)) #'(type0 type1 type* ...))])
+          (lambda (bindings)
+            (core:one-of-type (map (~~> (<> bindings)) ts))))]
+      [(m _ ...) (syntax-violation (datum m) (format "expected (~s type type type ...) but got" (datum m)) code)]))
+
   (define base-environment
     `([,#'for-all     . ,(utilities:make-expander for-all-macro)]
       [,#'exists      . ,(utilities:make-expander exists-macro)]
       [,#'lambda      . ,(utilities:make-expander lambda-macro)]
       [,#'case-lambda . ,(utilities:make-expander case-lambda-macro)]
+      [,#'or          . ,(utilities:make-expander or-macro)]
       [,#'pair        . ,(utilities:make-expander pair)]
       [,#'number      . ,the-type-number]))
 
