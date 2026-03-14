@@ -63,27 +63,53 @@
   (let ([result (core:type>= x (type #\a) state)])
     (assert (core:state? result))
     (assert (not (eq? result state)))
-    (let ([result (core:state-lookup x result)])
-      (assert (core:base-type? result))
-      (assert (equal? (core:base-type-value result)
+    (let ([result (core:lookup-state x result)])
+      (assert (list? result))
+      (assert (= (length result) 1))
+      (assert (core:base-type? (car result)))
+      (assert (equal? (core:base-type-value (car result))
                       #\a)))))
 
 (let ([x '#:x] [state (core:state)])
   (let ([result (core:type>= (type "huey dewey louie") x state)])
     (assert (core:state? result))
     (assert (not (eq? result state)))
-    (let ([result (core:state-lookup x result)])
+    (let ([result (core:lookup-state x result)])
       (assert (core:base-type? result))
       (assert (equal? (core:base-type-value result)
                       "huey dewey louie")))))
 
+(let ([x '#:x] [state (core:state)])
+  (let ([result (core:type>= x (type #\a) state)])
+    (assert (core:state? result))
+    (assert (not (eq? result state)))
+    (let ([result (core:lookup-state x result)])
+      (assert (list? result))
+      (assert (= (length result) 1))
+      (assert (core:base-type? (car result)))
+      (assert (equal? (core:base-type-value (car result))
+                      #\a)))))
+
 (let ([state (core:state)]) (assert (eq? state (core:type>= 'x 'x state))))
 
 (let ([x '#:x] [y '#:y] [state (core:state)])
-  (let ([result (core:type>= x y (core:state))])
+  (let ([result (core:type>= x y state)])
     (assert (core:state? result))
     (assert (not (eq? result state)))
-    (assert (eq? (core:state-lookup x result) y))))
+    (assert (equal? (core:lookup-state x result) (list y)))))
+
+(let ([x '#:x] [y '#:y] [z '#:z])
+  (let ([result (core:type>= x z (core:type>= x y))])
+    (assert (core:state? result))
+    (assert (equal? (core:lookup-state x result) (list z y)))))
+
+(let ([x '#:x] [y '#:y] [z '#:z] [zt0 (type 4)] [zt1 (type 5)])
+  (let ([result (core:type>= z zt1 (core:type>= z zt0 (core:type>= x z (core:type>= x y))))])
+    (assert (core:state? result))
+    (assert (equal? (core:lookup-state x result) (list z y)))
+    (assert (equal? (core:lookup-state z result) (list zt1 zt0)))))
+
+todo
 
 (let ([state (core:state)]) (assert (eq? state (core:type>= (type 5) (type (for-all (a) 5)) state))))
 (let* ([state (core:state)] [result (core:type>= (type 5) (type (for-all (a) a)) state)])
@@ -391,3 +417,68 @@
 
 (expect-syntax-error "expected (or type type type ...) but got" (or)
   (type (or)))
+
+; (let ([state (core:state)]) (assert (eq? state (core:type>= (type (or 1 2 3 4)) (type 3) state))))
+; (let ([state (core:state)]) (assert (eq? state (core:type>= (type (or 1 2 3 4)) (type (or 3 2)) state))))
+; (assert (not (core:type>= (type (or 1 2 3 4)) (type 7))))
+; (assert (not (core:type>= (type (or 1 2 3 4)) (type (or 3 2 5)))))
+
+; (assert (core:state?
+;           (core:type>=
+;             (type (lambda ((or 3 2 5)) (or 3 2 5)))
+;             (type (for-all (a) (lambda ((or 1 2 a 4)) a))))))
+
+; (assert (core:state?
+;           (core:type>=
+;             (type (lambda ((or 3 2 5)) (or 5 7 3 2)))
+;             (type (for-all (a) (lambda ((or 1 2 a 4)) a))))))
+
+; (assert (core:state?
+;           (core:type>=
+;             (type (lambda ((or (pair 2 5) 2 (pair 4 5))) 5))
+;             (type (for-all (a) (lambda ((or 1 2 (pair 4 a) (pair 2 a) 4)) a))))))
+
+; (assert (core:state?
+;           (core:type>=
+;             (type (lambda ((or (pair 2 7) 2 (pair 4 5))) (or 5 7)))
+;             (type (for-all (a) (lambda ((or 1 2 (pair 4 a) (pair 2 a) 4)) a))))))
+
+; (assert (core:state?
+;           (core:type>=
+;             (type (lambda ((or (pair 2 7) 2 (pair 4 5))) (or 7 5)))
+;             (type (for-all (a) (lambda ((or 1 2 (pair 4 a) (pair 2 a) 4) (pair 3 a)) a))))))
+
+; (assert (core:state?
+;           (core:type>=
+;             (type (lambda ((or (pair 2 7) 2 (pair 4 5))) (or 2 7 4 5)))
+;             (type (for-all (a) (lambda ((or 1 2 (pair a a) (pair 2 a) 4) (pair 3 a)) a))))))
+
+; (assert (not
+;           (core:type>=
+;             (type (lambda ((or (pair 2 7) 2 (pair 4 5))) (or 2 7 4)))
+;             (type (for-all (a) (lambda ((or 1 2 (pair a a) (pair 2 a) 4) (pair 3 a)) a))))))
+
+; (assert (not
+;           (core:type>=
+;             (type (lambda ((or (pair 2 7) 2 (pair 4 5))) 7))
+;             (type (for-all (a) (lambda ((or 1 2 (pair 4 a) (pair 2 a) 4)) a))))))
+
+; (assert (not
+;           (core:type>=
+;             (type (lambda ((or (pair 2 5) 2 (pair 4 5))) 5))
+;             (type (for-all (a) (lambda ((or 1 2 (pair 4 a) 4)) a))))))
+
+; (assert (core:state?
+;           (core:type>=
+;             (type (lambda ((or (pair 2 7) 2 (pair 4 (or 5 8)) (pair 4 5))) (or 7 5 8)))
+;             (type (for-all (a) (lambda ((or 1 2 (pair 4 a) (pair 2 a) 4) (pair 3 a)) a))))))
+
+; (assert (core:state?
+;           (core:type>=
+;             (type (lambda ((or 3 2 5) (or 2 3)) (or 3 2 5)))
+;             (type (for-all (a) (lambda ((or 1 2 a 4) a) a))))))
+
+; (assert (not
+;           (core:type>=
+;             (type (lambda ((or 3 2 5)) (or 3 2)))
+;             (type (for-all (a) (lambda ((or 1 2 a 4)) a))))))

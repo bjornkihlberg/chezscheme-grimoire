@@ -9,8 +9,8 @@
 
   (export (rename [make-state state])
           state?
-          state-lookup
-          unify)
+          lookup-state
+          extend-state)
 
   (module ()
     (export make-state
@@ -29,32 +29,33 @@
                         (for-each (lambda (substitution)
                                     (assert (pair? substitution))
                                     (assert (symbol? (car substitution)))
-                                    (assert (type? (cdr substitution))))
+                                    (if (list? (cdr substitution))
+                                        (for-each (lambda (alternative) (assert (type? alternative)))
+                                                  (cdr substitution))
+                                        (assert (type? (cdr substitution)))))
                                   substitutions)])
           (unsafe-make-state substitutions)]))
 
-    (export state-lookup)
+    (export lookup-state)
 
-    (define (state-lookup e state)
+    (define (lookup-state e state)
       (meta-cond [(zero? (optimize-level))
                     (assert (state? state))])
       (let loop ([e e])
         (cond [(and (symbol? e) (assq e (state-substitutions state))) => (lambda (x/y) (loop (cdr x/y)))]
               [else e])))
 
-    (export unify)
+    (export extend-state)
 
-    (define (unify x y state)
+    (define (extend-state var binding state)
       (meta-cond [(zero? (optimize-level))
                     (assert (state? state))
-                    (assert (type? x))
-                    (assert (type? y))])
-      (let ([x (state-lookup x state)]
-            [y (state-lookup y state)])
-        (cond [(equal? x y) #t]
-              [(symbol? x) (unsafe-make-state `([,x . ,y] . ,(state-substitutions state)))]
-              [(symbol? y) (unsafe-make-state `([,y . ,x] . ,(state-substitutions state)))]
-              [else #f]))))
+                    (assert (symbol? var))
+                    (if (list? binding)
+                        (for-each (lambda (alternative) (assert (type? alternative)))
+                                  binding)
+                        (assert (type? binding)))])
+      (unsafe-make-state `([,var . ,binding] . ,(state-substitutions state)))))
 
   (export (rename [make-base-type base-type])
           base-type?
@@ -205,16 +206,22 @@
           (assert (state? state))
           (cond [(and (eq? t0 t1) state)]
 
-                [(or (symbol? t0) (symbol? t1))
-                  (let ([t0 (state-lookup t0 state)]
-                        [t1 (state-lookup t1 state)])
-                    (if (or (symbol? t0) (symbol? t1))
-                        (unify t0 t1 state)
-                        (type>= t0 t1 state)))]
+                [(symbol? t0)
+                  (cond [(assq t0 (state-substitutions state)) =>
+                          (lambda (t0/binding)
+                            (if (list? (cdr t0/binding))
+                                (extend-state t0 (cons t1 (cdr t0/binding)) state)
+                                todo))]
+                        [else (extend-state t0 (list t1) state)])]
+
+                [(symbol? t1)
+                  (assert (not (symbol? t0)))
+                  (cond [(assq t0 (state-substitutions state)) => (~~> todo)]
+                        [else (extend-state t1 t0 state)])]
 
                 [(forall-type? t0)
                   (let-values ([(var-syms t0) ((forall-type-constructor t0))])
-                    (type>= t0 t1 (fold-left (lambda (state var-sym) (unify var-sym (make-nominal-type var-sym #f #f) state)) state var-syms)))]
+                    (type>= t0 t1 (fold-left (lambda (state var-sym) (extend-state var-sym (make-nominal-type var-sym #f #f) state)) state var-syms)))]
 
                 [(forall-type? t1)
                   (let-values ([(#:var-syms t1) ((forall-type-constructor t1))])
@@ -226,7 +233,7 @@
 
                 [(exists-type? t1)
                   (let-values ([(var-syms t1) ((exists-type-constructor t1))])
-                    (type>= t0 t1 (fold-left (lambda (state var-sym) (unify var-sym (make-nominal-type var-sym #f #f) state)) state var-syms)))]
+                    (type>= t0 t1 (fold-left (lambda (state var-sym) (extend-state var-sym (make-nominal-type var-sym #f #f) state)) state var-syms)))]
 
                 [(case-procedure-type? t0)
                   (option ?
