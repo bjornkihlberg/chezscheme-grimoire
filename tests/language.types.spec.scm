@@ -26,6 +26,12 @@
     [(m expr)
       #'((compile-type-expression #'expr base-environment) '())]))
 
+(expect-syntax-error "unexpected type expression" (1 2 3)
+  (type (1 2 3)))
+
+(expect-syntax-error "unknown type constructor" huey
+  (type (huey 2 3)))
+
 (assert (eq? (type ()) the-type-void))
 
 (let ([state (core:state)]) (assert (eq? state ((core:type>= (type ()) (type ())) state))))
@@ -110,10 +116,10 @@
   (assert (not (eq? state result))))
 
 (expect-syntax-error "unexpected type expression" ((pair number number) number number)
-  ((compile-type-expression #'((pair number number) number number) base-environment) '()))
+  (type ((pair number number) number number)))
 
 (expect-syntax-error "expected (pair type type) but got" (pair number)
-  ((compile-type-expression #'(pair number) base-environment) '()))
+  (type (pair number)))
 
 (assert (core:state? ((core:type>= (type (pair number number)) (type (pair number number))) (core:state))))
 (assert (core:state? ((core:type>= (type (pair number number)) (type (pair 3 4))) (core:state))))
