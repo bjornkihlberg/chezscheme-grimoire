@@ -29,10 +29,7 @@
                         (for-each (lambda (substitution)
                                     (assert (pair? substitution))
                                     (assert (symbol? (car substitution)))
-                                    (if (list? (cdr substitution))
-                                        (for-each (lambda (alternative) (assert (type? alternative)))
-                                                  (cdr substitution))
-                                        (assert (type? (cdr substitution)))))
+                                    (assert (type? (cdr substitution))))
                                   substitutions)])
           (unsafe-make-state substitutions)]))
 
@@ -206,18 +203,15 @@
           (assert (state? state))
           (cond [(and (eq? t0 t1) state)]
 
-                [(symbol? t0)
-                  (cond [(assq t0 (state-substitutions state)) =>
-                          (lambda (t0/binding)
-                            (if (list? (cdr t0/binding))
-                                (extend-state t0 (cons t1 (cdr t0/binding)) state)
-                                todo))]
-                        [else (extend-state t0 (list t1) state)])]
-
-                [(symbol? t1)
-                  (assert (not (symbol? t0)))
-                  (cond [(assq t0 (state-substitutions state)) => (~~> todo)]
-                        [else (extend-state t1 t0 state)])]
+                [(or (symbol? t0) (symbol? t1))
+                  (let loop ([t0 t0] [t1 t1])
+                    (cond [(and (symbol? t0) (assq t0 (state-substitutions state))) =>
+                            (lambda (t0/binding) (loop (cdr t0/binding) t1))]
+                          [(and (symbol? t1) (assq t1 (state-substitutions state))) =>
+                            (lambda (t1/binding) (loop t0 (cdr t1/binding)))]
+                          [(symbol? t0) (extend-state t0 t1 state)]
+                          [(symbol? t1) (extend-state t1 t0 state)]
+                          [else (type>= t0 t1 state)]))]
 
                 [(forall-type? t0)
                   (let-values ([(var-syms t0) ((forall-type-constructor t0))])
