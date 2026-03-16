@@ -140,29 +140,33 @@
 
   (export (rename [make-forall-type forall-type])
           forall-type?
-          forall-type-constructor)
+          forall-type-constructor/nominals
+          forall-type-constructor/variables)
 
   (define-record-type forall-type
-    [fields constructor]
+    [fields constructor/nominals constructor/variables]
     [protocol (lambda (new)
-                (lambda (constructor)
-                  (contract (procedure? constructor) constructor)
-                  (contract (logbit? 0 (procedure-arity-mask constructor))
-                            (procedure-arity-mask constructor))
-                  (new constructor)))])
+                (lambda (constructor/nominals constructor/variables)
+                  (assert (procedure? constructor/nominals))
+                  (assert (logbit? 0 (procedure-arity-mask constructor/nominals)))
+                  (assert (procedure? constructor/variables))
+                  (assert (logbit? 0 (procedure-arity-mask constructor/variables)))
+                  (new constructor/nominals constructor/variables)))])
 
   (export (rename [make-exists-type exists-type])
           exists-type?
-          exists-type-constructor)
+          exists-type-constructor/nominals
+          exists-type-constructor/variables)
 
   (define-record-type exists-type
-    [fields constructor]
+    [fields constructor/nominals constructor/variables]
     [protocol (lambda (new)
-                (lambda (constructor)
-                  (contract (procedure? constructor) constructor)
-                  (contract (logbit? 0 (procedure-arity-mask constructor))
-                            (procedure-arity-mask constructor))
-                  (new constructor)))])
+                (lambda (constructor/nominals constructor/variables)
+                  (assert (procedure? constructor/nominals))
+                  (assert (logbit? 0 (procedure-arity-mask constructor/nominals)))
+                  (assert (procedure? constructor/variables))
+                  (assert (logbit? 0 (procedure-arity-mask constructor/variables)))
+                  (new constructor/nominals constructor/variables)))])
 
   (export (rename [make-one-of-type one-of-type])
           one-of-type?
@@ -214,20 +218,16 @@
                           [else (type>= t0 t1 state)]))]
 
                 [(forall-type? t0)
-                  (let-values ([(var-syms t0) ((forall-type-constructor t0))])
-                    (type>= t0 t1 (fold-left (lambda (state var-sym) (extend-state var-sym (make-nominal-type var-sym #f #f) state)) state var-syms)))]
+                  (type>= ((forall-type-constructor/nominals t0)) t1 state)]
 
                 [(forall-type? t1)
-                  (let-values ([(#:var-syms t1) ((forall-type-constructor t1))])
-                    (type>= t0 t1 state))]
+                  (type>= t0 ((forall-type-constructor/variables t1)) state)]
 
                 [(exists-type? t0)
-                  (let-values ([(#:var-syms t0) ((exists-type-constructor t0))])
-                    (type>= t0 t1 state))]
+                  (type>= ((exists-type-constructor/variables t0)) t1 state)]
 
                 [(exists-type? t1)
-                  (let-values ([(var-syms t1) ((exists-type-constructor t1))])
-                    (type>= t0 t1 (fold-left (lambda (state var-sym) (extend-state var-sym (make-nominal-type var-sym #f #f) state)) state var-syms)))]
+                  (type>= t0 ((exists-type-constructor/nominals t1)) state)]
 
                 [(case-procedure-type? t0)
                   (option ?
