@@ -203,13 +203,10 @@
           "severity": "warning",
           "owner": "chez",
           "pattern": {
-            "regexp": "^(missing test coverage) in (.+?) at (\\d+) (\\d+) (\\d+) (\\d+)",
+            "regexp": "^(missing test coverage) in (.+?) at (\\d+,\\d+)",
             "message": 1,
             "file": 2,
-            "line": 3,
-            "column": 4,
-            "endLine": 5,
-            "endColumn": 6,
+            "location": 3
           },
           "background": {
             "activeOnStart": true,

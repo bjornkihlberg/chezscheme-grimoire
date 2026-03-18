@@ -37,18 +37,17 @@
     (lambda (test-file/tested-files)
       (profile-clear)
       (profile-release-counters)
-      (load-program (format #f "./tests/~a" (car test-file/tested-files)) interpret)
+      (load-program (format #f "./tests/~a" (car test-file/tested-files)))
       (for-each
-        (lambda (so/n)
-          (let ([source-object (car so/n)]
-                [evaluation-count (cdr so/n)])
-            (define so-path (source-file-descriptor-path (source-object-sfd source-object)))
-            (when (member so-path (cdr test-file/tested-files))
-              (when (zero? evaluation-count)
-                (let-values  ([(#:file start-line start-column) (locate-source-object-source source-object #t #t)]
-                              [(#:file end-line end-column) (locate-source-object-source source-object #f #t)])
-                  (format #t "\x1b;[30mmissing test coverage in ./~a at ~s ~s ~s ~s\x1b;[0m\n" so-path start-line start-column end-line end-column))))))
-        (profile-dump))
+        (lambda (n/file/bfp/efp/line/char)
+          (let ([file (list-ref n/file/bfp/efp/line/char 1)])
+            (when (member file (cdr test-file/tested-files))
+              (when (zero? (list-ref n/file/bfp/efp/line/char 0))
+                (format #t "\x1b;[30mmissing test coverage in ./~a at ~s,~s\x1b;[0m\n"
+                  file
+                  (list-ref n/file/bfp/efp/line/char 4)
+                  (list-ref n/file/bfp/efp/line/char 5))))))
+        (profile-dump-list))
       (display (format #f " \x1b;[32m✓\x1b;[0m ~a\n" (car test-file/tested-files))))
     test-suite)
 

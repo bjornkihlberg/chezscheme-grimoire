@@ -13,6 +13,8 @@
 (assert (equal? (match '() ['() 3.14]) 3.14))
 (assert (equal? (match '() [`() 3.14]) 3.14))
 
+(assert (equal? (match '() [`(,@xs) 99.2]) 99.2))
+
 (assert (equal? (match '(4 . 5) [`(,x . ,y) (+ x y)]) 9))
 
 (assert (equal? (match 7 [(x (add1 x) y) (cons x y)]) '(7 . 8)))
