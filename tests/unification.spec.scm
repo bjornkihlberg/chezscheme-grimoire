@@ -10,6 +10,7 @@
 
 (assert (string=? (format "~s" (make-var 'a)) "#[var a]"))
 (assert (string=? (format "~s" (make-var #f)) "#<var>"))
+(assert (string=? (format "~s" (make-var)) "#<var>"))
 
 (let ([x (make-var 'x)]
       [y (make-var 'y)]
