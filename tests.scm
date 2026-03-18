@@ -7,9 +7,9 @@
     ["monad.spec.scm" "monad.sls"]
     ["stream.spec.scm" "stream.sls"]
     ["amb.spec.scm" "amb.sls"]
-    ["propagator.spec.scm"]
-    ["unification.spec.scm"]
-    ["language.types.spec.scm"]))
+    ["propagator.spec.scm" "propagator.sls"]
+    ["unification.spec.scm" "unification.sls"]
+    ["language.types.spec.scm" "language/types/core.sls"]))
 
 (compile-profile #t)
 
