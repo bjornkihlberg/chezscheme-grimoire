@@ -7,12 +7,20 @@
           observe
           cell-message!
           cell-set!
-          cell-watch!)
+          cell-watch!
+          delayed-initialization-reducer)
 
   (import (chezscheme)
           (only (amb)
             current-amb-generation
             on-backtrack!))
+
+  (define (delayed-initialization-reducer message state)
+    (if state
+        (values #f message)
+        (values #t message)))
+
+  (define (null-watcher #:state) (void))
 
   (define-record-type cell
     [fields (mutable generation)
@@ -20,8 +28,9 @@
             (mutable watcher)
             state-machine]
     [protocol (lambda (new)
-                (lambda (state state-machine)
-                  (new (current-amb-generation) state (lambda (#:state) (void)) state-machine)))])
+                (case-lambda
+                  [(state) (new (current-amb-generation) state null-watcher delayed-initialization-reducer)]
+                  [(state state-machine) (new (current-amb-generation) state null-watcher state-machine)]))])
 
   (define (register-cell-amb-rewind! cell)
     (let ([cell-generation-0 (cell-generation cell)]
@@ -58,7 +67,5 @@
   (record-writer (record-type-descriptor cell)
     (lambda (r textual-output-port wr)
       (put-string textual-output-port "#[cell ")
-      (wr (cell-generation r) textual-output-port)
-      (put-char textual-output-port #\space)
       (wr (cell-state r) textual-output-port)
       (put-char textual-output-port #\]))))

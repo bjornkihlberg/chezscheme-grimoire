@@ -2,15 +2,13 @@
 
 (import (chezscheme)
         (propagator)
-        (amb))
+        (amb)
+        (dbg))
 
-(define (reducer message state)
-  (if state
-      (values #f message)
-      (values #t message)))
+(assert (equal? (format "~s" (cell 1337)) "#[cell 1337]"))
 
-(let ([c0 (cell #f reducer)]
-      [c1 (cell #f reducer)])
+(let ([c0 (cell #f delayed-initialization-reducer)]
+      [c1 (cell #f delayed-initialization-reducer)])
   (cell-watch! c0 (lambda (data) (cell-message! c1 (add1 data))))
   (cell-watch! c1 (lambda (data) (cell-message! c0 (sub1 data))))
   (assert (not (observe c0)))
@@ -29,3 +27,5 @@
       (amb))
     (assert (not (observe c0)))
     (assert (not (observe c1)))))
+
+(assert (equal? (observe 5) 5))
