@@ -1,7 +1,10 @@
 #!chezscheme
 
 (import (chezscheme)
-        (amb))
+        (amb)
+        (dbg))
+
+(assert (equal? (current-amb-generation) 0))
 
 (assert
   (equal?
@@ -22,3 +25,13 @@
         (unless (string? x) (amb))
         (cons x y)))
     'yay))
+
+(cut!)
+
+(let ([n 0])
+  (assert (zero? n))
+  (let ([s (amb "huey" "dewey" "louie" #f)])
+    (on-backtrack! (lambda () (set! n s)))
+    (when s
+      (amb)))
+    (assert (equal? n "louie")))
