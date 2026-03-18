@@ -47,11 +47,11 @@
     ((car ((stream-thunk xs)))))
 
   (define (stream-tail xs)
-    (meta-cond [(= (optimize-level) 0) (unless (stream-pair? xs) (errorf 'stream-tail "argument ~s is not a stream pair" xs))])
+    (meta-cond [(= (optimize-level) 0) (unless (stream-pair? xs) (assertion-violationf 'stream-tail "argument ~s is not a stream pair" xs))])
     (cdr ((stream-thunk xs))))
 
   (define (stream->list xs)
-    (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (errorf 'stream->list "argument ~s is not a stream" xs))])
+    (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (assertion-violationf 'stream->list "argument ~s is not a stream" xs))])
     (if (stream-null? xs) '() (cons (stream-head xs) (stream->list (stream-tail xs)))))
 
   (define-syntax stream-cons*
@@ -60,25 +60,25 @@
       [(_ e e* ...) (make-stream (delay (cons (delay e) (stream-cons* e* ...))))]))
 
   (define (stream-take n xs)
-    (meta-cond [(= (optimize-level) 0) (unless (and (number? n) (exact? n) (nonnegative? n)) (errorf 'stream-take "argument n = ~s is not a nonnegative integer" n))])
+    (meta-cond [(= (optimize-level) 0) (unless (and (number? n) (exact? n) (nonnegative? n)) (assertion-violationf 'stream-take "argument n = ~s is not a nonnegative integer" n))])
     (let loop ([n n] [xs xs])
-      (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (errorf 'stream-take "argument xs = ~s is not a stream" xs))])
+      (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (assertion-violationf 'stream-take "argument xs = ~s is not a stream" xs))])
       (if (and (positive? n) (stream-pair? xs))
           (stream-cons* (stream-head xs) (loop (sub1 n) (stream-tail xs)))
           (create-stream))))
 
   (define (stream-drop n xs)
-    (meta-cond [(= (optimize-level) 0) (unless (and (number? n) (exact? n) (nonnegative? n)) (errorf 'stream-drop "argument n = ~s is not a nonnegative integer" n))])
+    (meta-cond [(= (optimize-level) 0) (unless (and (number? n) (exact? n) (nonnegative? n)) (assertion-violationf 'stream-drop "argument n = ~s is not a nonnegative integer" n))])
     (let loop ([n n] [xs xs])
-      (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (errorf 'stream-drop "argument xs = ~s is not a stream" xs))])
+      (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (assertion-violationf 'stream-drop "argument xs = ~s is not a stream" xs))])
       (if (and (positive? n) (stream-pair? xs))
           (loop (sub1 n) (stream-tail xs))
           xs)))
 
   (define (stream-take-while predicate xs)
-    (meta-cond [(= (optimize-level) 0) (unless (and (procedure? predicate) (logbit? 1 (procedure-arity-mask predicate))) (errorf 'stream-take-while "argument predicate = ~s is not a 1-arity procedure" predicate))])
+    (meta-cond [(= (optimize-level) 0) (unless (and (procedure? predicate) (logbit? 1 (procedure-arity-mask predicate))) (assertion-violationf 'stream-take-while "argument predicate = ~s is not a 1-arity procedure" predicate))])
     (let loop ([xs xs])
-      (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (errorf 'stream-take-while "argument xs = ~s is not a stream" xs))])
+      (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (assertion-violationf 'stream-take-while "argument xs = ~s is not a stream" xs))])
       (make-stream
         (delay
           (if (and (stream-pair? xs) (predicate (stream-head xs)))
@@ -86,19 +86,22 @@
               '())))))
 
   (define (stream-drop-while predicate xs)
-    (meta-cond [(= (optimize-level) 0) (unless (and (procedure? predicate) (logbit? 1 (procedure-arity-mask predicate))) (errorf 'stream-drop-while "argument predicate = ~s is not a 1-arity procedure" predicate))])
+    (meta-cond [(= (optimize-level) 0)
+                  (unless (and (procedure? predicate) (logbit? 1 (procedure-arity-mask predicate))) (assertion-violationf 'stream-drop-while "argument predicate = ~s is not a 1-arity procedure" predicate))
+                  (unless (stream? xs) (assertion-violationf 'stream-drop-while "argument xs = ~s is not a stream" xs))])
     (make-stream
       (delay
         (let loop ([xs xs])
-          (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (errorf 'stream-drop-while "argument xs = ~s is not a stream" xs))])
           (if (and (stream-pair? xs) (predicate (stream-head xs)))
               (loop (stream-tail xs))
               ((stream-thunk xs)))))))
 
   (define (stream-map f xs . xss)
-    (meta-cond [(= (optimize-level) 0) (unless (and (procedure? f) (logbit? (add1 (length xss)) (procedure-arity-mask f))) (errorf 'stream-map "argument f = ~s is not a ~s-arity procedure" f (add1 (length xss))))])
+    (meta-cond [(= (optimize-level) 0)
+                  (unless (and (procedure? f) (logbit? (add1 (length xss)) (procedure-arity-mask f))) (assertion-violationf 'stream-map "argument f = ~s is not a ~s-arity procedure" f (add1 (length xss))))
+                  (for-each (lambda (xs) (unless (stream? xs) (assertion-violationf 'stream-map "argument ~s is not a stream" xs)))
+                            (cons xs xss))])
     (let loop ([xss (cons xs xss)])
-      (meta-cond [(= (optimize-level) 0) (unless (for-all stream? xss) (errorf 'stream-map "arguments (xs . xss) = ~s are not all streams" xss))])
       (make-stream
         (delay
           (if (for-all stream-pair? xss)
@@ -106,9 +109,10 @@
               '())))))
 
   (define (stream-filter f xs)
-    (meta-cond [(= (optimize-level) 0) (unless (and (procedure? f) (logbit? 1 (procedure-arity-mask f))) (errorf 'stream-filter "argument f = ~s is not a 1-arity procedure" f))])
+    (meta-cond [(= (optimize-level) 0)
+                  (unless (and (procedure? f) (logbit? 1 (procedure-arity-mask f))) (assertion-violationf 'stream-filter "argument f = ~s is not a 1-arity procedure" f))
+                  (unless (stream? xs) (assertion-violationf 'stream-filter "argument xs = ~s is not a stream" xs))])
     (let loop ([xs xs])
-      (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (errorf 'stream-filter "argument xs = ~s is not a stream" xs))])
       (make-stream
         (delay
           (if (stream-pair? xs)
@@ -118,9 +122,11 @@
               '())))))
 
   (define (stream-fold-left f acc xs . xss)
-    (meta-cond [(= (optimize-level) 0) (unless (and (procedure? f) (logbit? (+ (length xss) 2) (procedure-arity-mask f))) (errorf 'stream-fold-left "argument f = ~s is not a ~s-arity procedure" f (+ (length xss) 2)))])
+    (meta-cond [(= (optimize-level) 0)
+                  (unless (and (procedure? f) (logbit? (+ (length xss) 2) (procedure-arity-mask f))) (assertion-violationf 'stream-fold-left "argument f = ~s is not a ~s-arity procedure" f (+ (length xss) 2)))
+                  (for-each (lambda (xs) (unless (stream? xs) (assertion-violationf 'stream-fold-left "argument ~s is not a stream" xs)))
+                            (cons xs xss))])
     (let loop ([acc acc] [xss (cons xs xss)])
-      (meta-cond [(= (optimize-level) 0) (unless (for-all stream? xss) (errorf 'stream-fold-left "arguments (xs . xss) = ~s are not all streams" xss))])
       (if (for-all stream-pair? xss)
           (loop (apply f acc (map stream-head xss)) (map stream-tail xss))
           acc)))
@@ -128,11 +134,12 @@
   (define stream-append
     (case-lambda
       [(xs)
-        (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (errorf 'stream-append "arguments xs = ~s is not a stream" xs))])
+        (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (assertion-violationf 'stream-append "argument xs = ~s is not a stream" xs))])
         xs]
       [(xs0 xs1)
-        (meta-cond [(= (optimize-level) 0) (unless (stream? xs0) (errorf 'stream-append "arguments xs0 = ~s is not a stream" xs0))])
-        (meta-cond [(= (optimize-level) 0) (unless (stream? xs1) (errorf 'stream-append "arguments xs1 = ~s is not a stream" xs1))])
+        (meta-cond [(= (optimize-level) 0)
+                      (unless (stream? xs0) (assertion-violationf 'stream-append "argument ~s is not a stream" xs0))
+                      (unless (stream? xs1) (assertion-violationf 'stream-append "argument ~s is not a stream" xs1))])
         (make-stream
           (delay
             (if (stream-pair? xs0)
@@ -151,20 +158,23 @@
             '()))))
 
   (define (stream-flat-map f xs)
-    (meta-cond [(= (optimize-level) 0) (unless (and (procedure? f) (logbit? 1 (procedure-arity-mask f))) (errorf 'stream-flat-map "argument f = ~s is not a 1-arity procedure" f))])
-    (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (errorf 'stream-flat-map "arguments xs = ~s is not a stream" xs))])
+    (meta-cond [(= (optimize-level) 0)
+                  (unless (and (procedure? f) (logbit? 1 (procedure-arity-mask f))) (assertion-violationf 'stream-flat-map "argument f = ~s is not a 1-arity procedure" f))
+                  (unless (stream? xs) (assertion-violationf 'stream-flat-map "argument xs = ~s is not a stream" xs))])
     (stream-join (stream-map f xs)))
 
   (define (stream-for-each f xs . xss)
-    (meta-cond [(= (optimize-level) 0) (unless (and (procedure? f) (logbit? (add1 (length xss)) (procedure-arity-mask f))) (errorf 'stream-for-each "argument f = ~s is not a ~s-arity procedure" f (add1 (length xss))))])
+    (meta-cond [(= (optimize-level) 0)
+                  (unless (and (procedure? f) (logbit? (add1 (length xss)) (procedure-arity-mask f))) (assertion-violationf 'stream-for-each "argument f = ~s is not a ~s-arity procedure" f (add1 (length xss))))
+                  (for-each (lambda (xs) (unless (stream? xs) (assertion-violationf 'stream-for-each "argument ~s is not a stream" xs)))
+                            (cons xs xss))])
     (let loop ([xss (cons xs xss)])
-      (meta-cond [(= (optimize-level) 0) (unless (for-all stream? xss) (errorf 'stream-flat-map "arguments xss = ~s are not all streams" xss))])
       (when (for-all stream-pair? xss)
         (apply f (map stream-head xss))
         (loop (map stream-tail xss)))))
 
   (define (textual-input-port->stream tip)
-    (meta-cond [(= (optimize-level) 0) (unless (and (textual-port? tip) (input-port? tip)) (errorf 'textual-input-port->stream "argument tip = ~s is not a textual input port" tip))])
+    (meta-cond [(= (optimize-level) 0) (unless (and (input-port? tip) (textual-port? tip)) (assertion-violationf 'textual-input-port->stream "argument tip = ~s is not a textual input port" tip))])
     (let loop ()
       (let ([c (get-char tip)])
         (if (eof-object? c)
@@ -172,7 +182,7 @@
             (stream-cons* c (loop))))))
 
   (define (binary-input-port->stream bip)
-    (meta-cond [(= (optimize-level) 0) (unless (and (binary-port? bip) (input-port? bip)) (errorf 'binary-input-port->stream "argument bip = ~s is not a binary input port" bip))])
+    (meta-cond [(= (optimize-level) 0) (unless (and (input-port? bip) (binary-port? bip)) (assertion-violationf 'binary-input-port->stream "argument bip = ~s is not a binary input port" bip))])
     (let loop ()
       (let ([i (get-u8 bip)])
         (if (eof-object? i)

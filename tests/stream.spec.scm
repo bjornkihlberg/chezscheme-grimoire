@@ -16,12 +16,243 @@
 (assert (equal? (stream->list (stream 1 2 3 4 5)) '(1 2 3 4 5)))
 (assert (equal? (stream->list (stream-tail (stream "hey"))) '()))
 
-(guard (e [(assertion-violation? e)
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-head))
+            (assert (assertion-violation? e))
             (assert (equal? (condition-who e) 'stream-head))
             (assert (equal? (condition-message e) "argument ~s is not a stream pair"))
             (assert (equal? (car (condition-irritants e)) 42))]
           [else (raise e)])
-  (stream-head 42))
+  (stream-head 42)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-tail))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-who e) 'stream-tail))
+            (assert (equal? (condition-message e) "argument ~s is not a stream pair"))
+            (assert (equal? (car (condition-irritants e)) 42))]
+          [else (raise e)])
+  (stream-tail 42)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream->list))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-who e) 'stream->list))
+            (assert (equal? (condition-message e) "argument ~s is not a stream"))
+            (assert (equal? (car (condition-irritants e)) 42))]
+          [else (raise e)])
+  (stream->list 42)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-take))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-who e) 'stream-take))
+            (assert (equal? (condition-message e) "argument n = ~s is not a nonnegative integer"))
+            (assert (equal? (car (condition-irritants e)) "hello"))]
+          [else (raise e)])
+  (stream-take "hello" 55)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-take))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-who e) 'stream-take))
+            (assert (equal? (condition-message e) "argument xs = ~s is not a stream"))
+            (assert (equal? (car (condition-irritants e)) "hello"))]
+          [else (raise e)])
+  (stream-take 3 "hello")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-drop))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-who e) 'stream-drop))
+            (assert (equal? (condition-message e) "argument n = ~s is not a nonnegative integer"))
+            (assert (equal? (car (condition-irritants e)) "hello"))]
+          [else (raise e)])
+  (stream-drop "hello" 55)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-drop))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-who e) 'stream-drop))
+            (assert (equal? (condition-message e) "argument xs = ~s is not a stream"))
+            (assert (equal? (car (condition-irritants e)) "hello"))]
+          [else (raise e)])
+  (stream-drop 3 "hello")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-take-while))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-who e) 'stream-take-while))
+            (assert (equal? (condition-message e) "argument predicate = ~s is not a 1-arity procedure"))
+            (assert (equal? (car (condition-irritants e)) 3))]
+          [else (raise e)])
+  (stream-take-while 3 "hello")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-take-while))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-who e) 'stream-take-while))
+            (assert (equal? (condition-message e) "argument xs = ~s is not a stream"))
+            (assert (equal? (car (condition-irritants e)) "hello"))]
+          [else (raise e)])
+  (stream-take-while even? "hello")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-drop-while))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-who e) 'stream-drop-while))
+            (assert (equal? (condition-message e) "argument predicate = ~s is not a 1-arity procedure"))
+            (assert (equal? (car (condition-irritants e)) 3))]
+          [else (raise e)])
+  (stream-drop-while 3 "hello")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-drop-while))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-message e) "argument xs = ~s is not a stream"))
+            (assert (equal? (car (condition-irritants e)) "hello"))]
+          [else (raise e)])
+  (stream-drop-while even? "hello")
+  (assert #f))
+
+(let ([f (lambda (x y z) x)])
+  (guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-map))
+              (assert (assertion-violation? e))
+              (assert (equal? (condition-message e) "argument f = ~s is not a ~s-arity procedure"))
+              (assert (eq? (car (condition-irritants e)) f))
+              (assert (equal? (cadr (condition-irritants e)) 2))]
+            [else (raise e)])
+    (stream-map f (stream 1 2) (stream 3 4))
+    (assert #f)))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-map))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-message e) "argument ~s is not a stream"))
+            (assert (equal? (car (condition-irritants e)) '(5)))]
+          [else (raise e)])
+  (stream-map (lambda (x y z) x) (stream 1 2) '(5) (stream 3 4))
+  (assert #f))
+
+(let ([f (lambda (x y z) x)])
+  (guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-filter))
+              (assert (assertion-violation? e))
+              (assert (equal? (condition-message e) "argument f = ~s is not a 1-arity procedure"))
+              (assert (eq? (car (condition-irritants e)) f))]
+            [else (raise e)])
+    (stream-filter f (stream 1 2))
+    (assert #f)))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-filter))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-message e) "argument xs = ~s is not a stream"))
+            (assert (equal? (car (condition-irritants e)) '(5)))]
+          [else (raise e)])
+  (stream-filter odd? '(5))
+  (assert #f))
+
+(let ([f (lambda (x y z) x)])
+  (guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-fold-left))
+              (assert (assertion-violation? e))
+              (assert (equal? (condition-message e) "argument f = ~s is not a ~s-arity procedure"))
+              (assert (eq? (car (condition-irritants e)) f))
+              (assert (equal? (cadr (condition-irritants e)) 2))]
+            [else (raise e)])
+    (stream-fold-left f 77 (stream 1 2))
+    (assert #f)))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-fold-left))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-message e) "argument ~s is not a stream"))
+            (assert (equal? (car (condition-irritants e)) '(5)))]
+          [else (raise e)])
+  (stream-fold-left (lambda (acc x) 42) 6 '(5))
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-append))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-message e) "argument xs = ~s is not a stream"))
+            (assert (equal? (car (condition-irritants e)) 31))]
+          [else (raise e)])
+  (stream-append 31)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-append))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-message e) "argument ~s is not a stream"))
+            (assert (equal? (car (condition-irritants e)) 4))]
+          [else (raise e)])
+  (stream-append (stream 1 2 3) 4 (stream 5 6 7))
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-append))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-message e) "argument ~s is not a stream"))
+            (assert (equal? (car (condition-irritants e)) 7))]
+          [else (raise e)])
+  (stream-append (stream 1 2 3) (stream 4 5 6) 7)
+  (assert #f))
+
+(let ([f (lambda () 5)])
+  (guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-flat-map))
+              (assert (assertion-violation? e))
+              (assert (equal? (condition-message e) "argument f = ~s is not a 1-arity procedure"))
+              (assert (equal? (car (condition-irritants e)) f))]
+            [else (raise e)])
+    (stream-flat-map f 4)
+    (assert #f)))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-flat-map))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-message e) "argument xs = ~s is not a stream"))
+            (assert (equal? (car (condition-irritants e)) 4))]
+          [else (raise e)])
+  (stream-flat-map (lambda (x) 2) 4)
+  (assert #f))
+
+(let ([f (lambda (x y z) 22)])
+  (guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-for-each))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-message e) "argument f = ~s is not a ~s-arity procedure"))
+            (assert (equal? (car (condition-irritants e)) f))
+            (assert (equal? (cadr (condition-irritants e)) 2))]
+          [else (raise e)])
+  (stream-for-each f 6 7)
+  (assert #f)))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-for-each))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-message e) "argument ~s is not a stream"))
+            (assert (equal? (car (condition-irritants e)) 6))]
+          [else (raise e)])
+  (stream-for-each (lambda (x y) 5) 6 7)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'textual-input-port->stream))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-message e) "argument tip = ~s is not a textual input port"))
+            (assert (equal? (car (condition-irritants e)) 9))]
+          [else (raise e)])
+  (textual-input-port->stream 9)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'binary-input-port->stream))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-message e) "argument bip = ~s is not a binary input port"))
+            (assert (equal? (car (condition-irritants e)) 9))]
+          [else (raise e)])
+  (binary-input-port->stream 9)
+  (assert #f))
+
+(let ([acc '()])
+  (stream-for-each
+    (lambda (x y) (set! acc (cons (cons x y) acc)))
+    (stream 1 2 3)
+    (stream 4 5))
+  (assert (equal? acc '([2 . 5] [1 . 4]))))
+
+(assert
+  (equal?
+    (stream->list (stream-append (stream "huey" "dewey" "louie")))
+    '("huey" "dewey" "louie")))
 
 (assert
   (equal?
