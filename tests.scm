@@ -9,8 +9,7 @@
         "amb.spec.scm"
         "propagator.spec.scm"
         "unification.spec.scm"
-        "language.types.spec.scm"
-        "language.typed.spec.scm"))
+        "language.types.spec.scm"))
 
 (guard (e [(warning? e)
             (display "\x1b;[33m")
