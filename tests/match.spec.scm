@@ -24,3 +24,5 @@
       [(x (even? (length x)) #t) 'dewey]
       [`(,_ ,(x (even? x) #t)) 'louie])
     'dewey))
+
+(assert (equal? (match 7 [6 1337]) (void)))
