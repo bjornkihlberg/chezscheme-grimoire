@@ -1,7 +1,8 @@
 #!chezscheme
 
 (import (chezscheme)
-        (monad))
+        (monad)
+        (dbg))
 
 (define none '#(none))
 (define (option:>>= f mx) (if (eq? mx none) mx (f mx)))
@@ -67,3 +68,11 @@
       (if (<= i 10)
           (loop (add1 i) (+ acc i))
           acc))))
+
+(define env (environment '(monad)))
+
+(guard (e [(syntax-violation? e)
+            (assert (eq? (syntax->datum (syntax-violation-form e)) '<-))
+            (assert (equal? (condition-message e) "misplaced aux keyword"))]
+          [else (raise e)])
+  (eval '<- env))

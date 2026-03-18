@@ -4,7 +4,7 @@
 
 (define test-suite
   '(["match.spec.scm" "match.sls"]
-    ["monad.spec.scm"]
+    ["monad.spec.scm" "monad.sls"]
     ["stream.spec.scm"]
     ["amb.spec.scm"]
     ["propagator.spec.scm"]
