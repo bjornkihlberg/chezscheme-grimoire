@@ -5,7 +5,7 @@
 (define test-suite
   '(["match.spec.scm" "match.sls"]
     ["monad.spec.scm" "monad.sls"]
-    ["stream.spec.scm"]
+    ["stream.spec.scm" "stream.sls"]
     ["amb.spec.scm"]
     ["propagator.spec.scm"]
     ["unification.spec.scm"]
@@ -13,23 +13,38 @@
 
 (compile-profile #t)
 
-(guard (e [(string? e)
-            (display "\x1b;[30m")
-            (display e)
-            (display "\x1b;[0m")
-            (newline)]
+(debug-level 3)
 
-          [(warning? e)
+(define (show-stack-trace c)
+  (display "stack trace:\n")
+  (let loop ([obj (inspect/object c)] [i 0])
+    (assert (eq? (obj 'type) 'continuation))
+    (when (and (<= i 5) (> (obj 'depth) 1))
+      (cond [(obj 'source-object) =>
+              (lambda (so)
+                (unless (equal? (source-file-descriptor-path (source-object-sfd so)) "tests.scm")
+                  (let-values  ([(file line char) (locate-source (source-object-sfd so) (source-object-bfp so) #t)])
+                    (printf " ~s: ~a on line ~s, character ~s\n" i file line char))
+                  (loop (obj 'link) (add1 i))))]
+            [else (loop (obj 'link) i)]))))
+
+(guard (e [(warning? e)
             (display "\x1b;[33m")
             (display-condition e)
-            (display "\x1b;[0m")
-            (newline)]
+            (newline)
+
+            (when (continuation-condition? e)
+              (show-stack-trace (condition-continuation e)))
+            (display "\x1b;[0m")]
 
           [else
             (display "\x1b;[31m")
             (display-condition e)
-            (display "\x1b;[0m")
-            (newline)])
+            (newline)
+
+            (when (continuation-condition? e)
+              (show-stack-trace (condition-continuation e)))
+            (display "\x1b;[0m")])
 
   (display "\x1b;[32mRunning tests ...\x1b;[0m\n")
 

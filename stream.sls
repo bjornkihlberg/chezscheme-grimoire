@@ -38,20 +38,16 @@
       [(_) stream-null]
       [(_ e e* ...) (make-stream (delay (cons (delay e) (create-stream e* ...))))]))
 
-  (define (stream-pair? xs)
-    (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (errorf 'stream-pair? "argument ~s is not a stream" xs))])
-    (pair? ((stream-thunk xs))))
+  (define (stream-pair? xs) (and (stream? xs) (pair? ((stream-thunk xs)))))
 
-  (define (stream-null? xs)
-    (meta-cond [(= (optimize-level) 0) (unless (stream? xs) (errorf 'stream-null? "argument ~s is not a stream" xs))])
-    (null? ((stream-thunk xs))))
+  (define (stream-null? xs) (and (stream? xs) (null? ((stream-thunk xs)))))
 
   (define (stream-head xs)
-    (meta-cond [(= (optimize-level) 0) (unless (and (stream? xs) (stream-pair? xs)) (errorf 'stream-head "argument ~s is not a stream pair" xs))])
+    (meta-cond [(= (optimize-level) 0) (unless (stream-pair? xs) (assertion-violationf 'stream-head "argument ~s is not a stream pair" xs))])
     ((car ((stream-thunk xs)))))
 
   (define (stream-tail xs)
-    (meta-cond [(= (optimize-level) 0) (unless (and (stream? xs) (stream-pair? xs)) (errorf 'stream-tail "argument ~s is not a stream pair" xs))])
+    (meta-cond [(= (optimize-level) 0) (unless (stream-pair? xs) (errorf 'stream-tail "argument ~s is not a stream pair" xs))])
     (cdr ((stream-thunk xs))))
 
   (define (stream->list xs)

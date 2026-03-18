@@ -2,17 +2,26 @@
 
 (import (chezscheme)
         (stream)
-        (monad))
+        (monad)
+        (dbg))
 
 (assert (equal? (stream-pair? (stream 1 2 3 4)) #t))
 (assert (equal? (stream-pair? (stream)) #f))
 (assert (equal? (stream-null? (stream 1 2 3 4)) #f))
 (assert (equal? (stream-null? (stream 1 2 3 4)) #f))
 (assert (equal? (stream-null? (stream)) #t))
+(assert (equal? (stream-null? 5) #f))
 (assert (equal? (stream-head (stream #\a)) #\a))
 (assert (equal? (stream->list (stream)) '()))
 (assert (equal? (stream->list (stream 1 2 3 4 5)) '(1 2 3 4 5)))
 (assert (equal? (stream->list (stream-tail (stream "hey"))) '()))
+
+(guard (e [(assertion-violation? e)
+            (assert (equal? (condition-who e) 'stream-head))
+            (assert (equal? (condition-message e) "argument ~s is not a stream pair"))
+            (assert (equal? (car (condition-irritants e)) 42))]
+          [else (raise e)])
+  (stream-head 42))
 
 (assert
   (equal?
