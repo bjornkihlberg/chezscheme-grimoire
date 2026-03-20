@@ -12,6 +12,8 @@
     ["unification.spec.scm" "unification.sls"]
     #; ["language.types.spec.scm" "language/types/core.sls"]))
 
+(print-gensym 'pretty)
+
 (compile-profile #t)
 
 (debug-level 3)
