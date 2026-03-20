@@ -23,20 +23,20 @@
   (define (hash-map-insert k v hm)
     (unsafe-make-hash-map
       (let loop ([depth 0] [hash (equal-hash k)] [k/v (cons k v)] [hm (hash-map-array hm)])
-        (when (positive? depth) (assert (not (zero? (bitwise-arithmetic-shift-right hash (sub1 depth))))))
-        (let ([ix (bitwise-and #b11 (bitwise-arithmetic-shift-right hash depth))])
+        (when (fxpositive? depth) (assert (not (fxzero? (fxarithmetic-shift-right hash (fx1- depth))))))
+        (let ([ix (fxand #b11 (fxarithmetic-shift-right hash depth))])
           (if hm
               (let ([item (vector-ref hm ix)])
                   (cond [(pair? item)
                           (let ([item-hash (equal-hash (car item))])
-                            (if (= hash item-hash)
+                            (if (fx= hash item-hash)
                                 (vector-set/copy hm ix k/v)
                                 (vector-set/copy hm ix
-                                  (loop (add1 depth) hash k/v
-                                        (loop (add1 depth) item-hash item #f)))))]
-                        [(vector? item) (vector-set/copy hm ix (loop (add1 depth) hash k/v item))]
+                                  (loop (fx1+ depth) hash k/v
+                                        (loop (fx1+ depth) item-hash item #f)))))]
+                        [(vector? item) (vector-set/copy hm ix (loop (fx1+ depth) hash k/v item))]
                         [else (vector-set/copy hm ix k/v)]))
-              (let ([result (make-vector 4 #f)])
+              (let ([result (make-vector 4)])
                 (vector-set! result ix k/v)
                 result))))))
 
@@ -44,8 +44,8 @@
     (let ([hash (equal-hash k)])
       (let loop ([depth 0] [hm (hash-map-array hm)])
         (and hm
-          (let ([ix (bitwise-and #b11 (bitwise-arithmetic-shift-right hash depth))])
+          (let ([ix (fxand #b11 (fxarithmetic-shift-right hash depth))])
             (let ([cell (vector-ref hm ix)])
-              (cond [(pair? cell) (and (= hash (equal-hash (car cell))) cell)]
-                    [(vector? cell) (loop (add1 depth) cell)]
+              (cond [(pair? cell) (and (fx= hash (equal-hash (car cell))) cell)]
+                    [(vector? cell) (loop (fx1+ depth) cell)]
                     [else #f]))))))))
