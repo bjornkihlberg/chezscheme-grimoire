@@ -28,3 +28,19 @@
 (assert (not (hash-map-lookup 'a hash-map-empty)))
 (assert (not (hash-map-lookup 'b (hash-map-insert 'a 1 hash-map-empty))))
 (assert (not (hash-map-lookup "hello" (hash-map-insert 'a 1 hash-map-empty))))
+
+(let ([hm (fold-left
+            (lambda (hm k/v) (hash-map-insert (car k/v) (cdr k/v) hm))
+            hash-map-empty
+            '([a       . 1]
+              [b       . 2]
+              [a       . 8]
+              ["huey"  . 3]
+              ["dewey" . 4]
+              ["louie" . 5]))])
+  (assert (equal? (hash-map-lookup 'a hm) '(a . 8)))
+  (assert (equal? (hash-map-lookup 'b hm) '(b . 2)))
+  (assert (equal? (hash-map-lookup "huey" hm) '("huey" . 3)))
+  (assert (equal? (hash-map-lookup "dewey" hm) '("dewey" . 4)))
+  (assert (equal? (hash-map-lookup "louie" hm) '("louie" . 5)))
+  (assert (not (hash-map-lookup 'c hm))))
