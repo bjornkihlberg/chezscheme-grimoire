@@ -14,6 +14,20 @@
   (hash-map-empty? 87)
   (assert #f))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-insert))
+            (assert (equal? (condition-message e) "expected (hash-map? hm) but got ~s"))
+            (assert (equal? (condition-irritants e) '("yo")))]
+          [else (raise e)])
+  (hash-map-insert 1 87 "yo")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-lookup))
+            (assert (equal? (condition-message e) "expected (hash-map? hm) but got ~s"))
+            (assert (equal? (condition-irritants e) '("louie")))]
+          [else (raise e)])
+  (hash-map-lookup "huey" "louie")
+  (assert #f))
+
 (assert (equal? (hash-map-lookup 'a (hash-map-insert 'a 1 (hash-map-empty))) '(a . 1)))
 (assert (equal? (hash-map-lookup 'b (hash-map-insert 'b 1 (hash-map-empty))) '(b . 1)))
 (assert (equal? (hash-map-lookup 'c (hash-map-insert 'c 1 (hash-map-empty))) '(c . 1)))
