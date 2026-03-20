@@ -11,9 +11,12 @@
           (dbg))
 
   (define-record-type (hash-map unsafe-make-hash-map hash-map?)
-    [fields array])
+    [fields function array])
 
-  (define hash-map-empty (unsafe-make-hash-map #f))
+  (define hash-map-empty
+    (case-lambda
+      [() (hash-map-empty equal-hash)]
+      [(hash-function) (unsafe-make-hash-map hash-function #f)]))
 
   (define (hash-map-empty? hm)
     (if (hash-map? hm)
@@ -22,30 +25,29 @@
 
   (define (hash-map-insert k v hm)
     (unsafe-make-hash-map
-      (let loop ([depth 0] [hash (equal-hash k)] [k/v (cons k v)] [hm (hash-map-array hm)])
-        (when (fxpositive? depth) (assert (not (fxzero? (fxarithmetic-shift-right hash (fx1- depth))))))
-        (let ([ix (fxand #b11 (fxarithmetic-shift-right hash depth))])
+      (hash-map-function hm)
+      (let loop ([depth 0] [hash/k/v (cons* ((hash-map-function hm) k) k v)] [hm (hash-map-array hm)])
+        (when (fxpositive? depth) (assert (not (fxzero? (fxarithmetic-shift-right (car hash/k/v) (fx1- depth))))))
+        (let ([ix (fxand #b11 (fxarithmetic-shift-right (car hash/k/v) depth))])
           (if hm
               (let ([item (vector-ref hm ix)])
-                  (cond [(pair? item)
-                          (let ([item-hash (equal-hash (car item))])
-                            (if (fx= hash item-hash)
-                                (vector-set/copy hm ix k/v)
-                                (vector-set/copy hm ix
-                                  (loop (fx1+ depth) hash k/v
-                                        (loop (fx1+ depth) item-hash item #f)))))]
-                        [(vector? item) (vector-set/copy hm ix (loop (fx1+ depth) hash k/v item))]
-                        [else (vector-set/copy hm ix k/v)]))
+                  (cond [(vector? item) (vector-set/copy hm ix (loop (fx1+ depth) hash/k/v item))]
+                        [(pair? item)
+                          (if (fx= (car hash/k/v) (car item))
+                              (vector-set/copy hm ix hash/k/v)
+                              (vector-set/copy hm ix
+                                (loop (fx1+ depth) hash/k/v
+                                      (loop (fx1+ depth) item #f))))]
+                        [else (vector-set/copy hm ix hash/k/v)]))
               (let ([result (make-vector 4)])
-                (vector-set! result ix k/v)
+                (vector-set! result ix hash/k/v)
                 result))))))
 
   (define (hash-map-lookup k hm)
-    (let ([hash (equal-hash k)])
-      (let loop ([depth 0] [hm (hash-map-array hm)])
+    (let ([hash ((hash-map-function hm) k)])
+      (let loop ([ix-hash hash] [hm (hash-map-array hm)])
         (and hm
-          (let ([ix (fxand #b11 (fxarithmetic-shift-right hash depth))])
-            (let ([cell (vector-ref hm ix)])
-              (cond [(pair? cell) (and (fx= hash (equal-hash (car cell))) cell)]
-                    [(vector? cell) (loop (fx1+ depth) cell)]
-                    [else #f]))))))))
+          (let ([cell (vector-ref hm (fxand #b11 ix-hash))])
+            (cond [(pair? cell) (and (fx= hash (car cell)) (cdr cell))]
+                  [(vector? cell) (loop (fxarithmetic-shift-right ix-hash 1) cell)]
+                  [else #f])))))))
