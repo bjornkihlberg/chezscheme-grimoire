@@ -1,7 +1,8 @@
 #!chezscheme
 
 (import (chezscheme)
-        (hash-map))
+        (hash-map)
+        (dbg))
 
 (assert (hash-map? hash-map-empty))
 (assert (hash-map-empty? hash-map-empty))
@@ -12,3 +13,18 @@
           [else (raise e)])
   (hash-map-empty? 87)
   (assert #f))
+
+(assert (equal? (hash-map-lookup 'a (hash-map-insert 'a 1 hash-map-empty)) '(a . 1)))
+(assert (equal? (hash-map-lookup 'b (hash-map-insert 'b 1 hash-map-empty)) '(b . 1)))
+(assert (equal? (hash-map-lookup 'c (hash-map-insert 'c 1 hash-map-empty)) '(c . 1)))
+(assert (equal? (hash-map-lookup 'd (hash-map-insert 'd 1 hash-map-empty)) '(d . 1)))
+(assert (equal? (hash-map-lookup 'e (hash-map-insert 'e 1 hash-map-empty)) '(e . 1)))
+(assert (equal? (hash-map-lookup "huey" (hash-map-insert "huey" 1 hash-map-empty)) '("huey" . 1)))
+(assert (equal? (hash-map-lookup "dewey" (hash-map-insert "dewey" 1 hash-map-empty)) '("dewey" . 1)))
+(assert (equal? (hash-map-lookup "louie" (hash-map-insert "louie" 1 hash-map-empty)) '("louie" . 1)))
+(assert (equal? (hash-map-lookup 1337 (hash-map-insert 1337 1 hash-map-empty)) '(1337 . 1)))
+(assert (equal? (hash-map-lookup 42 (hash-map-insert 42 1 hash-map-empty)) '(42 . 1)))
+(assert (equal? (hash-map-lookup #t (hash-map-insert #t 1 hash-map-empty)) '(#t . 1)))
+(assert (not (hash-map-lookup 'a hash-map-empty)))
+(assert (not (hash-map-lookup 'b (hash-map-insert 'a 1 hash-map-empty))))
+(assert (not (hash-map-lookup "hello" (hash-map-insert 'a 1 hash-map-empty))))
