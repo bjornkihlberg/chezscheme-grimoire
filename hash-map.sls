@@ -11,12 +11,9 @@
           (dbg))
 
   (define-record-type (hash-map unsafe-make-hash-map hash-map?)
-    [fields function array])
+    [fields array])
 
-  (define hash-map-empty
-    (case-lambda
-      [() (hash-map-empty equal-hash)]
-      [(hash-function) (unsafe-make-hash-map hash-function #f)]))
+  (define (hash-map-empty) (unsafe-make-hash-map #f))
 
   (define (hash-map-empty? hm)
     (if (hash-map? hm)
@@ -24,9 +21,9 @@
         (assertion-violationf 'hash-map-empty? "expected (hash-map? hm) but got ~s" hm)))
 
   (define (hash-map-insert k v hm)
+    (unless (hash-map? hm) (assertion-violationf 'hash-map-insert "expected (hash-map? hm) but got ~s" hm))
     (unsafe-make-hash-map
-      (hash-map-function hm)
-      (let loop ([depth 0] [hash/k/v (cons* ((hash-map-function hm) k) k v)] [hm (hash-map-array hm)])
+      (let loop ([depth 0] [hash/k/v (cons* (equal-hash k) k v)] [hm (hash-map-array hm)])
         (when (fxpositive? depth) (assert (not (fxzero? (fxarithmetic-shift-right (car hash/k/v) (fx1- depth))))))
         (let ([ix (fxand #b11 (fxarithmetic-shift-right (car hash/k/v) depth))])
           (if hm
@@ -44,7 +41,8 @@
                 result))))))
 
   (define (hash-map-lookup k hm)
-    (let ([hash ((hash-map-function hm) k)])
+    (unless (hash-map? hm) (assertion-violationf 'hash-map-lookup "expected (hash-map? hm) but got ~s" hm))
+    (let ([hash (equal-hash k)])
       (let loop ([ix-hash hash] [hm (hash-map-array hm)])
         (and hm
           (let ([cell (vector-ref hm (fxand #b11 ix-hash))])
