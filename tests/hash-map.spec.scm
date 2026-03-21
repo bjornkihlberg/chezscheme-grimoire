@@ -52,9 +52,16 @@
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-delete))
             (assert (equal? (condition-message e) "expected (hash-map? hm) but got ~s"))
-            (assert (equal? (condition-irritants e) '("dewey")))]
+            (assert (equal? (condition-irritants e) '("huey")))]
           [else (raise e)])
   (hash-map-delete "huey" "dewey")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-delete))
+            (assert (equal? (condition-message e) "expected unique keys but got ~s"))
+            (assert (equal? (condition-irritants e) '("huey")))]
+          [else (raise e)])
+  (hash-map-delete hash-map-empty 2 "huey" "dewey" "huey")
   (assert #f))
 
 (assert (hash-map-empty? (hash-map-insert hash-map-empty)))

@@ -84,12 +84,21 @@
                   (do ([alist-k/v alist-k/v (cdr alist-k/v)])
                       ((null? alist-k/v))
                     (unless (not (assoc (caar alist-k/v) (cdr alist-k/v))) (assertion-violationf 'hash-map-insert "expected unique keys but got ~s" (caar alist-k/v))))])
-    (if (null? alist-k/v)
-        hm
-        todo))
+    (let ([result
+            (if (null? alist-k/v)
+                hm
+                todo)])
+      (meta-cond [(fx= (debug-level) 3)
+                    (assert (hash-map? result))
+                    (assert (fx>= (hash-map-size result) (hash-map-size hm)))])
+      result))
 
-  (define (hash-map-delete k hm)
-    (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-delete "expected (hash-map? hm) but got ~s" hm))])
+  (define (hash-map-delete hm . ks)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (hash-map? hm) (assertion-violationf 'hash-map-delete "expected (hash-map? hm) but got ~s" hm))
+                  (do ([ks ks (cdr ks)])
+                      ((null? ks))
+                    (unless (not (member (car ks) (cdr ks))) (assertion-violationf 'hash-map-delete "expected unique keys but got ~s" (car ks))))])
     todo)
 
   (define (hash-map-lookup k hm)
