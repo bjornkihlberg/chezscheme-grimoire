@@ -48,3 +48,5 @@
           [else (raise e)])
   (hash-map-delete "huey" "dewey")
   (assert #f))
+
+(assert (hash-map-empty? (hash-map-insert hash-map-empty)))

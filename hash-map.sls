@@ -81,7 +81,9 @@
                   (unless (hash-map? hm) (assertion-violationf 'hash-map-insert "expected (hash-map? hm) but got ~s" hm))
                   (for-each (lambda (k/v) (unless (pair? k/v) (assertion-violationf 'hash-map-insert "expected (pair? k/v) but got ~s" k/v)))
                             alist-k/v)])
-    todo)
+    (if (null? alist-k/v)
+        hm
+        todo))
 
   (define (hash-map-delete k hm)
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-delete "expected (hash-map? hm) but got ~s" hm))])
