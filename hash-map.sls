@@ -87,24 +87,26 @@
     (let-syntax ([hash (syntax-rules () [(_ x) (fx= (debug-level) 3) ((internal-hash-procedure) x)]
                                         [(_ x) (equal-hash x)])])
       (let ([result
-              (let loop  ([content (hash-map-content hm)]
-                          [n/leaves (do ([alist-k/v (cons k/v alist-k/v) (cdr alist-k/v)] [n 0 (fx1+ n)] [leaves '() (cons (make-leaf (hash (caar alist-k/v)) (caar alist-k/v) (cdar alist-k/v)) leaves)])
-                                        ((null? alist-k/v) (cons n leaves)))]
-                          [depth 0])
-                (meta-cond [(fx= (debug-level) 3)
-                              (assert (or (not content) (leaf? content) (branch? hm)))
-                              (assert (fxnonnegative? depth))
-                              (assert (fixnum? (car n/leaves)))
-                              (assert (fxpositive? (car n/leaves)))
-                              (assert (fx= (car n/leaves) (length (cdr n/leaves))))
-                              (for-each (lambda (leaf) (assert (leaf? leaf)))
-                                        (cdr n/leaves))])
-                (cond [(branch? content) todo]
-                      [(leaf? content) todo]
-                      [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
-                            (if (fx> (car n/leaves) 1)
-                                todo
-                                (todo "\n  ~s\n  ~s\n  ~s" content n/leaves depth))]))])
+              (make-hash-map
+                (let loop  ([content (hash-map-content hm)]
+                            [n/leaves (do ([alist-k/v (cons k/v alist-k/v) (cdr alist-k/v)] [n 0 (fx1+ n)] [leaves '() (cons (make-leaf (hash (caar alist-k/v)) (caar alist-k/v) (cdar alist-k/v)) leaves)])
+                                          ((null? alist-k/v) (cons n leaves)))]
+                            [depth 0])
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (or (not content) (leaf? content) (branch? hm)))
+                                (assert (fxnonnegative? depth))
+                                (assert (fixnum? (car n/leaves)))
+                                (assert (fxpositive? (car n/leaves)))
+                                (assert (fx= (car n/leaves) (length (cdr n/leaves))))
+                                (for-each (lambda (leaf) (assert (leaf? leaf)))
+                                          (cdr n/leaves))])
+                  (let ([n-leaves (car n/leaves)] [leaves (cdr n/leaves)])
+                    (cond [(branch? content) todo]
+                          [(leaf? content) todo]
+                          [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
+                                (if (fx> n-leaves 1)
+                                    todo
+                                    (car leaves))]))))])
         (meta-cond [(fx= (debug-level) 3)
                       (assert (hash-map? result))
                       (assert (fx>= (hash-map-size result) (hash-map-size hm)))])
@@ -125,7 +127,19 @@
 
   (define (hash-map-lookup k hm)
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-lookup "expected (hash-map? hm) but got ~s" hm))])
-    (let ([result
-            todo])
-      (meta-cond [(fx= (debug-level) 3) (assert (or (not result) (pair? result)))])
-      result)))
+    (let ([k-hash (meta-cond [(fx= (debug-level) 3) ((internal-hash-procedure) k)] [else (equal-hash k)])])
+      (let ([result
+              (let loop  ([content (hash-map-content hm)]
+                          [depth 0])
+                (meta-cond [(fx= (debug-level) 3)
+                              (assert (or (not content) (leaf? content) (branch? hm)))
+                              (assert (fxnonnegative? depth))])
+                (cond [(branch? content) todo]
+                      [(leaf? content)
+                        (if (fx= k-hash (leaf-hash content))
+                            (cons (leaf-key content) (leaf-value content))
+                            #f)]
+                      [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
+                            todo]))])
+        (meta-cond [(fx= (debug-level) 3) (assert (or (not result) (pair? result)))])
+        result))))
