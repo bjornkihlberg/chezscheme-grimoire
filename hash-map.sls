@@ -76,22 +76,30 @@
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-empty? "expected (hash-map? hm) but got ~s" hm))])
     (not (hash-map-content hm)))
 
-  (define (hash-map-insert hm . alist-k/v)
+  (define (hash-map-insert hm k/v . alist-k/v)
     (meta-cond [(zero? (optimize-level))
                   (unless (hash-map? hm) (assertion-violationf 'hash-map-insert "expected (hash-map? hm) but got ~s" hm))
                   (for-each (lambda (k/v) (unless (pair? k/v) (assertion-violationf 'hash-map-insert "expected (pair? k/v) but got ~s" k/v)))
-                            alist-k/v)
-                  (do ([alist-k/v alist-k/v (cdr alist-k/v)])
+                            (cons k/v alist-k/v))
+                  (do ([alist-k/v (cons k/v alist-k/v) (cdr alist-k/v)])
                       ((null? alist-k/v))
                     (unless (not (assoc (caar alist-k/v) (cdr alist-k/v))) (assertion-violationf 'hash-map-insert "expected unique keys but got ~s" (caar alist-k/v))))])
-    (let ([result
-            (if (null? alist-k/v)
-                hm
+    (let-syntax ([hash (syntax-rules () [(_ x) (fx= (debug-level) 3) ((internal-hash-procedure) x)]
+                                        [(_ x) (equal-hash x)])])
+      (let ([result
+              (let loop  ([content (hash-map-content hm)]
+                          [leaves (do ([alist-k/v (cons k/v alist-k/v) (cdr alist-k/v)] [leaves '() (cons (make-leaf (hash (caar alist-k/v)) (caar alist-k/v) (cdar alist-k/v)) leaves)])
+                                      ((null? alist-k/v) leaves))]
+                          [depth 0])
+                (meta-cond [(fx= (debug-level) 3)
+                              (assert (or (not content) (leaf? content) (branch? hm)))
+                              (assert (fxnonnegative? depth))
+                              (assert (pair? leaves))])
                 todo)])
-      (meta-cond [(fx= (debug-level) 3)
-                    (assert (hash-map? result))
-                    (assert (fx>= (hash-map-size result) (hash-map-size hm)))])
-      result))
+        (meta-cond [(fx= (debug-level) 3)
+                      (assert (hash-map? result))
+                      (assert (fx>= (hash-map-size result) (hash-map-size hm)))])
+        result)))
 
   (define (hash-map-delete hm . ks)
     (meta-cond [(zero? (optimize-level))
@@ -99,7 +107,12 @@
                   (do ([ks ks (cdr ks)])
                       ((null? ks))
                     (unless (not (member (car ks) (cdr ks))) (assertion-violationf 'hash-map-delete "expected unique keys but got ~s" (car ks))))])
-    todo)
+    (let ([result
+            todo])
+      (meta-cond [(fx= (debug-level) 3)
+                    (assert (hash-map? result))
+                    (assert (fx<= (hash-map-size result) (hash-map-size hm)))])
+      result))
 
   (define (hash-map-lookup k hm)
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-lookup "expected (hash-map? hm) but got ~s" hm))])

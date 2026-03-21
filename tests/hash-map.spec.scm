@@ -64,4 +64,12 @@
   (hash-map-delete hash-map-empty 2 "huey" "dewey" "huey")
   (assert #f))
 
-(assert (hash-map-empty? (hash-map-insert hash-map-empty)))
+(define hm0 (hash-map-insert hash-map-empty '[a . 1]))
+
+(assert (not (hash-map-empty? hm0)))
+(assert (fx= (hash-map-size hm0) 1))
+(assert (equal? (hash-map-lookup 'a hm0) '[a . 1]))
+(assert (not (hash-map-lookup 'b hm0)))
+(assert (equal? hm0 (hash-map-insert hash-map-empty '[a . 1])))
+(assert (not (equal? hm0 (hash-map-insert hash-map-empty '[a . 2]))))
+(assert (not (equal? hm0 (hash-map-insert hash-map-empty '[b . 1]))))
