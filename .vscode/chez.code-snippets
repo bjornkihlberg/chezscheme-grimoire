@@ -5,6 +5,15 @@
     "body": "(define-syntax ($1 code) (syntax-error code \"misplaced aux keyword\"))",
     "description": "Define auxiliary syntax keyword",
   },
+  "Record hashing method": {
+    "scope": "scheme",
+    "prefix": "record-hashing",
+    "body": [
+      "(record-type-hash-procedure (record-type-descriptor $1)",
+      "  (lambda (r hash) $2))",
+    ],
+    "description": "Set record writer method",
+  },
   "Record writer method": {
     "scope": "scheme",
     "prefix": "record-writer",
