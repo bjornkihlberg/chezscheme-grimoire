@@ -18,7 +18,21 @@
             (assert (equal? (condition-message e) "expected (hash-map? hm) but got ~s"))
             (assert (equal? (condition-irritants e) '("yo")))]
           [else (raise e)])
-  (hash-map-insert 1 87 "yo")
+  (hash-map-insert "yo" 1 87)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-insert))
+            (assert (equal? (condition-message e) "expected (pair? k/v) but got ~s"))
+            (assert (equal? (condition-irritants e) '(1)))]
+          [else (raise e)])
+  (hash-map-insert hash-map-empty 1 87)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-insert))
+            (assert (equal? (condition-message e) "expected (pair? k/v) but got ~s"))
+            (assert (equal? (condition-irritants e) '(87)))]
+          [else (raise e)])
+  (hash-map-insert hash-map-empty (cons 1 2) 87)
   (assert #f))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-lookup))
