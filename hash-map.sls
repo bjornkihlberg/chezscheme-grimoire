@@ -1,8 +1,7 @@
 #!chezscheme
 
 (library (hash-map)
-  (export (rename [make-hash-map hash-map])
-          hash-map?
+  (export hash-map?
           hash-map-size
           hash-map-insert
           hash-map-delete
@@ -13,34 +12,60 @@
   (import (chezscheme)
           (dbg))
 
+  (define-record-type leaf
+    [fields hash key value]
+    [protocol (lambda (new)
+                (lambda (hash key value)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (fixnum? hash))
+                                (assert (fxpositive? hash))
+                                (assert (fx= hash (equal-hash key)))])
+                  (new hash key value)))])
+
+  (define-syntax branch-factor (identifier-syntax 4))
+  (define-syntax branch-index-mask (identifier-syntax 3))
+
+  (define-record-type branch
+    [fields size depth items]
+    [protocol (lambda (new)
+                (lambda (depth items)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (fixnum? depth))
+                                (assert (fxnonnegative? depth))
+                                (assert (vector? items))
+                                (assert (fx= (vector-length items) branch-factor))
+                                (do ([i 0 (fx1+ i)] [found-item? #f (if found-item? #t (and (vector-ref items i) #t))])
+                                    ((fx= i branch-factor)
+                                      (assert found-item?))
+                                  (let ([item (vector-ref items i)])
+                                    (cond [(leaf? item) (assert (fx= i (fxand branch-index-mask (fxarithmetic-shift-right (leaf-hash item) depth))))]
+                                          [(branch? item) (assert (fx= depth (fx1+ (branch-depth item))))]
+                                          [else (assert (not item))])))])
+                  (do ([i 0 (fx1+ i)] [size 0 (let ([item (vector-ref items i)])
+                                                (cond [(leaf? item) (fx1+ size 1)]
+                                                      [(branch? item) (fx+ (branch-size item) size)]
+                                                      [else size]))])
+                      ((fx= i branch-factor)
+                        (new size depth items)))))])
+
   (define-record-type hash-map
     [fields size content]
     [protocol (lambda (new)
                 (case-lambda
                   [() (new 0 #f)]
-                  [(leaf)
-                    (meta-cond [(zero? (optimize-level))
-                                  (assert (vector? leaf))
-                                  (assert (= (vector-length leaf) 3))
-                                  (assert (fixnum? (vector-ref leaf 0)))])
-                    (new 1 leaf)]
-                  [(left right)
-                    (meta-cond [(zero? (optimize-level))
-                                  (assert (hash-map? left))
-                                  (assert (hash-map? right))])
+                  [(content)
+                    (meta-cond [(fx= (debug-level) 3)
+                                  (assert (or (leaf? content)
+                                              (branch? content)))])
                     (new
-                      (fx+ (hash-map-size left) (hash-map-size right))
-                      (cons left right))]))])
+                      (if (leaf? content) 1 (branch-size content))
+                      content)]))])
 
   (define hash-map-empty (make-hash-map))
 
   (define (hash-map-empty? hm)
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-empty? "expected (hash-map? hm) but got ~s" hm))])
     (not (hash-map-content hm)))
-
-  (define (hash-map-singleton? hm)
-    (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-singleton? "expected (hash-map? hm) but got ~s" hm))])
-    (vector? (hash-map-content hm)))
 
   (define (hash-map-insert k v hm)
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-insert "expected (hash-map? hm) but got ~s" hm))])
