@@ -1,7 +1,8 @@
 #!chezscheme
 
 (library (hash-map)
-  (export hash-map?
+  (export internal-hash-procedure
+          hash-map?
           hash-map-size
           hash-map-insert
           hash-map-delete
@@ -12,6 +13,14 @@
   (import (chezscheme)
           (dbg))
 
+  (define internal-hash-procedure
+    (make-parameter
+      equal-hash
+      (lambda (internal-hash-procedure)
+        (assert (procedure? internal-hash-procedure))
+        (assert (logbit? 1 (procedure-arity-mask internal-hash-procedure)))
+        internal-hash-procedure)))
+
   (define-record-type leaf
     [fields hash key value]
     [protocol (lambda (new)
@@ -19,7 +28,7 @@
                   (meta-cond [(fx= (debug-level) 3)
                                 (assert (fixnum? hash))
                                 (assert (fxpositive? hash))
-                                (assert (fx= hash (equal-hash key)))])
+                                (assert (fx= hash ((internal-hash-procedure) key)))])
                   (new hash key value)))])
 
   (define-syntax branch-factor (identifier-syntax 4))
