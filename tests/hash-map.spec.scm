@@ -112,3 +112,51 @@
                       [else (assert #f)]))])
   (assert (equal? (format "~s" (hash-map-insert hash-map-empty '[a . 1] '[b . 2]))
                   "#[hash-map { {a : 1} {b : 2} _ _ }]")))
+
+(define (gen:char) (integer->char (random #xFF)))
+
+(define (gen:string n)
+  (let ([s (make-string n)])
+    (do ([i 0 (fx1+ i)])
+        ((fx>= i n) s)
+      (string-set! s i (gen:char)))))
+
+(define (gen:fx lower upper)
+  (+ (random (- upper lower)) lower))
+
+(define (gen:fl lower upper)
+  (+ (* (random 1.0) (- upper lower)) lower))
+
+(define (gen:value)
+  (let ([gens (vector gen:char
+                      (lambda () (gen:string (random 10)))
+                      (lambda () (gen:fx -10000000 10000000))
+                      (lambda () (gen:fl -10000000.0 10000000.0)))])
+    ((vector-ref gens (random (vector-length gens))))))
+
+(define (gen:list n gen)
+  (let loop ([acc '()] [n n])
+    (if (positive? n)
+        (loop (cons (gen) acc) (sub1 n))
+        acc)))
+
+(define (gen:set n gen)
+  (let loop ([acc '()] [n n])
+    (if (positive? n)
+        (let ([item (gen)])
+          (if (member item acc)
+              (loop acc n)
+              (loop (cons item acc) (sub1 n))))
+        acc)))
+
+(parameterize ([random-seed 123456])
+  (do ([i 1000 (fx1- i)])
+      ((fxzero? i))
+    (let ([size (add1 (random 30))])
+      (let ([ks (gen:set size gen:value)]
+            [vs (gen:list size gen:value)])
+        (let ([hm0 (apply hash-map-insert hash-map-empty (map cons ks vs))])
+          (assert (hash-map? hm0))
+          (assert (= (hash-map-size hm0) size))
+          (for-each (lambda (k v) (assert (equal? (hash-map-lookup k hm0) `[,k . ,v])))
+                    ks vs))))))

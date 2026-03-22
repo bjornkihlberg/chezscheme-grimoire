@@ -109,7 +109,7 @@
                                       ((null? alist-k/v) leaves))]
                           [depth 0])
                 (meta-cond [(fx= (debug-level) 3)
-                              (assert (or (not content) (leaf? content) (branch? hm)))
+                              (assert (or (not content) (leaf? content) (branch? content)))
                               (assert (fxnonnegative? depth))
                               (assert (list? leaves))
                               (assert (pair? leaves))
