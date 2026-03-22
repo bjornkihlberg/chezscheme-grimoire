@@ -233,7 +233,11 @@
       (record-writer (record-type-descriptor hash-map)
         (lambda (r textual-output-port wr)
           (put-string textual-output-port "#[hash-map")
-          (wr (hash-map-content r) textual-output-port)
+          (cond [(branch? (hash-map-content r))
+                  (wr (hash-map-content r) textual-output-port)]
+                [(leaf? (hash-map-content r))
+                  (put-char textual-output-port #\space)
+                  (wr (hash-map-content r) textual-output-port)])
           (put-char textual-output-port #\])))])
 
   (record-type-hash-procedure (record-type-descriptor leaf)
