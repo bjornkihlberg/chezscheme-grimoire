@@ -152,9 +152,9 @@
 (parameterize ([random-seed 123456])
   (do ([i 1000 (fx1- i)])
       ((fxzero? i))
-    (let ([size (+ (random 30) 2)])
+    (let ([size (+ (random 100) 2)])
       (let ([alist-k/v (map cons (gen:set size gen:value) (gen:list size gen:value))])
-        (let*-values ([(alist-k/v-0 alist-k/v-1) (partition (lambda (k) (zero? (random 2))) alist-k/v)]
+        (let*-values ([(alist-k/v-0 alist-k/v-1) (partition (lambda (k) (zero? (random 3))) alist-k/v)]
                       [(alist-k/v-0 alist-k/v-1)
                         (cond [(null? alist-k/v-0) (values (cons (car alist-k/v-1) alist-k/v-0) (cdr alist-k/v-1))]
                               [(null? alist-k/v-1) (values (cdr alist-k/v-0) (cons (car alist-k/v-0) alist-k/v-1))]
