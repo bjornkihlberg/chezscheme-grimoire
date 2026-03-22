@@ -115,19 +115,52 @@
                               (assert (pair? leaves))
                               (for-each (lambda (leaf) (assert (leaf? leaf)))
                                         leaves)])
-                (cond [(branch? content) todo]
-                      [(leaf? content) todo]
-                      [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
-                            (if (pair? (cdr leaves))
-                                (let ([acc (make-vector branch-factor '())])
-                                  (for-each (lambda (leaf)
-                                              (let ([i (branch-index depth (leaf-key-hash leaf))])
-                                                (vector-set! acc i (cons leaf (vector-ref acc i)))))
-                                            leaves)
+                (if (pair? (cdr leaves))
+                    (let ([items (make-vector branch-factor '())])
+                      (for-each (lambda (leaf)
+                                  (let ([i (branch-index depth (leaf-key-hash leaf))])
+                                    (vector-set! items i (cons leaf (vector-ref items i)))))
+                                leaves)
+                      (cond [(branch? content)
+                              (make-branch depth
+                                (vector-map (lambda (content leaves)
+                                              (if (null? leaves)
+                                                  content
+                                                  (loop content leaves (fx1+ depth))))
+                                            (branch-items content) items))]
+                            [(leaf? content)
+                              (let ([i (branch-index depth (leaf-key-hash content))])
+                                (vector-set! items i (cons content (vector-ref items i)))
+                                (make-branch depth
+                                  (vector-map (lambda (leaves)
+                                                (if (null? leaves)
+                                                    #f
+                                                    (loop #f leaves (fx1+ depth))))
+                                              items)))]
+                            [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
                                   (make-branch depth
                                     (vector-map (lambda (leaves) (and (pair? leaves) (loop #f leaves (fx1+ depth))))
-                                                acc)))
-                                (car leaves))])))])
+                                                items))]))
+                    (cond [(branch? content)
+                            (let ([i (branch-index depth (leaf-key-hash (car leaves)))])
+                              (make-branch depth
+                                (vector-set/copy
+                                  (branch-items content)
+                                  i
+                                  (loop (vector-ref (branch-items content) i) leaves (fx1+ depth)))))]
+                          [(leaf? content)
+                            (let ([i-0 (branch-index depth (leaf-key-hash content))]
+                                  [i-1 (branch-index depth (leaf-key-hash (car leaves)))])
+                              (if (fx= i-0 i-1)
+                                  (let ([items (make-vector branch-factor #f)])
+                                    (vector-set! items i-0 (loop #f (cons content leaves) (fx1+ depth)))
+                                    (make-branch depth items))
+                                  (let ([items (make-vector branch-factor #f)])
+                                    (vector-set! items i-0 content)
+                                    (vector-set! items i-1 (car leaves))
+                                    (make-branch depth items))))]
+                          [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
+                                (car leaves)]))))])
       (meta-cond [(fx= (debug-level) 3)
                     (assert (hash-map? result))
                     (assert (fx>= (hash-map-size result) (hash-map-size hm)))])
