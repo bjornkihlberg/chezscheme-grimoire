@@ -78,3 +78,18 @@
 (assert (= (equal-hash hm0) (equal-hash (hash-map-insert hash-map-empty '[a . 1]))))
 (assert (not (equal? (equal-hash hm0) (equal-hash (hash-map-insert hash-map-empty '[a . 2])))))
 (assert (not (equal? (equal-hash hm0) (equal-hash (hash-map-insert hash-map-empty '[b . 1])))))
+
+(parameterize ([internal-hash-procedure
+                  (lambda (k)
+                    (case k
+                      [a #b0010]
+                      [b #b0001]
+                      [c #b0110]
+                      [d #b0101]
+                      [else (assert #f)]))])
+  (let ([hm1 (hash-map-insert hash-map-empty '[a . 1] '[b . 2] '[c . 3])])
+    (assert (fx= (hash-map-size hm1) 3))
+    (assert (equal? (hash-map-lookup 'a hm1) '[a . 1]))
+    (assert (equal? (hash-map-lookup 'b hm1) '[b . 2]))
+    (assert (equal? (hash-map-lookup 'c hm1) '[c . 3]))
+    (assert (not (hash-map-lookup 'd hm1)))))
