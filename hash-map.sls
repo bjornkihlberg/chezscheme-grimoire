@@ -191,20 +191,10 @@
                               (assert (fxnonnegative? depth))])
                 (cond [(branch? content)
                         (meta-cond [(fx= (debug-level) 3) (assert (fx= depth (branch-depth content)))])
-                        (let ([item (vector-ref (branch-items content) (branch-index depth k-hash))])
-                          (cond [(branch? item) (loop item (fx1+ depth))]
-                                [(leaf? item)
-                                  (if (= k-hash (leaf-key-hash item))
-                                      `[,k . ,(leaf-value item)]
-                                      #f)]
-                                [else (meta-cond [(fx= (debug-level) 3) (assert (not item))])
-                                      #f]))]
-                      [(leaf? content)
-                        (if (= k-hash (leaf-key-hash content))
-                            `[,k . ,(leaf-value content)]
-                            #f)]
+                        (loop (vector-ref (branch-items content) (branch-index depth k-hash)) (fx1+ depth))]
+                      [(leaf? content) (and (= k-hash (leaf-key-hash content)) `[,k . ,(leaf-value content)])]
                       [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
-                            todo]))])
+                            #f]))])
         (meta-cond [(fx= (debug-level) 3) (assert (or (not result) (pair? result)))])
         result)))
 
