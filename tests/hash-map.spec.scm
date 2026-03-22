@@ -152,11 +152,17 @@
 (parameterize ([random-seed 123456])
   (do ([i 1000 (fx1- i)])
       ((fxzero? i))
-    (let ([size (add1 (random 30))])
-      (let ([ks (gen:set size gen:value)]
-            [vs (gen:list size gen:value)])
-        (let ([hm0 (apply hash-map-insert hash-map-empty (map cons ks vs))])
-          (assert (hash-map? hm0))
-          (assert (= (hash-map-size hm0) size))
-          (for-each (lambda (k v) (assert (equal? (hash-map-lookup k hm0) `[,k . ,v])))
-                    ks vs))))))
+    (let ([size (+ (random 30) 2)])
+      (let ([alist-k/v (map cons (gen:set size gen:value) (gen:list size gen:value))])
+        (let*-values ([(alist-k/v-0 alist-k/v-1) (partition (lambda (k) (zero? (random 2))) alist-k/v)]
+                      [(alist-k/v-0 alist-k/v-1)
+                        (cond [(null? alist-k/v-0) (values (cons (car alist-k/v-1) alist-k/v-0) (cdr alist-k/v-1))]
+                              [(null? alist-k/v-1) (values (cdr alist-k/v-0) (cons (car alist-k/v-0) alist-k/v-1))]
+                              [else (values alist-k/v-0 alist-k/v-1)])])
+          (let ([hm0 (apply hash-map-insert hash-map-empty alist-k/v-0)])
+            (assert (hash-map? hm0))
+            (assert (= (hash-map-size hm0) (length alist-k/v-0)))
+            (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm0) k/v)))
+                      alist-k/v-0)
+            (for-each (lambda (k/v) (assert (not (hash-map-lookup (car k/v) hm0))))
+                      alist-k/v-1)))))))

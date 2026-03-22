@@ -165,7 +165,7 @@
                                       `[,k . ,(leaf-value item)]
                                       #f)]
                                 [else (meta-cond [(fx= (debug-level) 3) (assert (not item))])
-                                      todo]))]
+                                      #f]))]
                       [(leaf? content)
                         (if (= k-hash (leaf-key-hash content))
                             `[,k . ,(leaf-value content)]
