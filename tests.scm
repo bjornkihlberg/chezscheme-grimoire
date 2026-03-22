@@ -18,6 +18,8 @@
 
 (debug-level 3)
 
+(default-record-hash-procedure (lambda (r #:hash) (warningf 'tests "~s can't be hashed with equal-hash" r)))
+
 (define (show-stack-trace c)
   (display "stack trace:\n")
   (let loop ([obj (inspect/object c)] [i 0])
