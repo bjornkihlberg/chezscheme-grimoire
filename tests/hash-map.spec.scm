@@ -79,40 +79,6 @@
 (assert (not (equal? (equal-hash hm0) (equal-hash (hash-map-insert hash-map-empty '[a . 2])))))
 (assert (not (equal? (equal-hash hm0) (equal-hash (hash-map-insert hash-map-empty '[b . 1])))))
 
-(parameterize ([internal-hash-procedure
-                  (lambda (k)
-                    (case k
-                      [a #b0010]
-                      [b #b0001]
-                      [c #b0110]
-                      [d #b0101]
-                      [else (assert #f)]))])
-  (let ([hm1 (hash-map-insert hash-map-empty '[a . 1] '[b . 2] '[c . 3])])
-    (assert (fx= (hash-map-size hm1) 3))
-    (assert (equal? (hash-map-lookup 'a hm1) '[a . 1]))
-    (assert (equal? (hash-map-lookup 'b hm1) '[b . 2]))
-    (assert (equal? (hash-map-lookup 'c hm1) '[c . 3]))
-    (assert (not (hash-map-lookup 'd hm1)))))
-
-(parameterize ([internal-hash-procedure
-                  (lambda (k)
-                    (case k
-                      [a #b0010]
-                      [b #b0001]
-                      [c #b0110]
-                      [else (assert #f)]))])
-  (assert (equal? (format "~s" (hash-map-insert hash-map-empty '[a . 1] '[b . 2] '[c . 3]))
-                  "#[hash-map { _ {b : 2} { _ {a : 1} _ {c : 3} } _ }]")))
-
-(parameterize ([internal-hash-procedure
-                  (lambda (k)
-                    (case k
-                      [a #b0100]
-                      [b #b0001]
-                      [else (assert #f)]))])
-  (assert (equal? (format "~s" (hash-map-insert hash-map-empty '[a . 1] '[b . 2]))
-                  "#[hash-map { {a : 1} {b : 2} _ _ }]")))
-
 (define (gen:char) (integer->char (random #xFF)))
 
 (define (gen:string n)
@@ -173,3 +139,6 @@
                         alist-k/v-0)
               (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm1) k/v)))
                         alist-k/v-1))))))))
+
+(assert (equal? (format "~s" (hash-map-insert hash-map-empty '[a . 1] '[b . 2] '[c . 3]))
+                "#[hash-map { _ _ { _ { { { {a : 1} _ {c : 3} _ } _ {b : 2} _ } _ _ _ } _ _ } _ }]"))

@@ -1,8 +1,7 @@
 #!chezscheme
 
 (library (hash-map)
-  (export internal-hash-procedure
-          hash-map?
+  (export hash-map?
           hash-map-size
           hash-map-insert
           hash-map-delete
@@ -14,28 +13,14 @@
   (import (chezscheme)
           (dbg))
 
-  (define internal-hash-procedure
-    (make-parameter
-      equal-hash
-      (lambda (internal-hash-procedure)
-        (assert (procedure? internal-hash-procedure))
-        (assert (logbit? 1 (procedure-arity-mask internal-hash-procedure)))
-        internal-hash-procedure)))
-
   (define (hash? x) (and (number? x) (exact? x) (positive? x)))
 
   (define-record-type leaf
     [fields key-hash key value hash]
     [protocol (lambda (new)
                 (lambda (key value)
-                  (meta-cond
-                    [(fx= (debug-level) 3)
-                      (let ([key-hash ((internal-hash-procedure) key)])
-                        (assert (hash? key-hash))
-                        (new key-hash key value (equal-hash (cons key-hash value))))]
-                    [else
-                      (let ([key-hash (equal-hash key)])
-                        (new key-hash key value (equal-hash (cons key-hash value))))])))])
+                  (let ([key-hash (equal-hash key)])
+                    (new key-hash key value (equal-hash (cons key-hash value))))))])
 
   (define-syntax branch-factor (identifier-syntax 4))
   (define-syntax branch-index-mask (identifier-syntax #b11))
@@ -181,7 +166,7 @@
 
   (define (hash-map-lookup k hm)
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-lookup "expected (hash-map? hm) but got ~s" hm))])
-    (let ([k-hash (meta-cond [(fx= (debug-level) 3) ((internal-hash-procedure) k)] [else (equal-hash k)])])
+    (let ([k-hash (equal-hash k)])
       (meta-cond [(fx= (debug-level) 3) (assert (hash? k-hash))])
       (let ([result
               (let loop  ([content (hash-map-content hm)]
