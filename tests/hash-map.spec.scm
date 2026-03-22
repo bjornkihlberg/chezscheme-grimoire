@@ -96,7 +96,8 @@
   (let ([gens (vector gen:char
                       (lambda () (gen:string (random 10)))
                       (lambda () (gen:fx -10000000 10000000))
-                      (lambda () (gen:fl -10000000.0 10000000.0)))])
+                      (lambda () (gen:fl -10000000.0 10000000.0))
+                      (lambda () (gen:list (random 5) gen:value)))])
     ((vector-ref gens (random (vector-length gens))))))
 
 (define (gen:list n gen)
@@ -141,6 +142,18 @@
             (let ([hm (apply hash-map-insert hash-map-empty alist-k/v-0)])
               (assert (equal? hm0-0 hm))
               (assert (equal? hm hm0-0)))
+            (let*-values ([(alist-k/v-0a alist-k/v-0b) (partition (lambda (k) (zero? (random 2))) alist-k/v-0)]
+                          [(alist-k/v-0a alist-k/v-0b)
+                            (cond [(null? alist-k/v-0a) (values (cons (car alist-k/v-0b) alist-k/v-0a) (cdr alist-k/v-0b))]
+                                  [else (values alist-k/v-0a alist-k/v-0b)])]
+                          [(alist-k/v-0a) (map (lambda (k/v) (cons (car k/v) (gen:value))) alist-k/v-0a)])
+              (let ([hm (apply hash-map-insert hm0-0 alist-k/v-0a)])
+                (assert (hash-map? hm))
+                (assert (= (hash-map-size hm) (hash-map-size hm0-0)))
+                (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm) k/v)))
+                          alist-k/v-0a)
+                (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm) k/v)))
+                          alist-k/v-0b)))
             (let ([hm1-0 (apply hash-map-insert hm0-0 alist-k/v-1)]
                   [hm1-1 (apply hash-map-insert hm0-1 alist-k/v-0)])
               (assert (hash-map? hm1-0))
