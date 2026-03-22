@@ -255,11 +255,10 @@
                     (e? (leaf-key a) (leaf-key b))
                     (e? (leaf-value a) (leaf-value b)))]
                 [(and (branch? a) (branch? b))
-                  todo
                   (and
                     (e? (branch-size a) (branch-size b))
                     (do ([i 0 (fx1+ i)] [x? #t
                                             (and x? (loop (vector-ref (branch-items a) i)
                                                           (vector-ref (branch-items b) i)))])
                         ((or (not x?) (fx= i branch-factor)) x?)))]
-                [else todo #f]))))))
+                [else #f]))))))
