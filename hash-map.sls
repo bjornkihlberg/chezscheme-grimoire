@@ -45,9 +45,13 @@
                                 (assert (fxnonnegative? depth))
                                 (assert (vector? items))
                                 (assert (fx= (vector-length items) branch-factor))
-                                (do ([i 0 (fx1+ i)] [found-item? #f (if found-item? #t (and (vector-ref items i) #t))])
+                                (do  ([i 0 (fx1+ i)]
+                                      [n-leaves 0 (if (leaf? (vector-ref items i)) (fx1+ n-leaves) n-leaves)]
+                                      [n-branches 0 (if (branch? (vector-ref items i)) (fx1+ n-branches) n-branches)])
                                     ((fx= i branch-factor)
-                                      (assert found-item?))
+                                      (when (fxzero? n-branches)
+                                        (assert (fx>= n-leaves 2)))
+                                      (assert (fx>= (fx+ n-branches n-leaves) 1)))
                                   (let ([item (vector-ref items i)])
                                     (cond [(leaf? item) (assert (fx= i (branch-index depth (leaf-key-hash item))))]
                                           [(branch? item) (assert (fx= depth (fx1- (branch-depth item))))]
@@ -119,14 +123,32 @@
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-delete "expected (hash-map? hm) but got ~s" hm))])
     (let ([k-hash (equal-hash k)])
       (let ([result
-              (let loop ([content (hash-map-content hm)] [depth 0])
-                (meta-cond [(fx= (debug-level) 3)
-                              (assert (or (not content) (leaf? content) (branch? content)))
-                              (assert (fxnonnegative? depth))])
-                (cond [(branch? content) todo]
-                      [(leaf? content) todo]
-                      [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
-                            todo]))])
+              (make-hash-map
+                (let loop ([content (hash-map-content hm)] [depth 0])
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (or (not content) (leaf? content) (branch? content)))
+                                (assert (fxnonnegative? depth))])
+                  (cond [(branch? content)
+                          (meta-cond [(fx= (debug-level) 3) (assert (fx= (branch-depth content) depth))])
+                          (let ([i (branch-index depth k-hash)])
+                            (cond [(vector-ref (branch-items content) i) =>
+                                    (lambda (old-item)
+                                      (let ([new-item (loop old-item (fx1+ depth))])
+                                        (cond [(eq? new-item old-item) content]
+                                              [(and (leaf? old-item) (leaf? new-item)) todo]
+                                              [(and (branch? old-item) (branch? new-item)) todo]
+                                              [(and (branch? old-item) (leaf? new-item)) todo]
+                                              [else (meta-cond [(fx= (debug-level) 3)
+                                                                  (assert (leaf? old-item))
+                                                                  (assert (not new-item))])
+                                                    todo])))]
+                                  [else content]))]
+                        [(leaf? content)
+                          (if (= (leaf-key-hash content) k-hash)
+                              #f
+                              content)]
+                        [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
+                              #f])))])
         (meta-cond [(fx= (debug-level) 3)
                       (assert (hash-map? result))
                       (assert (fx<= (hash-map-size result) (hash-map-size result)))])

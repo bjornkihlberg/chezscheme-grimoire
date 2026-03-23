@@ -39,7 +39,6 @@
 
 (define (gen:value)
   ((gen:one-of
-      gensym
       gen:char
       (gen:string (random 10))
       (gen:fixnum -10000000 10000000)
@@ -71,10 +70,10 @@
             (assert (not (equal? hm0-0 hm0-1)))
             (assert (not (equal? hm0-1 hm0-0)))
             (assert (not (= (equal-hash hm0-0) (equal-hash hm0-1))))
-            (let ([hm (hash-map-delete (car alist-k/v-1) hm0-0)])
+            (let ([hm (hash-map-delete (caar alist-k/v-1) hm0-0)])
               (assert (hash-map? hm))
               (assert (equal? hm0-0 hm)))
-            (let ([hm (hash-map-delete (car alist-k/v-0) hm0-0)])
+            (let ([hm (hash-map-delete (caar alist-k/v-0) hm0-0)])
               (assert (hash-map? hm))
               (assert (= (hash-map-size hm) (sub1 (hash-map-size hm0-0))))
               (assert (not (equal? hm0-0 hm)))
@@ -109,8 +108,8 @@
               (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm1-0) k/v))
                                       (assert (equal? (hash-map-lookup (car k/v) hm1-1) k/v)))
                         alist-k/v)
-              (let ([hm1-0a (hash-map-delete (car alist-k/v-1) (hash-map-delete (car alist-k/v-0)  hm1-0))]
-                    [hm1-0b (hash-map-delete (car alist-k/v-0) (hash-map-delete (car alist-k/v-1)  hm1-0))])
+              (let ([hm1-0a (hash-map-delete (caar alist-k/v-1) (hash-map-delete (caar alist-k/v-0)  hm1-0))]
+                    [hm1-0b (hash-map-delete (caar alist-k/v-0) (hash-map-delete (caar alist-k/v-1)  hm1-0))])
                 (assert (hash-map? hm1-0a))
                 (assert (hash-map? hm1-0b))
                 (assert (= (hash-map-size hm1-0a) (fx- (hash-map-size hm1-0) 2)))
