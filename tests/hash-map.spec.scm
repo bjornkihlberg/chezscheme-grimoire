@@ -37,13 +37,13 @@
   (hash-map-delete "huey" "dewey")
   (assert #f))
 
-  (define (gen:value)
-    ((gen:one-of
-        gen:char
-        (gen:string (random 10))
-        (gen:fixnum -10000000 10000000)
-        (gen:flonum -10000000.0 10000000.0)
-        (gen:list-of (random 5) gen:value))))
+(define (gen:value)
+  ((gen:one-of
+      gen:char
+      (gen:string (random 10))
+      (gen:fixnum -10000000 10000000)
+      (gen:flonum -10000000.0 10000000.0)
+      (gen:list-of (random 5) gen:value))))
 
 (parameterize ([random-seed 123456])
   (do ([i 100 (fx1- i)])
