@@ -79,7 +79,7 @@
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-empty? "expected (hash-map? hm) but got ~s" hm))])
     (not (hash-map-content hm)))
 
-  (define (hash-map-insert hm k v)
+  (define (hash-map-insert k v hm)
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-insert "expected (hash-map? hm) but got ~s" hm))])
     (let ([result
             (make-hash-map
@@ -115,14 +115,22 @@
                     (assert (fx>= (hash-map-size result) (hash-map-size hm)))])
       result))
 
-  (define (hash-map-delete hm k)
+  (define (hash-map-delete k hm)
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-delete "expected (hash-map? hm) but got ~s" hm))])
-    (let ([result
-            todo])
-      (meta-cond [(fx= (debug-level) 3)
-                    (assert (hash-map? result))
-                    (assert (fx<= (hash-map-size result) (hash-map-size hm)))])
-      result))
+    (let ([k-hash (equal-hash k)])
+      (let ([result
+              (let loop ([content (hash-map-content hm)] [depth 0])
+                (meta-cond [(fx= (debug-level) 3)
+                              (assert (or (not content) (leaf? content) (branch? content)))
+                              (assert (fxnonnegative? depth))])
+                (cond [(branch? content) todo]
+                      [(leaf? content) todo]
+                      [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
+                            todo]))])
+        (meta-cond [(fx= (debug-level) 3)
+                      (assert (hash-map? result))
+                      (assert (fx<= (hash-map-size result) (hash-map-size result)))])
+        result)))
 
   (define (hash-map-lookup k hm)
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-lookup "expected (hash-map? hm) but got ~s" hm))])
