@@ -138,10 +138,11 @@
                                               [(and (leaf? old-item) (leaf? new-item)) todo]
                                               [(and (branch? old-item) (branch? new-item)) todo]
                                               [(and (branch? old-item) (leaf? new-item)) todo]
+                                              [(and (branch? old-item) (not new-item)) todo]
                                               [else (meta-cond [(fx= (debug-level) 3)
                                                                   (assert (leaf? old-item))
                                                                   (assert (not new-item))])
-                                                    todo])))]
+                                                    #f])))]
                                   [else content]))]
                         [(leaf? content)
                           (if (= (leaf-key-hash content) k-hash)
