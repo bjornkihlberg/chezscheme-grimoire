@@ -37,20 +37,6 @@
   (hash-map-delete "huey" "dewey")
   (assert #f))
 
-(let ([hm0 (hash-map-insert hash-map-empty 'a 1)])
-  (assert (not (hash-map-empty? hm0)))
-  (assert (fx= (hash-map-size hm0) 1))
-  (assert (equal? (hash-map-lookup 'a hm0) '[a . 1]))
-  (assert (not (hash-map-lookup 'b hm0)))
-
-  (assert (equal? hm0 (hash-map-insert hash-map-empty 'a 1)))
-  (assert (not (equal? hm0 (hash-map-insert hash-map-empty 'a 2))))
-  (assert (not (equal? hm0 (hash-map-insert hash-map-empty 'b 1))))
-
-  (assert (= (equal-hash hm0) (equal-hash (hash-map-insert hash-map-empty 'a 1))))
-  (assert (not (equal? (equal-hash hm0) (equal-hash (hash-map-insert hash-map-empty 'a 2)))))
-  (assert (not (equal? (equal-hash hm0) (equal-hash (hash-map-insert hash-map-empty 'b 1))))))
-
   (define (gen:value)
     ((gen:one-of
         gen:char
@@ -83,6 +69,7 @@
                       alist-k/v-1)
             (assert (not (equal? hm0-0 hm0-1)))
             (assert (not (equal? hm0-1 hm0-0)))
+            (assert (not (= (equal-hash hm0-0) (equal-hash hm0-1))))
             (let ([hm (fold-left (lambda (hm k/v) (hash-map-insert hm (car k/v) (cdr k/v))) hash-map-empty alist-k/v-0)])
               (assert (equal? hm0-0 hm))
               (assert (equal? hm hm0-0)))
@@ -99,7 +86,8 @@
                 (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm) k/v)))
                           alist-k/v-0b)
                 (assert (not (equal? hm0-0 hm)))
-                (assert (not (equal? hm hm0-0))))
+                (assert (not (equal? hm hm0-0)))
+                (assert (not (= (equal-hash hm0-0) (equal-hash hm)))))
               (let*  ([alist-k/v-2
                         (let ([n (add1 (random 30))])
                           (filter (lambda (k/v) (not (assoc (car k/v) alist-k/v-0)))
@@ -112,7 +100,8 @@
                 (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm) k/v)))
                           alist-k/v-2)
                 (assert (not (equal? hm0-0 hm)))
-                (assert (not (equal? hm hm0-0)))))
+                (assert (not (equal? hm hm0-0)))
+                (assert (not (= (equal-hash hm0-0) (equal-hash hm))))))
             (let ([hm1-0 (fold-left (lambda (hm k/v) (hash-map-insert hm (car k/v) (cdr k/v))) hm0-0 alist-k/v-1)]
                   [hm1-1 (fold-left (lambda (hm k/v) (hash-map-insert hm (car k/v) (cdr k/v))) hm0-1 alist-k/v-0)])
               (assert (hash-map? hm1-0))
@@ -121,6 +110,7 @@
               (assert (= (hash-map-size hm1-1) size))
               (assert (equal? hm1-0 hm1-1))
               (assert (equal? hm1-1 hm1-0))
+              (assert (= (equal-hash hm1-0) (equal-hash hm1-1)))
               (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm1-0) k/v))
                                       (assert (equal? (hash-map-lookup (car k/v) hm1-1) k/v)))
                         alist-k/v))))))))
