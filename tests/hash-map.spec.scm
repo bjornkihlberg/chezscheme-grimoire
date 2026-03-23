@@ -37,13 +37,6 @@
   (hash-map-delete "huey" "dewey")
   (assert #f))
 
-(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-delete))
-            (assert (equal? (condition-message e) "expected unique keys but got ~s"))
-            (assert (equal? (condition-irritants e) '("huey")))]
-          [else (raise e)])
-  (hash-map-delete hash-map-empty 2 "huey" "dewey" "huey")
-  (assert #f))
-
 (let ([hm0 (hash-map-insert hash-map-empty 'a 1)])
   (assert (not (hash-map-empty? hm0)))
   (assert (fx= (hash-map-size hm0) 1))

@@ -80,8 +80,7 @@
     (not (hash-map-content hm)))
 
   (define (hash-map-insert hm k v)
-    (meta-cond [(zero? (optimize-level))
-                  (unless (hash-map? hm) (assertion-violationf 'hash-map-insert "expected (hash-map? hm) but got ~s" hm))])
+    (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-insert "expected (hash-map? hm) but got ~s" hm))])
     (let ([result
             (make-hash-map
               (let loop  ([content (hash-map-content hm)] [leaf (make-leaf k v)] [depth 0])
@@ -116,12 +115,8 @@
                     (assert (fx>= (hash-map-size result) (hash-map-size hm)))])
       result))
 
-  (define (hash-map-delete hm . ks)
-    (meta-cond [(zero? (optimize-level))
-                  (unless (hash-map? hm) (assertion-violationf 'hash-map-delete "expected (hash-map? hm) but got ~s" hm))
-                  (do ([ks ks (cdr ks)])
-                      ((null? ks))
-                    (unless (not (member (car ks) (cdr ks))) (assertion-violationf 'hash-map-delete "expected unique keys but got ~s" (car ks))))])
+  (define (hash-map-delete hm k)
+    (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-delete "expected (hash-map? hm) but got ~s" hm))])
     (let ([result
             todo])
       (meta-cond [(fx= (debug-level) 3)
