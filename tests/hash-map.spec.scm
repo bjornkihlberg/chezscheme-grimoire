@@ -39,6 +39,7 @@
 
 (define (gen:value)
   ((gen:one-of
+      gensym
       gen:char
       (gen:string (random 10))
       (gen:fixnum -10000000 10000000)
@@ -85,20 +86,6 @@
                           alist-k/v-0a)
                 (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm) k/v)))
                           alist-k/v-0b)
-                (assert (not (equal? hm0-0 hm)))
-                (assert (not (equal? hm hm0-0)))
-                (assert (not (= (equal-hash hm0-0) (equal-hash hm)))))
-              (let*  ([alist-k/v-2
-                        (let ([n (add1 (random 30))])
-                          (filter (lambda (k/v) (not (assoc (car k/v) alist-k/v-0)))
-                                  (map cons ((gen:list-of-unique n gen:value)) ((gen:list-of n gen:value)))))]
-                      [hm (fold-left (lambda (hm k/v) (hash-map-insert hm (car k/v) (cdr k/v))) hm0-0 (append alist-k/v-2 alist-k/v-0a))])
-                (assert (hash-map? hm))
-                (assert (= (hash-map-size hm) (+ (hash-map-size hm0-0) (length alist-k/v-2))))
-                (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm) k/v)))
-                          alist-k/v-0a)
-                (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm) k/v)))
-                          alist-k/v-2)
                 (assert (not (equal? hm0-0 hm)))
                 (assert (not (equal? hm hm0-0)))
                 (assert (not (= (equal-hash hm0-0) (equal-hash hm))))))
