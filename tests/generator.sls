@@ -1,0 +1,49 @@
+#!chezscheme
+
+(library (tests generator)
+  (export gen:char
+          gen:string
+          gen:fixnum
+          gen:flonum
+          gen:one-of
+          gen:list-of
+          gen:list-of-unique)
+
+  (import (chezscheme))
+
+  (define gen:char
+    (lambda () (integer->char (random #xFF))))
+
+  (define (gen:string n)
+    (lambda ()
+      (let ([s (make-string n)])
+        (do ([i 0 (fx1+ i)])
+            ((fx>= i n) s)
+          (string-set! s i (gen:char))))))
+
+  (define (gen:fixnum lower upper)
+    (lambda () (+ (random (- upper lower)) lower)))
+
+  (define (gen:flonum lower upper)
+    (lambda () (+ (* (random 1.0) (- upper lower)) lower)))
+
+  (define (gen:one-of gen0 gen1 . gens)
+    (let ([gens (apply vector gen0 gen1 gens)])
+      (lambda () ((vector-ref gens (random (vector-length gens)))))))
+
+  (define (gen:list-of n gen)
+    (lambda ()
+      (let loop ([acc '()] [n n])
+        (if (positive? n)
+            (loop (cons (gen) acc) (sub1 n))
+            acc))))
+
+  (define (gen:list-of-unique n gen)
+    (lambda ()
+      (let loop ([acc '()] [n n])
+        (if (positive? n)
+            (let ([item (gen)])
+              (if (member item acc)
+                  (loop acc n)
+                  (loop (cons item acc) (sub1 n))))
+            acc)))))

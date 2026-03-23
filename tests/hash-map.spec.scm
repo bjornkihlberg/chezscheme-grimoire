@@ -2,6 +2,7 @@
 
 (import (chezscheme)
         (hash-map)
+        (tests generator)
         (dbg))
 
 (assert (hash-map? hash-map-empty))
@@ -78,48 +79,19 @@
   (assert (not (equal? (equal-hash hm0) (equal-hash (hash-map-insert hash-map-empty '[a . 2])))))
   (assert (not (equal? (equal-hash hm0) (equal-hash (hash-map-insert hash-map-empty '[b . 1]))))))
 
-(define (gen:char) (integer->char (random #xFF)))
-
-(define (gen:string n)
-  (let ([s (make-string n)])
-    (do ([i 0 (fx1+ i)])
-        ((fx>= i n) s)
-      (string-set! s i (gen:char)))))
-
-(define (gen:fx lower upper)
-  (+ (random (- upper lower)) lower))
-
-(define (gen:fl lower upper)
-  (+ (* (random 1.0) (- upper lower)) lower))
-
-(define (gen:value)
-  (let ([gens (vector gen:char
-                      (lambda () (gen:string (random 10)))
-                      (lambda () (gen:fx -10000000 10000000))
-                      (lambda () (gen:fl -10000000.0 10000000.0))
-                      (lambda () (gen:list (random 5) gen:value)))])
-    ((vector-ref gens (random (vector-length gens))))))
-
-(define (gen:list n gen)
-  (let loop ([acc '()] [n n])
-    (if (positive? n)
-        (loop (cons (gen) acc) (sub1 n))
-        acc)))
-
-(define (gen:set n gen)
-  (let loop ([acc '()] [n n])
-    (if (positive? n)
-        (let ([item (gen)])
-          (if (member item acc)
-              (loop acc n)
-              (loop (cons item acc) (sub1 n))))
-        acc)))
+  (define (gen:value)
+    ((gen:one-of
+        gen:char
+        (gen:string (random 10))
+        (gen:fixnum -10000000 10000000)
+        (gen:flonum -10000000.0 10000000.0)
+        (gen:list-of (random 5) gen:value))))
 
 (parameterize ([random-seed 123456])
   (do ([i 100 (fx1- i)])
       ((fxzero? i))
     (let ([size (+ (random 100) 2)])
-      (let ([alist-k/v (map cons (gen:set size gen:value) (gen:list size gen:value))])
+      (let ([alist-k/v (map cons ((gen:list-of-unique size gen:value)) ((gen:list-of size gen:value)))])
         (let*-values ([(alist-k/v-0 alist-k/v-1) (partition (lambda (k) (zero? (random 3))) alist-k/v)]
                       [(alist-k/v-0 alist-k/v-1)
                         (cond [(null? alist-k/v-0) (values (cons (car alist-k/v-1) alist-k/v-0) (cdr alist-k/v-1))]
@@ -153,7 +125,22 @@
                 (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm) k/v)))
                           alist-k/v-0a)
                 (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm) k/v)))
-                          alist-k/v-0b)))
+                          alist-k/v-0b)
+                (assert (not (equal? hm0-0 hm)))
+                (assert (not (equal? hm hm0-0))))
+              (let*  ([alist-k/v-2
+                        (let ([n (add1 (random 30))])
+                          (filter (lambda (k/v) (not (assoc (car k/v) alist-k/v-0)))
+                                  (map cons ((gen:list-of-unique n gen:value)) ((gen:list-of n gen:value)))))]
+                      [hm (apply hash-map-insert hm0-0 (append alist-k/v-2 alist-k/v-0a))])
+                (assert (hash-map? hm))
+                (assert (= (hash-map-size hm) (+ (hash-map-size hm0-0) (length alist-k/v-2))))
+                (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm) k/v)))
+                          alist-k/v-0a)
+                (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm) k/v)))
+                          alist-k/v-2)
+                (assert (not (equal? hm0-0 hm)))
+                (assert (not (equal? hm hm0-0)))))
             (let ([hm1-0 (apply hash-map-insert hm0-0 alist-k/v-1)]
                   [hm1-1 (apply hash-map-insert hm0-1 alist-k/v-0)])
               (assert (hash-map? hm1-0))

@@ -119,13 +119,14 @@
                                             (branch-items content) items))]
                             [(leaf? content)
                               (let ([i (branch-index depth (leaf-key-hash content))])
-                                (vector-set! items i (cons content (vector-ref items i)))
-                                (make-branch depth
-                                  (vector-map (lambda (leaves)
-                                                (if (null? leaves)
-                                                    #f
-                                                    (loop #f leaves (fx1+ depth))))
-                                              items)))]
+                                (unless (exists (lambda (leaf) (= (leaf-key-hash content) (leaf-key-hash leaf))) (vector-ref items i))
+                                  (vector-set! items i (cons content (vector-ref items i)))))
+                              (make-branch depth
+                                (vector-map (lambda (leaves)
+                                              (if (null? leaves)
+                                                  #f
+                                                  (loop #f leaves (fx1+ depth))))
+                                            items))]
                             [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
                                   (make-branch depth
                                     (vector-map (lambda (leaves) (and (pair? leaves) (loop #f leaves (fx1+ depth))))
