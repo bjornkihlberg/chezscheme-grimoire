@@ -208,6 +208,22 @@
   (stream-flat-map (lambda (x) 2) 4)
   (assert #f))
 
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-interleave))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-message e) "expected stream? but got ~s"))
+            (assert (equal? (car (condition-irritants e)) 2))]
+          [else (raise e)])
+  (stream-interleave 2 (stream))
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-interleave))
+            (assert (assertion-violation? e))
+            (assert (equal? (condition-message e) "expected stream? but got ~s"))
+            (assert (equal? (car (condition-irritants e)) 7))]
+          [else (raise e)])
+  (stream-interleave (stream) 7)
+  (assert #f))
+
 (let ([f (lambda (x y z) 22)])
   (guard (e [(and (who-condition? e) (equal? (condition-who e) 'stream-for-each))
             (assert (assertion-violation? e))
@@ -395,3 +411,9 @@
       (= (+ 1 3) 4)
       (= (+ 2 1) 3)
       (= (+ 3 1) 4))))
+
+(assert (equal? (stream->list (stream-interleave (stream 1 2 3 4 5 6 7) (stream 'a 'b 'c 'd) (stream "huey" "dewey" "louie")))
+                '(1 a "huey" 2 b "dewey" 3 c "louie" 4 d 5 6 7)))
+
+(assert (equal? (stream->list (stream-interleave (stream 'a 'b 'c 'd) (stream "huey" "dewey" "louie") (stream) (stream 1 2 3 4 5 6 7)))
+                '(a "huey" 1 b "dewey" 2 c "louie" 3 d 4 5 6 7)))

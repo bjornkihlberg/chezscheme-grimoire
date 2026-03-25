@@ -20,6 +20,7 @@
           stream-append
           stream-join
           stream-flat-map
+          stream-interleave
           stream-for-each
           textual-input-port->stream
           binary-input-port->stream)
@@ -162,6 +163,21 @@
                   (unless (and (procedure? f) (logbit? 1 (procedure-arity-mask f))) (assertion-violationf 'stream-flat-map "argument f = ~s is not a 1-arity procedure" f))
                   (unless (stream? xs) (assertion-violationf 'stream-flat-map "argument xs = ~s is not a stream" xs))])
     (stream-join (stream-map f xs)))
+
+  (define (stream-interleave xs0 xs1 . xss)
+    (meta-cond [(= (optimize-level) 0)
+                  (for-each (lambda (xs) (unless (stream? xs) (assertion-violationf 'stream-interleave "expected stream? but got ~s" xs)))
+                            (cons* xs0 xs1 xss))])
+    (let outer-loop ([xss (cons* xs0 xs1 xss)] [acc '()])
+      (make-stream
+        (delay
+          (let inner-loop ([xss xss])
+            (if (null? xss)
+                (if (null? acc) '() (force (stream-thunk (outer-loop (reverse acc) '()))))
+                (let ([x/xs (force (stream-thunk (car xss)))])
+                  (if (null? x/xs)
+                      (inner-loop (cdr xss))
+                      (cons (car x/xs) (outer-loop (cdr xss) (cons (stream-tail (car xss)) acc)))))))))))
 
   (define (stream-for-each f xs . xss)
     (meta-cond [(= (optimize-level) 0)
