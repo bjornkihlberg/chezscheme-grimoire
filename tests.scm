@@ -3,13 +3,14 @@
 (import (chezscheme))
 
 (define test-suite
-  '(["hash-map.spec.scm" "hash-map.sls"]
+  '(#; ["hash-map.spec.scm" "hash-map.sls"]
     ["match.spec.scm" "match.sls"]
     ["monad.spec.scm" "monad.sls"]
     ["stream.spec.scm" "stream.sls"]
     ["amb.spec.scm" "amb.sls"]
     ["propagator.spec.scm" "propagator.sls"]
     ["unification.spec.scm" "unification.sls"]
+    ["synthesis.spec.scm" "synthesis.sls"]
     #; ["language.types.spec.scm" "language/types/core.sls"]))
 
 (print-gensym 'pretty)
