@@ -3,7 +3,7 @@
 (import (chezscheme))
 
 (define test-suite
-  '(#; ["hash-map.spec.scm" "hash-map.sls"]
+  '(["hash-map.spec.scm" "hash-map.sls"]
     ["match.spec.scm" "match.sls"]
     ["monad.spec.scm" "monad.sls"]
     ["stream.spec.scm" "stream.sls"]

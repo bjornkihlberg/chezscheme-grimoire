@@ -106,6 +106,8 @@
 (assert (equal? (format "~s" (alist->hash-map hash-map-empty '([a . 1] [b . 2] [c . 3])))
                 "#[hash-map 3]"))
 
+(assert (equal? (hash-map-delete (gensym) hash-map-empty) hash-map-empty))
+
 (parameterize ([random-seed 234567])
   (do ([i 100 (fx1- i)])
       ((fxzero? i))
@@ -125,3 +127,19 @@
                           (assert (= (hash-map-size hm0) (hash-map-size hm1)))
                           (assert (not (hash-map-lookup (car k/v) hm1)))))
                       alist-k/v-1)))))))
+
+(parameterize ([random-seed 345678])
+  (do ([i 100 (fx1- i)])
+      ((fxzero? i))
+    (let ([size (+ (random 30) 1)])
+      (let ([alist-k/v (map cons ((gen:list-of-unique size gen:value)) ((gen:list-of size gen:value)))])
+        (let ([hm0 (alist->hash-map hash-map-empty alist-k/v)])
+          (for-each (lambda (k/v)
+                      (assert (equal? (hash-map-lookup (car k/v) hm0) k/v))
+                      (let ([hm1 (hash-map-delete (car k/v) hm0)])
+                        (assert (hash-map? hm1))
+                        (assert (= (sub1 (hash-map-size hm0)) (hash-map-size hm1)))
+                        (assert (equal? hm1 (alist->hash-map hash-map-empty (remp (lambda (item) (equal? (car k/v) (car item))) alist-k/v))))
+                        (assert (not (hash-map-lookup (car k/v) hm1)))))
+                    alist-k/v))))))
+
