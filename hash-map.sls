@@ -1,7 +1,8 @@
 #!chezscheme
 
 (library (hash-map)
-  (export hash-map?
+  (export alist->hash-map
+          hash-map?
           hash-map-size
           hash-map-insert
           hash-map-delete
@@ -123,6 +124,11 @@
                     (assert (hash-map? result))
                     (assert (fx>= (hash-map-size result) (hash-map-size hm)))])
       result))
+
+  (define alist->hash-map
+    (case-lambda
+      [(alist-k/v) (alist->hash-map hash-map-empty alist-k/v)]
+      [(hash-map alist-k/v) (fold-left (lambda (acc k/v) (hash-map-insert (car k/v) (cdr k/v) acc)) hash-map alist-k/v)]))
 
   (define (hash-map-delete k hm)
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-delete "expected (hash-map? hm) but got ~s" hm))])
