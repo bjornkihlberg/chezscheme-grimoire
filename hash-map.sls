@@ -37,7 +37,7 @@
       [else (bitwise-and branch-index-mask (bitwise-arithmetic-shift-right hash depth))]))
 
   (define-record-type branch
-    [fields size depth items hash]
+    [fields size length depth items hash]
     [protocol (lambda (new)
                 (lambda (depth items)
                   (meta-cond [(fx= (debug-level) 3)
@@ -56,12 +56,14 @@
                                     (cond [(leaf? item) (assert (fx= i (branch-index depth (leaf-key-hash item))))]
                                           [(branch? item) (assert (fx= depth (fx1- (branch-depth item))))]
                                           [else (assert (not item))])))])
-                  (do ([i 0 (fx1+ i)] [size 0 (let ([item (vector-ref items i)])
-                                                (cond [(leaf? item) (fx1+ size)]
-                                                      [(branch? item) (fx+ (branch-size item) size)]
-                                                      [else size]))])
+                  (do ([i 0 (fx1+ i)] [size/length (cons 0 0)
+                                        (let ([item (vector-ref items i)])
+                                          (cond [(leaf? item) (cons (fx1+ (car size/length)) (fx1+ (cdr size/length)))]
+                                                [(branch? item) (cons (fx+ (branch-size item) (car size/length)) (fx1+ (cdr size/length)))]
+                                                [else size/length]))])
                       ((fx= i branch-factor)
-                        (new size depth items (equal-hash items))))))])
+                        (meta-cond [(fx= (debug-level) 3) (assert (fxpositive? (cdr size/length)))])
+                        (new (car size/length) (cdr size/length) depth items (equal-hash items))))))])
 
   (define-record-type hash-map
     [fields size content hash]
@@ -134,22 +136,16 @@
                             (cond [(vector-ref (branch-items content) i) =>
                                     (lambda (old-item)
                                       (let ([new-item (loop old-item (fx1+ depth))])
-                                        (cond [(eq? new-item old-item) content]
-                                              [(and (leaf? old-item) (leaf? new-item)) todo]
-                                              [(and (branch? old-item) (branch? new-item)) todo]
-                                              [(and (branch? old-item) (leaf? new-item)) todo]
-                                              [(and (branch? old-item) (not new-item)) todo]
-                                              [else (meta-cond [(fx= (debug-level) 3)
-                                                                  (assert (leaf? old-item))
-                                                                  (assert (not new-item))])
-                                                    #f])))]
+                                        (if (eq? new-item old-item)
+                                            content
+                                            todo)))]
                                   [else content]))]
                         [(leaf? content)
                           (if (= (leaf-key-hash content) k-hash)
-                              #f
+                              todo
                               content)]
                         [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
-                              #f])))])
+                              todo])))])
         (meta-cond [(fx= (debug-level) 3)
                       (assert (hash-map? result))
                       (assert (fx<= (hash-map-size result) (hash-map-size result)))])
@@ -186,22 +182,14 @@
 
       (record-writer (record-type-descriptor branch)
         (lambda (r textual-output-port wr)
-          (put-string textual-output-port "{ ")
-          (if (vector-ref (branch-items r) 0)
-              (wr (vector-ref (branch-items r) 0) textual-output-port)
-              (put-char textual-output-port #\_))
-          (do ([i 1 (fx1+ i)])
-              ((fx= i branch-factor))
-            (put-char textual-output-port #\space)
-            (if (vector-ref (branch-items r) i)
-                (wr (vector-ref (branch-items r) i) textual-output-port)
-                (put-char textual-output-port #\_)))
-          (put-string textual-output-port " }")))
+          (put-string textual-output-port "#[branch ")
+          (wr (branch-size r) textual-output-port)
+          (put-char textual-output-port #\])))
 
       (record-writer (record-type-descriptor hash-map)
         (lambda (r textual-output-port wr)
           (put-string textual-output-port "#[hash-map ")
-          (wr (hash-map-content r) textual-output-port)
+          (wr (hash-map-size r) textual-output-port)
           (put-char textual-output-port #\])))]
     [else
       (record-writer (record-type-descriptor leaf)
