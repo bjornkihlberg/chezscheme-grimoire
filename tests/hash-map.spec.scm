@@ -37,6 +37,27 @@
   (hash-map-delete "huey" "dewey")
   (assert #f))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'alist->hash-map))
+            (assert (equal? (condition-message e) "expected (hash-map? hm) but got ~s"))
+            (assert (equal? (condition-irritants e) '("huey")))]
+          [else (raise e)])
+  (alist->hash-map "huey" "dewey")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'alist->hash-map))
+            (assert (equal? (condition-message e) "expected (list? alist-k/v) but got ~s"))
+            (assert (equal? (condition-irritants e) '("dewey")))]
+          [else (raise e)])
+  (alist->hash-map "dewey")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map->alist))
+            (assert (equal? (condition-message e) "expected (hash-map? hm) but got ~s"))
+            (assert (equal? (condition-irritants e) '("louie")))]
+          [else (raise e)])
+  (hash-map->alist "louie")
+  (assert #f))
+
 (define (gen:value)
   ((gen:one-of
       gen:char
@@ -100,6 +121,14 @@
               (for-each (lambda (k/v) (assert (equal? (hash-map-lookup (car k/v) hm1-0) k/v))
                                       (assert (equal? (hash-map-lookup (car k/v) hm1-1) k/v)))
                         alist-k/v))))))))
+
+(parameterize ([random-seed 23457])
+  (do ([i 5 (fx1- i)])
+      ((fxzero? i))
+    (let ([size (random 10)])
+      (let ([alist-k/v (map cons ((gen:list-of-unique size gen:value)) ((gen:list-of size gen:value)))])
+        (for-each (lambda (k/v) (assert (member k/v alist-k/v)))
+                  (hash-map->alist (alist->hash-map alist-k/v)))))))
 
 (assert (equal? (format "~s" (alist->hash-map '([a . 1] [b . 2] [c . 3])))
                 "#[hash-map 3]"))

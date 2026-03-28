@@ -2,6 +2,7 @@
 
 (library (hash-map)
   (export alist->hash-map
+          hash-map->alist
           hash-map?
           hash-map-size
           hash-map-insert
@@ -128,7 +129,20 @@
   (define alist->hash-map
     (case-lambda
       [(alist-k/v) (alist->hash-map hash-map-empty alist-k/v)]
-      [(hash-map alist-k/v) (fold-left (lambda (acc k/v) (hash-map-insert (car k/v) (cdr k/v) acc)) hash-map alist-k/v)]))
+      [(hm alist-k/v)
+        (meta-cond [(zero? (optimize-level))
+                      (unless (hash-map? hm) (assertion-violationf 'alist->hash-map "expected (hash-map? hm) but got ~s" hm))
+                      (unless (list? alist-k/v) (assertion-violationf 'alist->hash-map "expected (list? alist-k/v) but got ~s" alist-k/v))])
+        (fold-left (lambda (acc k/v) (hash-map-insert (car k/v) (cdr k/v) acc)) hm alist-k/v)]))
+
+  (define (hash-map->alist hm)
+    (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map->alist "expected (hash-map? hm) but got ~s" hm))])
+    (let loop ([content (hash-map-content hm)] [acc '()])
+      (cond [(leaf? content) (cons (cons (leaf-key content) (leaf-value content)) acc)]
+            [(branch? content)
+              (do ([i 0 (fx1+ i)] [acc acc (loop (vector-ref (branch-items content) i) acc)])
+                  ((fx= i branch-factor) acc))]
+            [else acc])))
 
   (define (hash-map-delete k hm)
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map-delete "expected (hash-map? hm) but got ~s" hm))])
