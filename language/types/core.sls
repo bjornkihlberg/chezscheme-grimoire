@@ -60,7 +60,7 @@
                   (meta-cond [(zero? (optimize-level))
                                 (for-each (lambda (type) (assert (or (type-var? type) (type? type))))
                                           types)])
-                  ((new (equal-hash (cons '#:all-of (sort > (map equal-hash types)))) (for-all type-ground? types)) types)))])
+                  ((new (equal-hash (cons '#:all-of (sort > (map equal-hash types)))) (for-all ground? types)) types)))])
 
   (define type>=
     (case-lambda
