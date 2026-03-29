@@ -5,6 +5,7 @@
           type
           type?
           type-hash
+          type-ground?
           make-type-var
           type-var?
           make-one-of
@@ -15,7 +16,18 @@
           (dbg))
 
   (define-record-type type
-    [fields hash])
+    [fields hash ground?]
+    [protocol (lambda (new)
+                (rec make
+                  (case-lambda
+                    [(hash) (make hash #t)]
+                    [(hash ground?)
+                      (meta-cond [(zero? (optimize-level))
+                                    (assert (number? hash))
+                                    (assert (exact? hash))
+                                    (assert (positive? hash))
+                                    (assert (boolean? ground?))])
+                      (new hash ground?)])))])
 
   (define-record-type type-var
     [fields identifier]
@@ -30,12 +42,12 @@
     [parent type]
     [fields types]
     [protocol (lambda (new)
-                (lambda (type0 type1 . types)
+                (lambda types
                   (let ([types (cons* type0 type1 types)])
                     (meta-cond [(zero? (optimize-level))
                                   (for-each (lambda (type) (assert (or (type-var? type) (type? type))))
                                             types)])
-                    ((new (equal-hash (cons '#:one-of (sort > (map equal-hash types))))) types))))])
+                    ((new (equal-hash (cons '#:one-of (sort > (map equal-hash types)))) (for-all type-ground? types)) types))))])
 
   (define-record-type all-of
     [parent type]
@@ -45,7 +57,7 @@
                   (meta-cond [(zero? (optimize-level))
                                 (for-each (lambda (type) (assert (or (type-var? type) (type? type))))
                                           types)])
-                  ((new (equal-hash (cons '#:all-of (sort > (map equal-hash types))))) types)))])
+                  ((new (equal-hash (cons '#:all-of (sort > (map equal-hash types)))) (for-all type-ground? types)) types)))])
 
   (define type>=
     (case-lambda
