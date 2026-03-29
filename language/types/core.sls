@@ -19,6 +19,11 @@
           type>=/walk)
 
   (import (chezscheme)
+          (only (hash-map)
+            hash-map?
+            hash-map-empty
+            hash-map-lookup
+            hash-map-insert)
           (dbg))
 
   (define-record-type type
@@ -100,14 +105,14 @@
 
   (define type>=
     (case-lambda
-      [(t0 t1) (type>= t0 t1 '())]
+      [(t0 t1) (type>= t0 t1 hash-map-empty)]
       [(t0 t1 state)
         (let ([ground-type-hierarchy (ground-type-hierarchy)]
               [type>=/walk (type>=/walk)])
           (let type>= ([t0 t0] [t1 t1] [state state])
             (assert (or (type-var? t0) (type? t0)))
             (assert (or (type-var? t1) (type? t1)))
-            (assert (list? state))
+            (assert (hash-map? state))
             todo))]))
 
   (record-type-hash-procedure (record-type-descriptor type)
