@@ -5,7 +5,7 @@
           type
           type?
           type-hash
-          type-ground?
+          ground?
           make-type-var
           type-var?
           make-one-of
@@ -38,6 +38,10 @@
                                 (assert (logbit? 0 (procedure-arity-mask identifier)))])
                   (new identifier)))])
 
+  (define (ground? type)
+    (meta-cond [(zero? (optimize-level)) (assert (or (type-var? type) (type? type)))])
+    (and (type? type) (type-ground? type)))
+
   (define-record-type one-of
     [parent type]
     [fields types]
@@ -46,7 +50,7 @@
                   (meta-cond [(zero? (optimize-level))
                                 (for-each (lambda (type) (assert (or (type-var? type) (type? type))))
                                           types)])
-                  ((new (equal-hash (cons '#:one-of (sort > (map equal-hash types)))) (for-all type-ground? types)) types)))])
+                  ((new (equal-hash (cons '#:one-of (sort > (map equal-hash types)))) (for-all ground? types)) types)))])
 
   (define-record-type all-of
     [parent type]
