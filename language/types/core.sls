@@ -14,7 +14,9 @@
           bottom-type?
           make-one-of
           one-of?
-          one-of-types)
+          one-of-types
+          ground-type-hierarchy
+          type>=/walk)
 
   (import (chezscheme)
           (dbg))
@@ -74,15 +76,39 @@
                                           types)])
                   ((new (equal-hash (cons '#:all-of (sort > (map equal-hash types)))) (for-all ground? types)) types)))])
 
+  (define ground-type-hierarchy
+    (meta-cond
+      [(zero? (optimize-level))
+        (make-parameter #f
+          (lambda (ground-type-hierarchy)
+            (and ground-type-hierarchy
+              (begin
+                (assert (procedure? ground-type-hierarchy))
+                (assert (logbit? 2 (procedure-arity-mask ground-type-hierarchy)))
+                (lambda (t0 t1)
+                  (assert (type? t0))
+                  (assert (type-ground? t0))
+                  (assert (type? t1))
+                  (assert (type-ground? t1))
+                  (let ([result (ground-type-hierarchy t0 t1)])
+                    (assert (memq result '(= != > < >= <=)))
+                    result))))))]
+      [else (make-parameter #f)]))
+
+  (define type>=/walk
+    (make-parameter #f))
+
   (define type>=
     (case-lambda
       [(t0 t1) (type>= t0 t1 '())]
       [(t0 t1 state)
-        (let type>= ([t0 t0] [t1 t1] [state state])
-          (assert (or (type-var? t0) (type? t0)))
-          (assert (or (type-var? t1) (type? t1)))
-          (assert (list? state))
-          todo)]))
+        (let ([ground-type-hierarchy (ground-type-hierarchy)]
+              [type>=/walk (type>=/walk)])
+          (let type>= ([t0 t0] [t1 t1] [state state])
+            (assert (or (type-var? t0) (type? t0)))
+            (assert (or (type-var? t1) (type? t1)))
+            (assert (list? state))
+            todo))]))
 
   (record-type-hash-procedure (record-type-descriptor type)
     (lambda (r #:hash) (type-hash r)))
