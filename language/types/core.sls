@@ -8,6 +8,10 @@
           ground?
           make-type-var
           type-var?
+          make-top-type
+          top-type?
+          make-bottom-type
+          bottom-type?
           make-one-of
           one-of?
           one-of-types)
@@ -41,6 +45,14 @@
   (define (ground? type)
     (meta-cond [(zero? (optimize-level)) (assert (or (type-var? type) (type? type)))])
     (and (type? type) (type-ground? type)))
+
+  (define-record-type top-type
+    [parent type]
+    [protocol (lambda (new) (lambda () (new (symbol-hash '#:top-type) #t)))])
+
+  (define-record-type bottom-type
+    [parent type]
+    [protocol (lambda (new) (lambda () (new (symbol-hash '#:bottom-type) #t)))])
 
   (define-record-type one-of
     [parent type]
