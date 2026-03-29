@@ -43,11 +43,10 @@
     [fields types]
     [protocol (lambda (new)
                 (lambda types
-                  (let ([types (cons* type0 type1 types)])
-                    (meta-cond [(zero? (optimize-level))
-                                  (for-each (lambda (type) (assert (or (type-var? type) (type? type))))
-                                            types)])
-                    ((new (equal-hash (cons '#:one-of (sort > (map equal-hash types)))) (for-all type-ground? types)) types))))])
+                  (meta-cond [(zero? (optimize-level))
+                                (for-each (lambda (type) (assert (or (type-var? type) (type? type))))
+                                          types)])
+                  ((new (equal-hash (cons '#:one-of (sort > (map equal-hash types)))) (for-all type-ground? types)) types)))])
 
   (define-record-type all-of
     [parent type]
