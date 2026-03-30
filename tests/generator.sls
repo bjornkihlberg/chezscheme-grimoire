@@ -22,10 +22,10 @@
           (string-set! s i (gen:char))))))
 
   (define (gen:fixnum lower upper)
-    (lambda () (+ (random (- upper lower)) lower)))
+    (lambda () (fx+ (random (fx- upper lower)) lower)))
 
   (define (gen:flonum lower upper)
-    (lambda () (+ (* (random 1.0) (- upper lower)) lower)))
+    (lambda () (fl+ (fl* (random 1.0) (fl- upper lower)) lower)))
 
   (define (gen:one-of gen0 gen1 . gens)
     (let ([gens (apply vector gen0 gen1 gens)])
