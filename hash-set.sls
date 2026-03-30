@@ -9,10 +9,64 @@
           hash-set-insert
           hash-set-delete
           hash-set-contains?
-          hash-set-hash)
+          hash-set-hash
+          hash-set-for-all
+          hash-set-exists
+          hash-set-union)
 
   (import (chezscheme)
           (dbg))
+
+  (define (hash-set-for-all hs pred)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (hash-set? hs) (assertion-violationf 'hash-set-for-all "expected (hash-set? hs) but got ~s" hs))
+                  (unless (procedure? pred) (assertion-violationf 'hash-set-for-all "expected (procedure? pred) but got ~s" pred))
+                  (unless (logbit? 1 (procedure-arity-mask pred)) (assertion-violationf 'hash-set-for-all "expected procedure arity 1 but got ~s" pred))])
+    (call/1cc
+      (lambda (return)
+        (let loop ([content (hash-set-content hs)])
+          (cond [(leaf? content) (unless (pred (leaf-value content)) (return #f))]
+                [(branch? content) (vector-for-each loop (branch-items content))]))
+        #t)))
+
+  (define (hash-set-exists hs pred)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (hash-set? hs) (assertion-violationf 'hash-set-exists "expected (hash-set? hs) but got ~s" hs))
+                  (unless (procedure? pred) (assertion-violationf 'hash-set-exists "expected (procedure? pred) but got ~s" pred))
+                  (unless (logbit? 1 (procedure-arity-mask pred)) (assertion-violationf 'hash-set-exists "expected procedure arity 1 but got ~s" pred))])
+    (call/1cc
+      (lambda (return)
+        (let loop ([content (hash-set-content hs)])
+          (cond [(leaf? content) (when (pred (leaf-value content)) (return #t))]
+                [(branch? content) (vector-for-each loop (branch-items content))]))
+        #f)))
+
+  (define (hash-set-filter hs pred)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (hash-set? hs) (assertion-violationf 'hash-set-filter "expected (hash-set? hs) but got ~s" hs))
+                  (unless (procedure? pred) (assertion-violationf 'hash-set-filter "expected (procedure? pred) but got ~s" pred))
+                  (unless (logbit? 1 (procedure-arity-mask pred)) (assertion-violationf 'hash-set-filter "expected procedure arity 1 but got ~s" pred))])
+    (let loop ([content (hash-set-content hs)] [acc (make-hash-set)])
+      (cond [(branch? content)
+              (do ([i 0 (fx1+ i)] [acc acc (loop (vector-ref (branch-items content) i) acc)])
+                  ((fx= i branch-factor) acc))]
+            [(and (leaf? content) (pred (leaf-value content)))
+              (hash-set-insert acc (leaf-value content))]
+            [else acc])))
+
+  (define (hash-set-union hs . hss)
+    (meta-cond [(zero? (optimize-level)) (unless (hash-set? hs) (assertion-violationf 'hash-set-union "expected (hash-set? hs) but got ~s" hs))])
+    (fold-left
+      (lambda (acc hs)
+        (meta-cond [(zero? (optimize-level)) (unless (hash-set? hs) (assertion-violationf 'hash-set-union "expected (hash-set? hs) but got ~s" hs))])
+        (let loop ([content (hash-set-content hs)] [acc acc])
+          (cond [(branch? content)
+                  (do ([i 0 (fx1+ i)] [acc acc (loop (vector-ref (branch-items content) i) acc)])
+                      ((fx= i branch-factor) acc))]
+                [(leaf? content) (hash-set-insert acc (leaf-value content))]
+                [else acc])))
+      hs
+      hss))
 
   (define-syntax branch-factor (identifier-syntax 4))
 
