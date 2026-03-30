@@ -1,17 +1,15 @@
 #!chezscheme
 
 (library (hash-set)
-  (export list->hash-set
-          vector->hash-set
+  (export (rename [make-hash-set hash-set])
           hash-set->list
           hash-set->vector
           hash-set?
           hash-set-size
           hash-set-insert
+          hash-set-delete
           hash-set-contains?
-          hash-set-hash
-          hash-set-empty?
-          hash-set-empty)
+          hash-set-hash)
 
   (import (chezscheme)
           (dbg))
@@ -68,7 +66,7 @@
                         (meta-cond [(fx= (debug-level) 3) (assert (fxpositive? (cdr size/length)))])
                         (new (car size/length) (cdr size/length) depth-index items (equal-hash items))))))])
 
-  (define-record-type hash-set
+  (define-record-type (hash-set internal-make-hash-set hash-set?)
     [fields size content hash]
     [protocol (lambda (new)
                 (case-lambda
@@ -85,65 +83,49 @@
                       content
                       (equal-hash content))]))])
 
-  (define hash-set-empty (make-hash-set))
-
-  (define (hash-set-empty? hs)
-    (meta-cond [(zero? (optimize-level)) (unless (hash-set? hs) (assertion-violationf 'hash-set-empty? "expected (hash-set? hs) but got ~s" hs))])
-    (not (hash-set-content hs)))
-
-  (define (hash-set-insert v hs)
-    (meta-cond [(zero? (optimize-level)) (unless (hash-set? hs) (assertion-violationf 'hash-set-insert "expected (hash-set? hs) but got ~s" hs))])
-    (let ([result
-            (make-hash-set
-              (let loop ([content (hash-set-content hs)] [leaf (make-leaf v)] [depth 0])
-                (meta-cond [(fx= (debug-level) 3)
-                              (assert (or (not content) (leaf? content) (branch? content)))
-                              (assert (fxnonnegative? depth))
-                              (assert (leaf? leaf))])
-                (cond [(branch? content)
-                        (let ([i (branch-index depth (leaf-hash leaf))])
-                          (make-branch depth
-                            (vector-set/copy
-                              (branch-items content)
-                              i
-                              (loop (vector-ref (branch-items content) i) leaf (fx1+ depth)))))]
-                      [(leaf? content)
-                        (if (= (leaf-hash content) (leaf-hash leaf))
-                            leaf
-                            (let ([i-0 (branch-index depth (leaf-hash content))]
-                                  [i-1 (branch-index depth (leaf-hash leaf))])
-                              (if (fx= i-0 i-1)
-                                  (let ([items (make-vector branch-factor #f)])
-                                    (vector-set! items i-0 (loop content leaf (fx1+ depth)))
-                                    (make-branch depth items))
-                                  (let ([items (make-vector branch-factor #f)])
-                                    (vector-set! items i-0 content)
-                                    (vector-set! items i-1 leaf)
-                                    (make-branch depth items)))))]
-                      [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
-                            leaf])))])
-      (meta-cond [(fx= (debug-level) 3)
-                    (assert (hash-set? result))
-                    (assert (fx>= (hash-set-size result) (hash-set-size hs)))])
-      result))
-
-  (define vector->hash-set
+  (define make-hash-set
     (case-lambda
-      [(vs) (vector->hash-set hash-set-empty vs)]
-      [(hs vs)
-        (meta-cond [(zero? (optimize-level))
-                      (unless (hash-set? hs) (assertion-violationf 'vector->hash-set "expected (hash-set? hs) but got ~s" hs))
-                      (unless (list? vs) (assertion-violationf 'vector->hash-set "expected (list? vs) but got ~s" vs))])
-        (fold-left (lambda (acc v) (hash-set-insert v acc)) hs vs)]))
+      [() (internal-make-hash-set)]
+      [(v . vs) (apply hash-set-insert (make-hash-set) v vs)]))
 
-  (define list->hash-set
+  (define hash-set-insert
     (case-lambda
-      [(vs) (list->hash-set hash-set-empty vs)]
-      [(hs vs)
-        (meta-cond [(zero? (optimize-level))
-                      (unless (hash-set? hs) (assertion-violationf 'list->hash-set "expected (hash-set? hs) but got ~s" hs))
-                      (unless (list? vs) (assertion-violationf 'list->hash-set "expected (list? vs) but got ~s" vs))])
-        (fold-left (lambda (acc v) (hash-set-insert v acc)) hs vs)]))
+      [(hs v0 v1 . vs) (apply hash-set-insert (hash-set-insert hs v0) v1 vs)]
+      [(hs v)
+        (meta-cond [(zero? (optimize-level)) (unless (hash-set? hs) (assertion-violationf 'hash-set-insert "expected (hash-set? hs) but got ~s" hs))])
+        (let ([result
+                (internal-make-hash-set
+                  (let loop ([content (hash-set-content hs)] [leaf (make-leaf v)] [depth 0])
+                    (meta-cond [(fx= (debug-level) 3)
+                                  (assert (or (not content) (leaf? content) (branch? content)))
+                                  (assert (fxnonnegative? depth))
+                                  (assert (leaf? leaf))])
+                    (cond [(branch? content)
+                            (let ([i (branch-index depth (leaf-hash leaf))])
+                              (make-branch depth
+                                (vector-set/copy
+                                  (branch-items content)
+                                  i
+                                  (loop (vector-ref (branch-items content) i) leaf (fx1+ depth)))))]
+                          [(leaf? content)
+                            (if (= (leaf-hash content) (leaf-hash leaf))
+                                leaf
+                                (let ([i-0 (branch-index depth (leaf-hash content))]
+                                      [i-1 (branch-index depth (leaf-hash leaf))])
+                                  (if (fx= i-0 i-1)
+                                      (let ([items (make-vector branch-factor #f)])
+                                        (vector-set! items i-0 (loop content leaf (fx1+ depth)))
+                                        (make-branch depth items))
+                                      (let ([items (make-vector branch-factor #f)])
+                                        (vector-set! items i-0 content)
+                                        (vector-set! items i-1 leaf)
+                                        (make-branch depth items)))))]
+                          [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
+                                leaf])))])
+          (meta-cond [(fx= (debug-level) 3)
+                        (assert (hash-set? result))
+                        (assert (fx>= (hash-set-size result) (hash-set-size hs)))])
+          result)]))
 
   (define (hash-set->vector hs)
     (meta-cond [(zero? (optimize-level)) (unless (hash-set? hs) (assertion-violationf 'hash-set->vector "expected (hash-set? hs) but got ~s" hs))])
@@ -163,71 +145,77 @@
                   ((fx= i branch-factor) acc))]
             [else acc])))
 
-  (define (hash-set-delete v hs)
-    (meta-cond [(zero? (optimize-level)) (unless (hash-set? hs) (assertion-violationf 'hash-set-delete "expected (hash-set? hs) but got ~s" hs))])
-    (let ([v-hash (equal-hash v)])
-      (let ([result
-              (make-hash-set
-                (let loop ([content (hash-set-content hs)] [depth 0])
-                  (meta-cond [(fx= (debug-level) 3)
-                                (assert (or (not content) (leaf? content) (branch? content)))
-                                (assert (fxnonnegative? depth))])
-                  (cond [(branch? content)
-                          (meta-cond [(fx= (debug-level) 3) (assert (fx= (branch-depth-index content) depth))])
-                          (let ([i (branch-index depth v-hash)])
-                            (cond [(vector-ref (branch-items content) i) =>
-                                    (lambda (old-item)
-                                      (let ([new-item (loop old-item (fx1+ depth))])
-                                        (if (eq? new-item old-item)
-                                            content
-                                            (case (branch-length content)
-                                              [1  (meta-cond [(fx= (debug-level) 3)
-                                                                (assert (branch? old-item))
-                                                                (assert (fx>= (branch-size old-item) 2))])
-                                                  (if (leaf? new-item)
-                                                      new-item
-                                                      (begin
-                                                        (meta-cond [(fx= (debug-level) 3) (assert (branch? new-item))])
-                                                        (make-branch depth (vector-set/copy (branch-items content) i new-item))))]
-                                              [2  (if new-item
-                                                      (make-branch depth (vector-set/copy (branch-items content) i new-item))
-                                                      (do ([j 0 (fx1+ j)])
-                                                          ((and (not (fx= i j)) (vector-ref (branch-items content) j))
-                                                            (meta-cond [(fx= (debug-level) 3) (assert (not new-item))])
-                                                            (if (leaf? (vector-ref (branch-items content) j))
-                                                                (vector-ref (branch-items content) j)
-                                                                (make-branch depth (vector-set/copy (branch-items content) i new-item))))))]
-                                              [else (make-branch depth (vector-set/copy (branch-items content) i new-item))]))))]
-                                  [else content]))]
-                        [(leaf? content)
-                          (if (= (leaf-hash content) v-hash)
-                              #f
-                              content)]
-                        [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
-                              content])))])
-        (meta-cond [(fx= (debug-level) 3)
-                      (assert (hash-set? result))
-                      (assert (fx<= (hash-set-size result) (hash-set-size result)))])
-        result)))
+  (define hash-set-delete
+    (case-lambda
+      [(hs v0 v1 . vs) (apply hash-set-delete (hash-set-delete hs v0) v1 vs)]
+      [(hs v)
+        (meta-cond [(zero? (optimize-level)) (unless (hash-set? hs) (assertion-violationf 'hash-set-delete "expected (hash-set? hs) but got ~s" hs))])
+        (let ([v-hash (equal-hash v)])
+          (let ([result
+                  (internal-make-hash-set
+                    (let loop ([content (hash-set-content hs)] [depth 0])
+                      (meta-cond [(fx= (debug-level) 3)
+                                    (assert (or (not content) (leaf? content) (branch? content)))
+                                    (assert (fxnonnegative? depth))])
+                      (cond [(branch? content)
+                              (meta-cond [(fx= (debug-level) 3) (assert (fx= (branch-depth-index content) depth))])
+                              (let ([i (branch-index depth v-hash)])
+                                (cond [(vector-ref (branch-items content) i) =>
+                                        (lambda (old-item)
+                                          (let ([new-item (loop old-item (fx1+ depth))])
+                                            (if (eq? new-item old-item)
+                                                content
+                                                (case (branch-length content)
+                                                  [1  (meta-cond [(fx= (debug-level) 3)
+                                                                    (assert (branch? old-item))
+                                                                    (assert (fx>= (branch-size old-item) 2))])
+                                                      (if (leaf? new-item)
+                                                          new-item
+                                                          (begin
+                                                            (meta-cond [(fx= (debug-level) 3) (assert (branch? new-item))])
+                                                            (make-branch depth (vector-set/copy (branch-items content) i new-item))))]
+                                                  [2  (if new-item
+                                                          (make-branch depth (vector-set/copy (branch-items content) i new-item))
+                                                          (do ([j 0 (fx1+ j)])
+                                                              ((and (not (fx= i j)) (vector-ref (branch-items content) j))
+                                                                (meta-cond [(fx= (debug-level) 3) (assert (not new-item))])
+                                                                (if (leaf? (vector-ref (branch-items content) j))
+                                                                    (vector-ref (branch-items content) j)
+                                                                    (make-branch depth (vector-set/copy (branch-items content) i new-item))))))]
+                                                  [else (make-branch depth (vector-set/copy (branch-items content) i new-item))]))))]
+                                      [else content]))]
+                            [(leaf? content)
+                              (if (= (leaf-hash content) v-hash)
+                                  #f
+                                  content)]
+                            [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
+                                  content])))])
+            (meta-cond [(fx= (debug-level) 3)
+                          (assert (hash-set? result))
+                          (assert (fx<= (hash-set-size result) (hash-set-size result)))])
+            result))]))
 
-  (define (hash-set-contains? v hs)
-    (meta-cond [(zero? (optimize-level)) (unless (hash-set? hs) (assertion-violationf 'hash-set-contains? "expected (hash-set? hs) but got ~s" hs))])
-    (let ([v-hash (equal-hash v)])
-      (meta-cond [(fx= (debug-level) 3) (assert (hash? v-hash))])
-      (let ([result
-              (let loop  ([content (hash-set-content hs)]
-                          [depth 0])
-                (meta-cond [(fx= (debug-level) 3)
-                              (assert (or (not content) (leaf? content) (branch? content)))
-                              (assert (fxnonnegative? depth))])
-                (cond [(branch? content)
-                        (meta-cond [(fx= (debug-level) 3) (assert (fx= depth (branch-depth-index content)))])
-                        (loop (vector-ref (branch-items content) (branch-index depth v-hash)) (fx1+ depth))]
-                      [(leaf? content) (= v-hash (leaf-hash content))]
-                      [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
-                            #f]))])
-        (meta-cond [(fx= (debug-level) 3) (assert (or (not result) (pair? result)))])
-        result)))
+  (define hash-set-contains?
+    (case-lambda
+      [(hs v0 v1 . vs) (and (hash-set-contains? hs v0) (apply hash-set-contains? hs v1 vs))]
+      [(hs v)
+        (meta-cond [(zero? (optimize-level)) (unless (hash-set? hs) (assertion-violationf 'hash-set-contains? "expected (hash-set? hs) but got ~s" hs))])
+        (let ([v-hash (equal-hash v)])
+          (meta-cond [(fx= (debug-level) 3) (assert (hash? v-hash))])
+          (let ([result
+                  (let loop  ([content (hash-set-content hs)]
+                              [depth 0])
+                    (meta-cond [(fx= (debug-level) 3)
+                                  (assert (or (not content) (leaf? content) (branch? content)))
+                                  (assert (fxnonnegative? depth))])
+                    (cond [(branch? content)
+                            (meta-cond [(fx= (debug-level) 3) (assert (fx= depth (branch-depth-index content)))])
+                            (loop (vector-ref (branch-items content) (branch-index depth v-hash)) (fx1+ depth))]
+                          [(leaf? content) (= v-hash (leaf-hash content))]
+                          [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
+                                #f]))])
+            (meta-cond [(fx= (debug-level) 3) (assert (or (not result) (pair? result)))])
+            result))]))
 
   (meta-cond
     [(fx= (debug-level) 3)
