@@ -115,3 +115,15 @@
           (vector-for-each
             (lambda (v) (assert (exists (lambda (item) (equal? item v)) items)))
             vs))))))
+
+(parameterize ([random-seed (+ 1000 (random 1000000))])
+  (do ([i 100 (fx1- i)])
+      ((fxzero? i))
+    (let* ([size (+ (random 100) 2)] [items (force (gen:list-of-unique size gen:value))])
+      (let ([hs (apply hash-set items)])
+        (let ([vs (hash-set->list hs)])
+          (assert (list? vs))
+          (assert (= (length vs) size))
+          (for-each
+            (lambda (v) (assert (exists (lambda (item) (equal? item v)) items)))
+            vs))))))
