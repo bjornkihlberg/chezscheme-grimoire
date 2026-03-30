@@ -21,11 +21,10 @@
   (define (hash? x) (and (number? x) (exact? x) (positive? x)))
 
   (define-record-type leaf
-    [fields hash value-hash value]
+    [fields hash value]
     [protocol (lambda (new)
                 (lambda (value)
-                  (let ([value-hash (equal-hash value)])
-                    (new (equal-hash (cons '#:leaf value-hash)) value-hash value))))])
+                  (new (equal-hash value) value)))])
 
   (define (branch-index depth hash)
     (meta-cond
@@ -56,7 +55,7 @@
                                       (assert (fx>= (fx+ n-branches n-leaves) 1)))
                                   (let ([item (vector-ref items i)])
                                     (cond [(branch? item) (assert (fx= depth-index (fx1- (branch-depth-index item))))]
-                                          [(leaf? item) (assert (fx= i (branch-index depth-index (equal-hash item))))]
+                                          [(leaf? item) (assert (fx= i (branch-index depth-index (leaf-hash item))))]
                                           [else (assert (not item))])))])
                   (do ([i 0 (fx1+ i)] [size/length (cons 0 0)
                                         (let ([item (vector-ref items i)])
@@ -212,7 +211,7 @@
                     (cond [(branch? content)
                             (meta-cond [(fx= (debug-level) 3) (assert (fx= depth (branch-depth-index content)))])
                             (loop (vector-ref (branch-items content) (branch-index depth v-hash)) (fx1+ depth))]
-                          [(leaf? content) (= v-hash (leaf-value-hash content))]
+                          [(leaf? content) (= v-hash (leaf-hash content))]
                           [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
                                 #f]))])
             (meta-cond [(fx= (debug-level) 3) (assert (boolean? result))])
