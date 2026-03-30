@@ -86,3 +86,20 @@
           (assert (not (apply hash-set-contains? hs items-b)))
           (assert (equal? hs (apply hash-set items-a)))
           (assert (not (equal? hs (apply hash-set items-b)))))))))
+
+(parameterize ([random-seed (+ 1000 (random 1000000))])
+  (do ([i 100 (fx1- i)])
+      ((fxzero? i))
+    (let* ([size (+ (random 100) 2)] [items (force (gen:list-of-unique size gen:value))])
+      (let*-values ([(items-a items-b) (partition (lambda (#:item) (random 2)) items)]
+                    [(items-a items-b)
+                      (cond [(null? items-a) (values (list (car items-b)) (cdr items-b))]
+                            [(null? items-b) (values (cdr items-a) (list (car items-a)))]
+                            [else (values items-a items-b)])])
+        (assert (pair? items-a))
+        (assert (pair? items-b))
+        (let ([hs-a (apply hash-set items)])
+          (assert (= (hash-set-size hs-a) size))
+          (let ([hs-b (apply hash-set-insert hs-a items-b)])
+            (assert (= (hash-set-size hs-b) size))
+            (assert (eq? hs-a hs-b))))))))
