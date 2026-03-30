@@ -134,3 +134,55 @@
           (for-each
             (lambda (v) (assert (exists (lambda (item) (equal? item v)) items)))
             vs))))))
+
+(let* ([hs-null (hash-set)] [hs (hash-set-delete hs-null (gen:value))])
+  (assert (hash-set? hs))
+  (assert (zero? (hash-set-size hs)))
+  (assert (eq? hs hs-null)))
+
+(let*  ([x (gen:value)]
+        [hs-0 (hash-set x)]
+        [hs-1 (hash-set-delete hs-0 x)])
+  (assert (hash-set? hs-1))
+  (assert (zero? (hash-set-size hs-1)))
+  (assert (= (equal-hash hs-1) (equal-hash (hash-set)))))
+
+(parameterize ([random-seed (+ 1000 (random 1000000))])
+  (do ([i 100 (fx1- i)])
+      ((fxzero? i))
+    (let* ([size (+ (random 100) 2)] [items (force (gen:list-of-unique size gen:value))])
+      (let*-values ([(items-a items-b) (partition (lambda (#:item) (random 2)) items)]
+                    [(items-a items-b)
+                      (cond [(null? items-a) (values (list (car items-b)) (cdr items-b))]
+                            [(null? items-b) (values (cdr items-a) (list (car items-a)))]
+                            [else (values items-a items-b)])])
+        (assert (pair? items-a))
+        (assert (pair? items-b))
+        (let ([hs (apply hash-set items)])
+          (let ([hs-a0 (apply hash-set items-a)]
+                [hs-b0 (apply hash-set items-b)])
+            (let ([hs-a1 (apply hash-set-delete hs items-b)]
+                  [hs-b1 (apply hash-set-delete hs items-a)])
+              (assert (hash-set? hs-a1))
+              (assert (hash-set? hs-b1))
+              (assert (= (hash-set-size hs-a1) (length items-a)))
+              (assert (= (hash-set-size hs-b1) (length items-b)))
+              (assert (equal? hs-a0 hs-a1))
+              (assert (equal? hs-b0 hs-b1))
+              (assert (= (equal-hash hs-a0) (equal-hash hs-a1)))
+              (assert (= (equal-hash hs-b0) (equal-hash hs-b1))))))))))
+
+(parameterize ([random-seed (+ 1000 (random 1000000))])
+  (do ([i 100 (fx1- i)])
+      ((fxzero? i))
+    (let ([size (+ (random 100) 2)])
+      (let*-values ([(items-a items-b) (partition (lambda (#:item) (random 2)) (force (gen:list-of-unique size gen:value)))]
+                    [(items-a items-b)
+                      (cond [(null? items-a) (values (list (car items-b)) (cdr items-b))]
+                            [(null? items-b) (values (cdr items-a) (list (car items-a)))]
+                            [else (values items-a items-b)])])
+        (assert (pair? items-a))
+        (assert (pair? items-b))
+        (let*  ([hs-0 (apply hash-set items-a)]
+                [hs-1 (apply hash-set-delete hs-0 items-b)])
+          (assert (eq? hs-0 hs-1)))))))

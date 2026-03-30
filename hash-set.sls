@@ -154,21 +154,21 @@
       [(hs v0 v1 . vs) (apply hash-set-delete (hash-set-delete hs v0) v1 vs)]
       [(hs v)
         (meta-cond [(zero? (optimize-level)) (unless (hash-set? hs) (assertion-violationf 'hash-set-delete "expected (hash-set? hs) but got ~s" hs))])
-        (let ([v-hash (equal-hash v)])
-          (let ([result
-                  (internal-make-hash-set
-                    (let loop ([content (hash-set-content hs)] [depth 0])
-                      (meta-cond [(fx= (debug-level) 3)
-                                    (assert (or (not content) (leaf? content) (branch? content)))
-                                    (assert (fxnonnegative? depth))])
-                      (cond [(branch? content)
-                              (meta-cond [(fx= (debug-level) 3) (assert (fx= (branch-depth-index content) depth))])
-                              (let ([i (branch-index depth v-hash)])
-                                (cond [(vector-ref (branch-items content) i) =>
-                                        (lambda (old-item)
-                                          (let ([new-item (loop old-item (fx1+ depth))])
-                                            (if (eq? new-item old-item)
-                                                content
+        (call/1cc
+          (lambda (return)
+            (let ([v-hash (equal-hash v)])
+              (let ([result
+                      (internal-make-hash-set
+                        (let loop ([content (hash-set-content hs)] [depth 0])
+                          (meta-cond [(fx= (debug-level) 3)
+                                        (assert (or (not content) (leaf? content) (branch? content)))
+                                        (assert (fxnonnegative? depth))])
+                          (cond [(branch? content)
+                                  (meta-cond [(fx= (debug-level) 3) (assert (fx= (branch-depth-index content) depth))])
+                                  (let ([i (branch-index depth v-hash)])
+                                    (cond [(vector-ref (branch-items content) i) =>
+                                            (lambda (old-item)
+                                              (let ([new-item (loop old-item (fx1+ depth))])
                                                 (case (branch-length content)
                                                   [1  (meta-cond [(fx= (debug-level) 3)
                                                                     (assert (branch? old-item))
@@ -186,18 +186,18 @@
                                                                 (if (leaf? (vector-ref (branch-items content) j))
                                                                     (vector-ref (branch-items content) j)
                                                                     (make-branch depth (vector-set/copy (branch-items content) i new-item))))))]
-                                                  [else (make-branch depth (vector-set/copy (branch-items content) i new-item))]))))]
-                                      [else content]))]
-                            [(leaf? content)
-                              (if (= (leaf-hash content) v-hash)
-                                  #f
-                                  content)]
-                            [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
-                                  content])))])
-            (meta-cond [(fx= (debug-level) 3)
-                          (assert (hash-set? result))
-                          (assert (fx<= (hash-set-size result) (hash-set-size result)))])
-            result))]))
+                                                  [else (make-branch depth (vector-set/copy (branch-items content) i new-item))])))]
+                                          [else (return hs)]))]
+                                [(leaf? content)
+                                  (if (= (leaf-hash content) v-hash)
+                                      #f
+                                      (return hs))]
+                                [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
+                                      (return hs)])))])
+                (meta-cond [(fx= (debug-level) 3)
+                              (assert (hash-set? result))
+                              (assert (fx<= (hash-set-size result) (hash-set-size result)))])
+                result))))]))
 
   (define hash-set-contains?
     (case-lambda
