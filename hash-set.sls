@@ -21,10 +21,11 @@
   (define (hash? x) (and (number? x) (exact? x) (positive? x)))
 
   (define-record-type leaf
-    [fields hash value]
+    [fields hash value-hash value]
     [protocol (lambda (new)
                 (lambda (value)
-                  (new (equal-hash (cons '#:leaf value)) value)))])
+                  (let ([value-hash (equal-hash value)])
+                    (new (equal-hash (cons '#:leaf value-hash)) value-hash value))))])
 
   (define (branch-index depth hash)
     (meta-cond
@@ -211,10 +212,10 @@
                     (cond [(branch? content)
                             (meta-cond [(fx= (debug-level) 3) (assert (fx= depth (branch-depth-index content)))])
                             (loop (vector-ref (branch-items content) (branch-index depth v-hash)) (fx1+ depth))]
-                          [(leaf? content) (= v-hash (leaf-hash content))]
+                          [(leaf? content) (= v-hash (leaf-value-hash content))]
                           [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
                                 #f]))])
-            (meta-cond [(fx= (debug-level) 3) (assert (or (not result) (pair? result)))])
+            (meta-cond [(fx= (debug-level) 3) (assert (boolean? result))])
             result))]))
 
   (meta-cond
