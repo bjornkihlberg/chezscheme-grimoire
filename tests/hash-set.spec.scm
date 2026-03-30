@@ -85,7 +85,14 @@
                     items-b)
           (assert (not (apply hash-set-contains? hs items-b)))
           (assert (equal? hs (apply hash-set items-a)))
-          (assert (not (equal? hs (apply hash-set items-b)))))))))
+          (assert (not (equal? hs (apply hash-set items-b)))))
+        (let ([hs-0 (apply hash-set-insert (apply hash-set items-a) items-b)]
+              [hs-1 (apply hash-set-insert (apply hash-set items-b) items-a)])
+          (assert (= (hash-set-size hs-0) size))
+          (assert (= (hash-set-size hs-1) size))
+          (assert (equal? hs-0 hs-1))
+          (assert (equal? hs-0 hs-1))
+          (assert (= (equal-hash hs-0) (equal-hash hs-1))))))))
 
 (parameterize ([random-seed (+ 1000 (random 1000000))])
   (do ([i 100 (fx1- i)])
