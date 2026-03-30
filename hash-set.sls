@@ -10,6 +10,7 @@
           hash-set-delete
           hash-set-contains?
           hash-set-hash
+          hash-set-filter
           hash-set-for-all
           hash-set-exists
           hash-set-union)

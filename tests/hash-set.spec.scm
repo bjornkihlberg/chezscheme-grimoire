@@ -68,7 +68,7 @@
   (do ([i 100 (fx1- i)])
       ((fxzero? i))
     (let ([size (+ (random 100) 2)])
-      (let*-values ([(items-a items-b) (partition (lambda (#:item) (random 2)) (force (gen:list-of-unique size gen:value)))]
+      (let*-values ([(items-a items-b) (partition (lambda (#:item) (zero? (random 2))) (force (gen:list-of-unique size gen:value)))]
                     [(items-a items-b)
                       (cond [(null? items-a) (values (list (car items-b)) (cdr items-b))]
                             [(null? items-b) (values (cdr items-a) (list (car items-a)))]
@@ -98,7 +98,7 @@
   (do ([i 100 (fx1- i)])
       ((fxzero? i))
     (let* ([size (+ (random 100) 2)] [items (force (gen:list-of-unique size gen:value))])
-      (let*-values ([(items-a items-b) (partition (lambda (#:item) (random 2)) items)]
+      (let*-values ([(items-a items-b) (partition (lambda (#:item) (zero? (random 2))) items)]
                     [(items-a items-b)
                       (cond [(null? items-a) (values (list (car items-b)) (cdr items-b))]
                             [(null? items-b) (values (cdr items-a) (list (car items-a)))]
@@ -151,7 +151,7 @@
   (do ([i 100 (fx1- i)])
       ((fxzero? i))
     (let* ([size (+ (random 100) 2)] [items (force (gen:list-of-unique size gen:value))])
-      (let*-values ([(items-a items-b) (partition (lambda (#:item) (random 2)) items)]
+      (let*-values ([(items-a items-b) (partition (lambda (#:item) (zero? (random 2))) items)]
                     [(items-a items-b)
                       (cond [(null? items-a) (values (list (car items-b)) (cdr items-b))]
                             [(null? items-b) (values (cdr items-a) (list (car items-a)))]
@@ -176,7 +176,7 @@
   (do ([i 100 (fx1- i)])
       ((fxzero? i))
     (let ([size (+ (random 100) 2)])
-      (let*-values ([(items-a items-b) (partition (lambda (#:item) (random 2)) (force (gen:list-of-unique size gen:value)))]
+      (let*-values ([(items-a items-b) (partition (lambda (#:item) (zero? (random 2))) (force (gen:list-of-unique size gen:value)))]
                     [(items-a items-b)
                       (cond [(null? items-a) (values (list (car items-b)) (cdr items-b))]
                             [(null? items-b) (values (cdr items-a) (list (car items-a)))]
@@ -186,3 +186,15 @@
         (let*  ([hs-0 (apply hash-set items-a)]
                 [hs-1 (apply hash-set-delete hs-0 items-b)])
           (assert (eq? hs-0 hs-1)))))))
+
+(parameterize ([random-seed (+ 1000 (random 1000000))])
+  (do ([i 100 (fx1- i)])
+      ((fxzero? i))
+    (let ([items (force (gen:list-of-unique (random 300) gen:value))])
+      (let*-values ([(items-a items-b) (partition (lambda (#:item) (zero? (random 2))) items)]
+                    [(items-c items-d) (partition (lambda (#:item) (zero? (random 2))) items-a)]
+                    [(items-e items-f) (partition (lambda (#:item) (zero? (random 2))) items-b)])
+        (assert (=  (equal-hash (hash-set-union (apply hash-set items-c) (apply hash-set items-d)))
+                    (equal-hash (apply hash-set items-a))))
+        (assert (=  (equal-hash (hash-set-union (apply hash-set items-c) (apply hash-set items-e) (apply hash-set items-a)))
+                    (equal-hash (hash-set-union (apply hash-set items-e) (apply hash-set items-a)))))))))
