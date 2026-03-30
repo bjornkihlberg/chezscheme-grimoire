@@ -198,3 +198,11 @@
                     (equal-hash (apply hash-set items-a))))
         (assert (=  (equal-hash (hash-set-union (apply hash-set items-c) (apply hash-set items-e) (apply hash-set items-a)))
                     (equal-hash (hash-set-union (apply hash-set items-e) (apply hash-set items-a)))))))))
+
+(parameterize ([random-seed (+ 1000 (random 1000000))])
+  (do ([i 100 (fx1- i)])
+      ((fxzero? i))
+    (let*  ([items (force (gen:list-of-unique (random 100) gen:value))]
+            [numbers (filter number? items)])
+      (assert (=  (equal-hash (apply hash-set numbers))
+                  (equal-hash (hash-set-filter (apply hash-set items) number?)))))))
