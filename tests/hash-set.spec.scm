@@ -103,3 +103,15 @@
           (let ([hs-b (apply hash-set-insert hs-a items-b)])
             (assert (= (hash-set-size hs-b) size))
             (assert (eq? hs-a hs-b))))))))
+
+(parameterize ([random-seed (+ 1000 (random 1000000))])
+  (do ([i 100 (fx1- i)])
+      ((fxzero? i))
+    (let* ([size (+ (random 100) 2)] [items (force (gen:list-of-unique size gen:value))])
+      (let ([hs (apply hash-set items)])
+        (let ([vs (hash-set->vector hs)])
+          (assert (vector? vs))
+          (assert (= (vector-length vs) size))
+          (vector-for-each
+            (lambda (v) (assert (exists (lambda (item) (equal? item v)) items)))
+            vs))))))

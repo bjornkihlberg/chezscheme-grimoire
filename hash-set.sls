@@ -131,12 +131,14 @@
 
   (define (hash-set->vector hs)
     (meta-cond [(zero? (optimize-level)) (unless (hash-set? hs) (assertion-violationf 'hash-set->vector "expected (hash-set? hs) but got ~s" hs))])
-    (let loop ([content (hash-set-content hs)] [acc '()])
-      (cond [(leaf? content) (cons (leaf-value content) acc)]
-            [(branch? content)
-              (do ([i 0 (fx1+ i)] [acc acc (loop (vector-ref (branch-items content) i) acc)])
-                  ((fx= i branch-factor) acc))]
-            [else acc])))
+    (let ([vs (make-vector (hash-set-size hs))])
+      (let loop ([content (hash-set-content hs)] [i 0])
+        (cond [(leaf? content) (vector-set! vs i (leaf-value content)) (fx1+ i)]
+              [(branch? content)
+                (do ([j 0 (fx1+ j)] [i i (loop (vector-ref (branch-items content) j) i)])
+                    ((fx= j branch-factor) i))]
+              [else i]))
+      vs))
 
   (define (hash-set->list hs)
     (meta-cond [(zero? (optimize-level)) (unless (hash-set? hs) (assertion-violationf 'hash-set->list "expected (hash-set? hs) but got ~s" hs))])
