@@ -40,6 +40,83 @@
   (hash-set-contains? #f 44)
   (assert #f))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-union))
+            (assert (equal? (condition-message e) "expected (hash-set? hs) but got ~s"))
+            (assert (equal? (condition-irritants e) '(#f)))]
+          [else (raise e)])
+  (hash-set-union #f 44)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-union))
+            (assert (equal? (condition-message e) "expected (hash-set? hs) but got ~s"))
+            (assert (equal? (condition-irritants e) '(44)))]
+          [else (raise e)])
+  (hash-set-union (hash-set) 44)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-filter))
+            (assert (equal? (condition-message e) "expected (hash-set? hs) but got ~s"))
+            (assert (equal? (condition-irritants e) '(5)))]
+          [else (raise e)])
+  (hash-set-filter 5 eq?)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-filter))
+            (assert (equal? (condition-message e) "expected (procedure? pred) but got ~s"))
+            (assert (equal? (condition-irritants e) '("procedure")))]
+          [else (raise e)])
+  (hash-set-filter (hash-set) "procedure")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-filter))
+            (assert (equal? (condition-message e) "expected procedure arity 1 but got ~s"))
+            (assert (equal? (condition-irritants e) (list eq?)))]
+          [else (raise e)])
+  (hash-set-filter (hash-set) eq?)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-exists))
+            (assert (equal? (condition-message e) "expected (hash-set? hs) but got ~s"))
+            (assert (equal? (condition-irritants e) '(5)))]
+          [else (raise e)])
+  (hash-set-exists 5 eq?)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-exists))
+            (assert (equal? (condition-message e) "expected (procedure? pred) but got ~s"))
+            (assert (equal? (condition-irritants e) '("procedure")))]
+          [else (raise e)])
+  (hash-set-exists (hash-set) "procedure")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-exists))
+            (assert (equal? (condition-message e) "expected procedure arity 1 but got ~s"))
+            (assert (equal? (condition-irritants e) (list eq?)))]
+          [else (raise e)])
+  (hash-set-exists (hash-set) eq?)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-for-all))
+            (assert (equal? (condition-message e) "expected (hash-set? hs) but got ~s"))
+            (assert (equal? (condition-irritants e) '(5)))]
+          [else (raise e)])
+  (hash-set-for-all 5 eq?)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-for-all))
+            (assert (equal? (condition-message e) "expected (procedure? pred) but got ~s"))
+            (assert (equal? (condition-irritants e) '("procedure")))]
+          [else (raise e)])
+  (hash-set-for-all (hash-set) "procedure")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-for-all))
+            (assert (equal? (condition-message e) "expected procedure arity 1 but got ~s"))
+            (assert (equal? (condition-irritants e) (list eq?)))]
+          [else (raise e)])
+  (hash-set-for-all (hash-set) eq?)
+  (assert #f))
+
 (assert (hash-set? (hash-set)))
 (assert (zero? (hash-set-size (hash-set))))
 (assert (string=? (format #f "~s" (hash-set)) "#[hash-set 0]"))
