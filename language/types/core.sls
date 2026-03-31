@@ -1,30 +1,16 @@
 #!chezscheme
 
 (library (language types core)
-  (export type>=
-          type
-          type?
-          type-hash
-          ground?
-          make-type-var
-          type-var?
-          make-top-type
-          top-type?
-          make-bottom-type
-          bottom-type?
-          make-one-of
-          one-of?
-          one-of-types
-          ground-type-hierarchy
-          type>=/walk)
+  (export)
 
   (import (chezscheme)
-          (only (hash-map)
-            hash-map?
-            hash-map-empty
-            hash-map-lookup
-            hash-map-insert)
+          (hash-map)
+          (hash-set)
           (dbg))
+
+  (export type?
+          type-hash
+          type-ground?)
 
   (define-record-type type
     [fields hash ground?]
@@ -33,7 +19,7 @@
                   (case-lambda
                     [(hash) (make hash #t)]
                     [(hash ground?)
-                      (meta-cond [(zero? (optimize-level))
+                      (meta-cond [(fx= (debug-level) 3)
                                     (assert (number? hash))
                                     (assert (exact? hash))
                                     (assert (positive? hash))
@@ -41,79 +27,121 @@
                       (new hash ground?)])))])
 
   (define-record-type type-var
-    [fields identifier]
+    [fields identifier hash]
     [protocol (lambda (new)
                 (lambda (identifier)
-                  (meta-cond [(zero? (optimize-level))
-                                (assert (procedure? identifier))
-                                (assert (logbit? 0 (procedure-arity-mask identifier)))])
+                  (meta-cond [(fx= (debug-level) 3) (assert (symbol? identifier))])
                   (new identifier)))])
 
   (define (ground? type)
-    (meta-cond [(zero? (optimize-level)) (assert (or (type-var? type) (type? type)))])
+    (meta-cond [(fx= (debug-level) 3) (assert (or (type-var? type) (type? type)))])
     (and (type? type) (type-ground? type)))
 
-  (define-record-type top-type
+  (define-record-type any-type
     [parent type]
-    [protocol (lambda (new) (lambda () (new (symbol-hash '#:top-type) #t)))])
+    [protocol (lambda (new) (lambda () (new (symbol-hash '#:any-type) #t)))])
 
-  (define-record-type bottom-type
+  (define-record-type empty-type
     [parent type]
-    [protocol (lambda (new) (lambda () (new (symbol-hash '#:bottom-type) #t)))])
+    [protocol (lambda (new) (lambda () (new (symbol-hash '#:empty-type) #t)))])
+
+  (define-record-type alias-type
+    [parent type]
+    [fields head body]
+    [protocol (lambda (new)
+                (lambda (head body)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (type? head))
+                                (assert (procedure? body))
+                                (assert (logbit? 1 (procedure-arity-mask body)))])
+                  todo))])
 
   (define-record-type one-of
     [parent type]
     [fields types]
     [protocol (lambda (new)
                 (lambda types
-                  (meta-cond [(zero? (optimize-level))
+                  (meta-cond [(fx= (debug-level) 3)
                                 (for-each (lambda (type) (assert (or (type-var? type) (type? type))))
                                           types)])
-                  ((new (equal-hash (cons '#:one-of (sort > (map equal-hash types)))) (for-all ground? types)) types)))])
+                  todo))])
 
   (define-record-type all-of
     [parent type]
     [fields types]
     [protocol (lambda (new)
                 (lambda types
-                  (meta-cond [(zero? (optimize-level))
+                  (meta-cond [(fx= (debug-level) 3)
                                 (for-each (lambda (type) (assert (or (type-var? type) (type? type))))
                                           types)])
-                  ((new (equal-hash (cons '#:all-of (sort > (map equal-hash types)))) (for-all ground? types)) types)))])
+                  todo))])
 
-  (define ground-type-hierarchy
-    (meta-cond
-      [(zero? (optimize-level))
-        (make-parameter #f
-          (lambda (ground-type-hierarchy)
-            (and ground-type-hierarchy
-              (begin
-                (assert (procedure? ground-type-hierarchy))
-                (assert (logbit? 2 (procedure-arity-mask ground-type-hierarchy)))
-                (lambda (t0 t1)
-                  (assert (type? t0))
-                  (assert (type-ground? t0))
-                  (assert (type? t1))
-                  (assert (type-ground? t1))
-                  (let ([result (ground-type-hierarchy t0 t1)])
-                    (assert (memq result '(= != > < >= <=)))
-                    result))))))]
-      [else (make-parameter #f)]))
+  (define-record-type structured-type
+    [parent type]
+    [fields identifier upper-parameters lower-parameters]
+    [protocol (lambda (new)
+                (lambda (identifier upper-parameters lower-parameters)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (symbol? identifier))
+                                (let loop ([upper-parameters upper-parameters])
+                                  (cond [(pair? upper-parameters)
+                                          (assert (or (type-var? (car upper-parameters)) (type? (car upper-parameters))))
+                                          (loop (cdr upper-parameters))]
+                                        [(null? upper-parameters)]
+                                        [else (assert (or (type-var? upper-parameters) (type? upper-parameters)))]))
+                                (let loop ([lower-parameters lower-parameters])
+                                  (cond [(pair? lower-parameters)
+                                          (assert (or (type-var? (car lower-parameters)) (type? (car lower-parameters))))
+                                          (loop (cdr lower-parameters))]
+                                        [(null? lower-parameters)]
+                                        [else (assert (or (type-var? lower-parameters) (type? lower-parameters)))]))])
+                  todo))])
 
-  (define type>=/walk
-    (make-parameter #f))
+  (define-record-type refinement-type
+    [parent type]
+    [fields base parameters]
+    [protocol (lambda (new)
+                (lambda (base parameters)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (type? base))
+                                (assert (hash-map? parameters))])
+                  todo))])
 
-  (define type>=
+  (define (dnf type)
+    (meta-cond [(zero? (optimize-level)) (assert (type? type))])
+    todo)
+
+  (define-record-type state
+    [fields constraints]
+    [protocol (lambda (new)
+                (case-lambda
+                  [() (new hash-map-empty)]
+                  [(t0 t1 state)
+                    (meta-cond [(fx= (debug-level) 3)
+                                  (assert (state? state))
+                                  (cond [(type? t0) (assert (type-var? t1))]
+                                        [(type? t1) (assert (type-var? t0))]
+                                        [else (assert (and (type-var? t0) (type-var? t1)))])])
+                    todo]))])
+
+  (define (check-constraints state)
+    (meta-cond [(zero? (optimize-level)) (assert (state? state))])
+    todo)
+
+  (define :>
     (case-lambda
-      [(t0 t1) (type>= t0 t1 hash-map-empty)]
+      [(t0 t1) (:> t0 t1 (make-state))]
       [(t0 t1 state)
-        (let ([ground-type-hierarchy (ground-type-hierarchy)]
-              [type>=/walk (type>=/walk)])
-          (let type>= ([t0 t0] [t1 t1] [state state])
-            (assert (or (type-var? t0) (type? t0)))
-            (assert (or (type-var? t1) (type? t1)))
-            (assert (hash-map? state))
-            todo))]))
+        (meta-cond [(zero? (optimize-level))
+                      (unless (or (type-var? t0) (type? t0)) (assertion-violationf ':> "expected (or (type-var? t0) (type? t0)) but got ~s" t0))
+                      (unless (or (type-var? t1) (type? t1)) (assertion-violationf ':> "expected (or (type-var? t1) (type? t1)) but got ~s" t1))
+                      (unless (state? state) (assertion-violationf ':> "expected (state? state) but got ~s" state))])
+        (let :> ([t0 t0] [t1 t1] [internal-type-vars (hash-set)] [state state])
+          (meta-cond [(fx= (debug-level) 3)
+                        (assert (or (type-var? t0) (type? t0)))
+                        (assert (or (type-var? t1) (type? t1)))
+                        (assert (state? state))])
+          todo)]))
 
   (record-type-hash-procedure (record-type-descriptor type)
     (lambda (r #:hash) (type-hash r)))
