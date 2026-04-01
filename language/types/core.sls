@@ -9,41 +9,81 @@
           (dbg))
 
   (export type?
-          type-hash
-          type-ground?)
+          type-hash)
 
   (define-record-type type
-    [fields hash ground?]
+    [fields hash]
     [protocol (lambda (new)
-                (rec make
-                  (case-lambda
-                    [(hash) (make hash #t)]
-                    [(hash ground?)
-                      (meta-cond [(fx= (debug-level) 3)
-                                    (assert (number? hash))
-                                    (assert (exact? hash))
-                                    (assert (positive? hash))
-                                    (assert (boolean? ground?))])
-                      (new hash ground?)])))])
+                (lambda (hash)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (number? hash))
+                                (assert (exact? hash))
+                                (assert (positive? hash))])
+                  (new hash)))])
+
+  (export make-type-var
+          type-var?
+          type-var-identifier)
 
   (define-record-type type-var
-    [fields identifier hash]
+    [fields identifier]
     [protocol (lambda (new)
                 (lambda (identifier)
                   (meta-cond [(fx= (debug-level) 3) (assert (symbol? identifier))])
                   (new identifier)))])
 
-  (define (ground? type)
-    (meta-cond [(fx= (debug-level) 3) (assert (or (type-var? type) (type? type)))])
-    (and (type? type) (type-ground? type)))
+  (export make-any-type
+          any-type?)
 
   (define-record-type any-type
     [parent type]
-    [protocol (lambda (new) (lambda () (new (symbol-hash '#:any-type) #t)))])
+    [protocol (lambda (new) (lambda () (new (symbol-hash '#:any-type))))])
+
+  (export make-empty-type
+          empty-type?)
 
   (define-record-type empty-type
     [parent type]
-    [protocol (lambda (new) (lambda () (new (symbol-hash '#:empty-type) #t)))])
+    [protocol (lambda (new) (lambda () (new (symbol-hash '#:empty-type))))])
+
+  (export type-union
+          one-of?
+          one-of-types)
+
+  (define (type-union . types)
+    todo)
+
+  (define-record-type one-of
+    [parent type]
+    [fields types]
+    [protocol (lambda (new)
+                (lambda types
+                  (meta-cond [(fx= (debug-level) 3)
+                                (for-each (lambda (type) (assert (or (type-var? type) (type? type))))
+                                          types)])
+                  todo))])
+
+  (export type-intersection
+          all-of?
+          all-of-types)
+
+  (define (type-intersection . types)
+    todo)
+
+  (define-record-type all-of
+    [parent type]
+    [fields types]
+    [protocol (lambda (new)
+                (lambda types
+                  (meta-cond [(fx= (debug-level) 3)
+                                (for-each (lambda (type) (assert (or (type-var? type) (type? type))))
+                                          types)])
+                  todo))])
+
+  (export make-alias-type
+          alias-type?
+          alias-type-head
+          alias-type-body)
 
   (define-record-type alias-type
     [parent type]
@@ -56,27 +96,13 @@
                                 (assert (logbit? 1 (procedure-arity-mask body)))])
                   todo))])
 
-  (define-record-type one-of
-    [parent type]
-    [fields types]
-    [protocol (lambda (new)
-                (lambda types
-                  (meta-cond [(fx= (debug-level) 3)
-                                (for-each (lambda (type) (assert (or (type-var? type) (type? type))))
-                                          types)])
-                  todo))])
+  (export make-nominal-type
+          nominal-type?
+          nominal-type-identifier
+          nominal-type-upper-parameters
+          nominal-type-lower-parameters)
 
-  (define-record-type all-of
-    [parent type]
-    [fields types]
-    [protocol (lambda (new)
-                (lambda types
-                  (meta-cond [(fx= (debug-level) 3)
-                                (for-each (lambda (type) (assert (or (type-var? type) (type? type))))
-                                          types)])
-                  todo))])
-
-  (define-record-type structured-type
+  (define-record-type nominal-type
     [parent type]
     [fields identifier upper-parameters lower-parameters]
     [protocol (lambda (new)
@@ -97,19 +123,9 @@
                                         [else (assert (or (type-var? lower-parameters) (type? lower-parameters)))]))])
                   todo))])
 
-  (define-record-type refinement-type
-    [parent type]
-    [fields base parameters]
-    [protocol (lambda (new)
-                (lambda (base parameters)
-                  (meta-cond [(fx= (debug-level) 3)
-                                (assert (type? base))
-                                (assert (hash-map? parameters))])
-                  todo))])
-
-  (define (dnf type)
-    (meta-cond [(zero? (optimize-level)) (assert (type? type))])
-    todo)
+  (export make-state
+          state?
+          state-constraints)
 
   (define-record-type state
     [fields constraints]
@@ -124,7 +140,9 @@
                                         [else (assert (and (type-var? t0) (type-var? t1)))])])
                     todo]))])
 
-  (define (check-constraints state)
+  (export solve)
+
+  (define (solve state)
     (meta-cond [(zero? (optimize-level)) (assert (state? state))])
     todo)
 
@@ -147,7 +165,7 @@
     (lambda (r #:hash) (type-hash r)))
 
   (record-type-hash-procedure (record-type-descriptor type-var)
-    (lambda (r #:hash) (equal-hash (cons '#:type-var (force (type-var-identifier r))))))
-  
+    (lambda (r #:hash) (symbol-hash (type-var-identifier r))))
+
   (record-type-equal-procedure (record-type-descriptor type)
     (lambda (a b #:e?) (= (type-hash a) (type-hash b)))))
