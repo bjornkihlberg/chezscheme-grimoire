@@ -12,7 +12,7 @@
     ["propagator.spec.scm" "propagator.sls"]
     ["unification.spec.scm" "unification.sls"]
     ["synthesis.spec.scm" "synthesis.sls"]
-    #; ["language.types.core.spec.scm" "language/types/core.sls"]))
+    ["language.types.core.spec.scm" "language/types/core.sls"]))
 
 (print-gensym 'pretty)
 

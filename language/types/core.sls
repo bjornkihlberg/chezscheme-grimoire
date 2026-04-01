@@ -121,7 +121,10 @@
                                           (loop (cdr lower-parameters))]
                                         [(null? lower-parameters)]
                                         [else (assert (or (type-var? lower-parameters) (type? lower-parameters)))]))])
-                  todo))])
+                  ((new (equal-hash (list identifier upper-parameters lower-parameters)))
+                    identifier
+                    upper-parameters
+                    lower-parameters)))])
 
   (export make-state
           state?
@@ -146,20 +149,36 @@
     (meta-cond [(zero? (optimize-level)) (assert (state? state))])
     todo)
 
-  (define :>
+  (export type>=)
+
+  (define type>=
     (case-lambda
-      [(t0 t1) (:> t0 t1 (make-state))]
+      [(t0 t1) (type>= t0 t1 (make-state))]
       [(t0 t1 state)
         (meta-cond [(zero? (optimize-level))
-                      (unless (or (type-var? t0) (type? t0)) (assertion-violationf ':> "expected (or (type-var? t0) (type? t0)) but got ~s" t0))
-                      (unless (or (type-var? t1) (type? t1)) (assertion-violationf ':> "expected (or (type-var? t1) (type? t1)) but got ~s" t1))
-                      (unless (state? state) (assertion-violationf ':> "expected (state? state) but got ~s" state))])
-        (let :> ([t0 t0] [t1 t1] [internal-type-vars (hash-set)] [state state])
+                      (unless (or (type-var? t0) (type? t0)) (assertion-violationf 'type>= "expected (or (type-var? t0) (type? t0)) but got ~s" t0))
+                      (unless (or (type-var? t1) (type? t1)) (assertion-violationf 'type>= "expected (or (type-var? t1) (type? t1)) but got ~s" t1))
+                      (unless (state? state) (assertion-violationf 'type>= "expected (state? state) but got ~s" state))])
+        (let type>= ([t0 t0] [t1 t1] [internal-type-vars (hash-set)] [state state])
           (meta-cond [(fx= (debug-level) 3)
                         (assert (or (type-var? t0) (type? t0)))
                         (assert (or (type-var? t1) (type? t1)))
                         (assert (state? state))])
-          todo)]))
+          (cond [(and (nominal-type? t0) (nominal-type? t1))
+                  (if (symbol=? (nominal-type-identifier t0)
+                                (nominal-type-identifier t1))
+                      (let loop  ([t0-uppers (nominal-type-upper-parameters t0)]
+                                  [t1-uppers (nominal-type-upper-parameters t1)])
+                        (cond [(and (null? t0-uppers) (null? t1-uppers))
+                                state]
+                              [(and (pair? t0-uppers) (pair? t1-uppers))
+                                todo]
+                              [(type? t0-uppers) todo]
+                              [(type? t1-uppers) todo]
+                              [else todo]))
+                      todo)]
+
+                [else todo]))]))
 
   (record-type-hash-procedure (record-type-descriptor type)
     (lambda (r #:hash) (type-hash r)))
