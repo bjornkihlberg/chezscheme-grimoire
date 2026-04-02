@@ -186,3 +186,14 @@
                         [(== x 1) (== 4 x)])
                       (observe x))))
                 '(5 7)))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x y)
+                      (fair-conde
+                        [(== x y) (== 5 y)]
+                        [(== y 3) (== x 7)]
+                        [(== x 1) (== 4 x)])
+                      (observe x))))
+                '(5 7)))

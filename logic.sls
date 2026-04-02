@@ -13,6 +13,7 @@
           stream->logic
           fresh
           conde
+          fair-conde
           (rename [logic-do logic])
           <-
           ==
@@ -123,6 +124,11 @@
     (syntax-rules ()
       [(_ [e* ...] ...)
         (logic-alternative (logic-do e* ...) ...)]))
+
+  (define-syntax fair-conde
+    (syntax-rules ()
+      [(_ [e* ...] ...)
+        (logic-interleave (logic-do e* ...) ...)]))
 
   (define-syntax logic-do
     (syntax-rules (<- let let* letrec let-values let*-values fresh)
