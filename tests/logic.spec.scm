@@ -6,6 +6,8 @@
         (only (stream) stream stream->list)
         (dbg))
 
+(define logic-env (environment '(logic)))
+
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'logic-flat-map))
             (assert (equal? (condition-message e) "expected (procedure? kleisli) but got ~s"))
             (assert (equal? (condition-irritants e) '(5)))]
@@ -77,6 +79,28 @@
   (logic-interleave (logic-pure 44) 44)
   (assert #f))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'fresh))
+            (assert (syntax-violation? e))
+            (assert (equal? (condition-message e) "expected identifiers but got"))
+            (assert (equal? (syntax->datum (syntax-violation-form e))
+                            '(fresh ("x" y z y) 1 2 3)))
+            (assert (equal? (syntax->datum (syntax-violation-subform e))
+                            "x"))]
+          [else (raise e)])
+  (expand (syntax->annotation #'(fresh ("x" y z y) 1 2 3)) logic-env)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'fresh))
+            (assert (syntax-violation? e))
+            (assert (equal? (condition-message e) "expected unique identifiers but found duplicate"))
+            (assert (equal? (syntax->datum (syntax-violation-form e))
+                            '(fresh (x y z y) 1 2 3)))
+            (assert (equal? (syntax->datum (syntax-violation-subform e))
+                            'y))]
+          [else (raise e)])
+  (expand (syntax->annotation #'(fresh (x y z y) 1 2 3)) logic-env)
+  (assert #f))
+
 (assert (equal? (stream->list (run-logic logic-failure))
                 '()))
 
@@ -116,5 +140,9 @@
                 '(1 huey "foo" 2 dewey "bar" 3 "baz")))
 
 (let ([x (make-var 'x)])
+  (assert (equal? (stream->list (run-logic (logic-flat-map (lambda (#:_) (observe x)) (logic-flat-map (lambda (y) (== x y)) (stream->logic (stream 1 2 3))))))
+                  '(1 2 3))))
+
+(fresh (x)
   (assert (equal? (stream->list (run-logic (logic-flat-map (lambda (#:_) (observe x)) (logic-flat-map (lambda (y) (== x y)) (stream->logic (stream 1 2 3))))))
                   '(1 2 3))))

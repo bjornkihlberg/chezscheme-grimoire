@@ -11,6 +11,7 @@
           logic-interleave
           run-logic
           stream->logic
+          fresh
           ==
           observe)
 
@@ -100,6 +101,20 @@
         (make-logic
           (lambda (state)
             (apply stream-interleave (map (lambda (logic) ((logic-computation logic) state)) logics))))]))
+
+  (define-syntax (fresh code)
+    (syntax-case code ()
+      [(_ (var var* ...) body body* ...)
+        (begin
+          (for-each (lambda (var) (unless (identifier? var) (syntax-violation 'fresh "expected identifiers but got" code var)))
+                    #'(var var* ...))
+          (let loop ([var #'var] [vars #'(var* ...)])
+            (unless (null? vars)
+              (for-each (lambda (v) (when (free-identifier=? v var) (syntax-violation 'fresh "expected unique identifiers but found duplicate" code v)))
+                        vars)
+              (loop (car vars) (cdr vars))))
+          #'(let ([var (make-var 'var)] [var* (make-var 'var*)] ...)
+              body body* ...))]))
 
   (define (== x y)
     (make-logic
