@@ -17,7 +17,8 @@
           (rename [logic-do logic])
           <-
           ==
-          observe)
+          observe
+          logic-not)
 
   (import (chezscheme)
           (stream)
@@ -162,4 +163,12 @@
   (define (observe x)
     (make-logic
       (lambda (state)
-        (stream (cons (walk x state) state))))))
+        (stream (cons (walk x state) state)))))
+
+  (define (logic-not logic)
+    (meta-cond [(zero? (optimize-level)) (unless (logic? logic) (assertion-violationf 'logic-not "expected (logic? logic) but got ~s" logic))])
+    (make-logic
+      (lambda (state)
+        (if (stream-null? ((logic-computation logic) state))
+            (stream (cons (void) state))
+            (stream))))))

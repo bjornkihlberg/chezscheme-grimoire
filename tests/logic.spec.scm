@@ -101,6 +101,13 @@
   (expand (syntax->annotation #'(fresh (x y z y) 1 2 3)) logic-env)
   (assert #f))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'logic-not))
+            (assert (equal? (condition-message e) "expected (logic? logic) but got ~s"))
+            (assert (equal? (condition-irritants e) '(44)))]
+          [else (raise e)])
+  (logic-not 44)
+  (assert #f))
+
 (assert (equal? (stream->list (run-logic logic-failure))
                 '()))
 
@@ -187,13 +194,8 @@
                       (observe x))))
                 '(5 7)))
 
-(assert (equal? (stream->list
-                  (run-logic
-                    (logic
-                      (fresh x y)
-                      (fair-conde
-                        [(== x y) (== 5 y)]
-                        [(== y 3) (== x 7)]
-                        [(== x 1) (== 4 x)])
-                      (observe x))))
-                '(5 7)))
+(assert (equal? (stream->list (run-logic (logic-not (logic-pure 5))))
+                '()))
+
+(assert (equal? (stream->list (run-logic (logic-not logic-failure)))
+                (list (void))))
