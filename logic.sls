@@ -1,0 +1,70 @@
+#!chezscheme
+
+(library (logic)
+  (export make-logic
+          logic?
+          logic-computation
+          logic-flat-map
+          logic-pure
+          logic-failure
+          run-logic
+          stream->logic)
+
+  (import (chezscheme)
+          (stream)
+          (unification)
+          (only (monad) <-)
+          (match)
+          (dbg))
+
+  (define-record-type logic
+    [fields computation]
+    [protocol (lambda (new)
+                (lambda (computation)
+                  (meta-cond
+                    [(fx= (debug-level) 3)
+                      (assert (procedure? computation))
+                      (assert (logbit? 1 (procedure-arity-mask computation)))
+                      (new
+                        (lambda (state) (assert (state? state))
+                          (let ([result (computation state)])
+                            (assert (stream? result))
+                            result)))]
+                    [else (new computation)])))]
+    [opaque #t])
+
+  (define (logic-flat-map kleisli logic)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (procedure? kleisli) (assertion-violationf 'logic-flat-map "expected (procedure? kleisli) but got ~s" kleisli))
+                  (unless (logbit? 1 (procedure-arity-mask kleisli)) (assertion-violationf 'logic-flat-map "expected (logbit? 1 (procedure-arity-mask kleisli)) but got ~s" kleisli))
+                  (unless (logic? logic) (assertion-violationf 'logic-flat-map "expected (logic? logic) but got ~s" logic))])
+    (make-logic
+      (lambda (state)
+        (stream-flat-map
+          (lambda (x/state)
+            (meta-cond
+              [(fx= (debug-level) 3)
+                (assert (pair? x/state))
+                (assert (state? (cdr x/state)))
+                (let ([logic (kleisli (car x/state))])
+                  (assert (logic? logic))
+                  ((logic-computation logic) (cdr x/state)))]
+              [else ((logic-computation (kleisli (car x/state))) (cdr x/state))]))
+          ((logic-computation logic) state)))))
+
+  (define run-logic
+    (case-lambda
+      [(logic) (run-logic logic (make-state))]
+      [(logic state)
+        (meta-cond [(zero? (optimize-level))
+                      (unless (logic? logic) (assertion-violationf 'run-logic "expected (logic? logic) but got ~s" logic))
+                      (unless (state? state) (assertion-violationf 'run-logic "expected (state? state) but got ~s" state))])
+        (stream-map car ((logic-computation logic) state))]))
+
+  (define (stream->logic stream)
+    (meta-cond [(zero? (optimize-level)) (unless (stream? stream) (assertion-violationf 'stream->logic "expected (stream? stream) but got ~s" stream))])
+    (make-logic (lambda (state) (stream-map (lambda (x) (cons x state)) stream))))
+
+  (define (logic-pure x) (stream->logic (stream x)))
+
+  (define logic-failure (stream->logic (stream))))
