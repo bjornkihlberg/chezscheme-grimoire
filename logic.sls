@@ -12,6 +12,7 @@
           run-logic
           stream->logic
           fresh
+          conde
           (rename [logic-do logic])
           <-
           ==
@@ -117,6 +118,11 @@
               (loop (car vars) (cdr vars))))
           #'(let ([var (make-var 'var)] [var* (make-var 'var*)] ...)
               body body* ...))]))
+
+  (define-syntax conde
+    (syntax-rules ()
+      [(_ [e* ...] ...)
+        (logic-alternative (logic-do e* ...) ...)]))
 
   (define-syntax logic-do
     (syntax-rules (<- let let* letrec let-values let*-values fresh)
