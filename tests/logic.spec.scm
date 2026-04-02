@@ -101,7 +101,7 @@
   (expand (syntax->annotation #'(fresh (x y z y) 1 2 3)) logic-env)
   (assert #f))
 
-(assert (equal? (stream->list (run-logic (logic)))
+(assert (equal? (stream->list (run-logic logic-failure))
                 '()))
 
 (assert (equal? (stream->list (run-logic (logic-pure 44)))
@@ -136,7 +136,7 @@
                                 (logic-interleave
                                   (stream->logic (stream 1 2 3))
                                   (stream->logic (stream 'huey 'dewey))
-                                  (logic "foo" "bar" "baz"))))
+                                  (stream->logic (stream "foo" "bar" "baz")))))
                 '(1 huey "foo" 2 dewey "bar" 3 "baz")))
 
 (let ([x (make-var 'x)])
@@ -149,7 +149,7 @@
 
 (assert (equal? (stream->list
                   (run-logic
-                    (logic-do
+                    (logic
                       (fresh x y)
                       (== x y)
                       (<- `(,_ ,a) (stream->logic (stream '(huey 1) '(dewey 2) '(louie 3))))
@@ -159,7 +159,7 @@
 
 (assert (equal? (stream->list
                   (run-logic
-                    (logic-do
+                    (logic
                       (fresh x y)
                       (== x y)
                       (<- `(dewey ,a) (stream->logic (stream '(huey 1) '(dewey 2) '(louie 3))))
@@ -169,9 +169,20 @@
 
 (assert (equal? (stream->list
                   (run-logic
-                    (logic-do
+                    (logic
                       (let loop [i 3] [acc (stream)])
                       (if (fx> i 0)
                           (loop (fx1- i) (stream-cons* i acc))
                           (stream->logic acc)))))
                 '(1 2 3)))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x y)
+                      (conde
+                        [(== x y) (== 5 y)]
+                        [(== y 3) (== x 7)]
+                        [(== x 1) (== 4 x)])
+                      (observe x))))
+                '(5 7)))

@@ -1,18 +1,18 @@
 #!chezscheme
 
 (library (logic)
-  (export (rename [create-logic logic])
-          make-logic
+  (export make-logic
           logic?
           logic-computation
           logic-flat-map
           logic-pure
+          logic-failure
           logic-alternative
           logic-interleave
           run-logic
           stream->logic
           fresh
-          logic-do
+          (rename [logic-do logic])
           <-
           ==
           observe)
@@ -75,11 +75,6 @@
   (define (logic-pure x) (stream->logic (stream x)))
 
   (define logic-failure (stream->logic (stream)))
-
-  (define-syntax create-logic
-    (syntax-rules ()
-      [(_) logic-failure]
-      [(_ e* ...) (stream->logic (stream e* ...))]))
 
   (define logic-alternative
     (case-lambda
