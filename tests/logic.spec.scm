@@ -62,6 +62,20 @@
   (logic-alternative (logic-pure 44) 44)
   (assert #f))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'logic-interleave))
+            (assert (equal? (condition-message e) "expected (logic? logic) but got ~s"))
+            (assert (equal? (condition-irritants e) '(#t)))]
+          [else (raise e)])
+  (logic-interleave #t)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'logic-interleave))
+            (assert (equal? (condition-message e) "expected (logic? logic) but got ~s"))
+            (assert (equal? (condition-irritants e) '(44)))]
+          [else (raise e)])
+  (logic-interleave (logic-pure 44) 44)
+  (assert #f))
+
 (assert (equal? (stream->list (run-logic logic-failure))
                 '()))
 
@@ -86,3 +100,16 @@
                                   (stream->logic (stream 'huey 'dewey))
                                   (stream->logic (stream "foo" "bar" "baz")))))
                 '(1 2 3 huey dewey "foo" "bar" "baz")))
+
+(assert (equal? (stream->list (run-logic (logic-interleave)))
+                '()))
+
+(assert (equal? (stream->list (run-logic (logic-interleave (logic-pure 13))))
+                '(13)))
+
+(assert (equal? (stream->list (run-logic
+                                (logic-interleave
+                                  (stream->logic (stream 1 2 3))
+                                  (stream->logic (stream 'huey 'dewey))
+                                  (stream->logic (stream "foo" "bar" "baz")))))
+                '(1 huey "foo" 2 dewey "bar" 3 "baz")))

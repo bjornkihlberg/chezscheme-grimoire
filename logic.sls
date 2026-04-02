@@ -8,6 +8,7 @@
           logic-pure
           logic-failure
           logic-alternative
+          logic-interleave
           run-logic
           stream->logic)
 
@@ -82,4 +83,18 @@
                                 logics)])
         (make-logic
           (lambda (state)
-            (apply stream-append (map (lambda (logic) ((logic-computation logic) state)) logics))))])))
+            (apply stream-append (map (lambda (logic) ((logic-computation logic) state)) logics))))]))
+
+  (define logic-interleave
+    (case-lambda
+      [() logic-failure]
+      [(logic)
+        (meta-cond [(zero? (optimize-level)) (unless (logic? logic) (assertion-violationf 'logic-interleave "expected (logic? logic) but got ~s" logic))])
+        logic]
+      [logics
+        (meta-cond [(zero? (optimize-level))
+                      (for-each (lambda (logic) (unless (logic? logic) (assertion-violationf 'logic-interleave "expected (logic? logic) but got ~s" logic)))
+                                logics)])
+        (make-logic
+          (lambda (state)
+            (apply stream-interleave (map (lambda (logic) ((logic-computation logic) state)) logics))))])))
