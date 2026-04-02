@@ -3,7 +3,7 @@
 (import (chezscheme)
         (logic)
         (unification)
-        (only (stream) stream stream->list)
+        (stream)
         (dbg))
 
 (define logic-env (environment '(logic)))
@@ -101,7 +101,7 @@
   (expand (syntax->annotation #'(fresh (x y z y) 1 2 3)) logic-env)
   (assert #f))
 
-(assert (equal? (stream->list (run-logic logic-failure))
+(assert (equal? (stream->list (run-logic (logic)))
                 '()))
 
 (assert (equal? (stream->list (run-logic (logic-pure 44)))
@@ -136,7 +136,7 @@
                                 (logic-interleave
                                   (stream->logic (stream 1 2 3))
                                   (stream->logic (stream 'huey 'dewey))
-                                  (stream->logic (stream "foo" "bar" "baz")))))
+                                  (logic "foo" "bar" "baz"))))
                 '(1 huey "foo" 2 dewey "bar" 3 "baz")))
 
 (let ([x (make-var 'x)])
@@ -146,3 +146,32 @@
 (fresh (x)
   (assert (equal? (stream->list (run-logic (logic-flat-map (lambda (#:_) (observe x)) (logic-flat-map (lambda (y) (== x y)) (stream->logic (stream 1 2 3))))))
                   '(1 2 3))))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic-do
+                      (fresh x y)
+                      (== x y)
+                      (<- `(,_ ,a) (stream->logic (stream '(huey 1) '(dewey 2) '(louie 3))))
+                      (== a y)
+                      (observe x))))
+                '(1 2 3)))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic-do
+                      (fresh x y)
+                      (== x y)
+                      (<- `(dewey ,a) (stream->logic (stream '(huey 1) '(dewey 2) '(louie 3))))
+                      (== y a)
+                      (observe x))))
+                '(2)))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic-do
+                      (let loop [i 3] [acc (stream)])
+                      (if (fx> i 0)
+                          (loop (fx1- i) (stream-cons* i acc))
+                          (stream->logic acc)))))
+                '(1 2 3)))

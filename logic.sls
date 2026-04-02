@@ -1,17 +1,19 @@
 #!chezscheme
 
 (library (logic)
-  (export make-logic
+  (export (rename [create-logic logic])
+          make-logic
           logic?
           logic-computation
           logic-flat-map
           logic-pure
-          logic-failure
           logic-alternative
           logic-interleave
           run-logic
           stream->logic
           fresh
+          logic-do
+          <-
           ==
           observe)
 
@@ -74,6 +76,11 @@
 
   (define logic-failure (stream->logic (stream)))
 
+  (define-syntax create-logic
+    (syntax-rules ()
+      [(_) logic-failure]
+      [(_ e* ...) (stream->logic (stream e* ...))]))
+
   (define logic-alternative
     (case-lambda
       [() logic-failure]
@@ -115,6 +122,29 @@
               (loop (car vars) (cdr vars))))
           #'(let ([var (make-var 'var)] [var* (make-var 'var*)] ...)
               body body* ...))]))
+
+  (define-syntax logic-do
+    (syntax-rules (<- let let* letrec let-values let*-values fresh)
+      [(_ body) body]
+
+      [(_ (<- p mx) body body* ...)
+        (logic-flat-map (lambda (x) (match x [p (logic-do body body* ...)] [_ logic-failure])) mx)]
+
+      [(_ (let name binding* ...) body body* ...)
+        (identifier? #'name)
+        (let name (binding* ...) (logic-do body body* ...))]
+
+      [(_ (binding-form binding binding* ...) body body* ...)
+        (or (free-identifier=? #'binding-form #'let)
+            (free-identifier=? #'binding-form #'let*)
+            (free-identifier=? #'binding-form #'letrec)
+            (free-identifier=? #'binding-form #'let-values)
+            (free-identifier=? #'binding-form #'let*-values)
+            (free-identifier=? #'binding-form #'fresh))
+        (binding-form (binding binding* ...) (logic-do body body* ...))]
+
+      [(_ mx body body* ...)
+        (logic-flat-map (lambda (x) (logic-do body body* ...)) mx)]))
 
   (define (== x y)
     (make-logic
