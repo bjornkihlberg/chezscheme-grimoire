@@ -10,7 +10,9 @@
           logic-alternative
           logic-interleave
           run-logic
-          stream->logic)
+          stream->logic
+          ==
+          observe)
 
   (import (chezscheme)
           (stream)
@@ -97,4 +99,15 @@
                                 logics)])
         (make-logic
           (lambda (state)
-            (apply stream-interleave (map (lambda (logic) ((logic-computation logic) state)) logics))))])))
+            (apply stream-interleave (map (lambda (logic) ((logic-computation logic) state)) logics))))]))
+
+  (define (== x y)
+    (make-logic
+      (lambda (state)
+        (cond [(unify x y state) => (lambda (state) (stream (cons (void) state)))]
+              [else (stream)]))))
+
+  (define (observe x)
+    (make-logic
+      (lambda (state)
+        (stream (cons (walk x state) state))))))

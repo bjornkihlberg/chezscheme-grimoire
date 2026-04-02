@@ -2,6 +2,7 @@
 
 (import (chezscheme)
         (logic)
+        (unification)
         (only (stream) stream stream->list)
         (dbg))
 
@@ -113,3 +114,7 @@
                                   (stream->logic (stream 'huey 'dewey))
                                   (stream->logic (stream "foo" "bar" "baz")))))
                 '(1 huey "foo" 2 dewey "bar" 3 "baz")))
+
+(let ([x (make-var 'x)])
+  (assert (equal? (stream->list (run-logic (logic-flat-map (lambda (#:_) (observe x)) (logic-flat-map (lambda (y) (== x y)) (stream->logic (stream 1 2 3))))))
+                  '(1 2 3))))
