@@ -29,3 +29,9 @@
     (assert (not (observe c1)))))
 
 (assert (equal? (observe 5) 5))
+
+(let ([c (cell #f (lambda (message state) (values 'done message)))])
+  (cell-message! c 44)
+  (assert (equal? (observe c) 44))
+  (cell-message! c 45)
+  (assert (equal? (observe c) 44)))
