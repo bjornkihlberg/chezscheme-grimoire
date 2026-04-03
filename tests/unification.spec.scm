@@ -183,4 +183,4 @@
   (let*  ([state (unify x 7 state)]
           [state (extend-delayed-goals (list x) (lambda (state) (unify y 3 state)) state)])
       (assert (equal? (walk x state) 7))
-      (assert (equal? (dbg (walk y state)) 3))))
+      (assert (equal? (walk y state) 3))))
