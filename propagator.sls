@@ -6,7 +6,6 @@
           cell-state
           observe
           cell-message!
-          cell-set!
           cell-watch!
           delayed-initialization-reducer)
 
@@ -48,21 +47,29 @@
   (define (observe x) (if (cell? x) (cell-state x) x))
 
   (define (cell-message! cell message)
-    (let-values ([(update? state) ((cell-state-machine cell) message (cell-state cell))])
-      (when update? (cell-set! cell state))))
-
-  (define (cell-set! cell state)
-    (register-cell-amb-rewind! cell)
-    (cell-state-set! cell state)
-    ((cell-watcher cell) state))
+    (when (cell-watcher cell)
+      (let-values ([(update? state) ((cell-state-machine cell) message (cell-state cell))])
+        (case update?
+          [done
+            (register-cell-amb-rewind! cell)
+            (cell-state-set! cell state)
+            (let ([cw (cell-watcher cell)])
+              (cell-watcher-set! cell #f)
+              (cw state))]
+          [update
+            (register-cell-amb-rewind! cell)
+            (cell-state-set! cell state)
+            ((cell-watcher cell) state)]
+          [else (assert (not update?))]))))
 
   (define (cell-watch! cell watcher)
     (define cw (cell-watcher cell))
-    (register-cell-amb-rewind! cell)
-    (cell-watcher-set! cell
-      (lambda (state)
-        (cw state)
-        (watcher state))))
+    (when cw
+      (register-cell-amb-rewind! cell)
+      (cell-watcher-set! cell
+        (lambda (state)
+          (cw state)
+          (watcher state)))))
 
   (record-writer (record-type-descriptor cell)
     (lambda (r textual-output-port wr)
