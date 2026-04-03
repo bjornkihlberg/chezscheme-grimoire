@@ -5,10 +5,10 @@
         (amb)
         (dbg))
 
-(assert (equal? (format "~s" (cell 1337)) "#[cell 1337]"))
+(assert (equal? (format "~s" (cell 'x 1337)) "#[cell x 1337]"))
 
-(let ([c0 (cell #f delayed-initialization-reducer)]
-      [c1 (cell #f delayed-initialization-reducer)])
+(let ([c0 (cell 'c0 #f delayed-initialization-reducer)]
+      [c1 (cell 'c1 #f delayed-initialization-reducer)])
   (cell-watch! c0 (lambda (data) (cell-message! c1 (add1 data))))
   (cell-watch! c1 (lambda (data) (cell-message! c0 (sub1 data))))
   (assert (not (observe c0)))
@@ -30,7 +30,7 @@
 
 (assert (equal? (observe 5) 5))
 
-(let ([c (cell #f (lambda (message state) (values 'done message)))])
+(let ([c (cell 'c #f (lambda (message state) (values 'done message)))])
   (cell-message! c 44)
   (assert (equal? (observe c) 44))
   (cell-message! c 45)
