@@ -2,7 +2,6 @@
 
 (import (chezscheme)
         (logic)
-        (unification)
         (stream)
         (dbg))
 
@@ -38,7 +37,7 @@
   (assert #f))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'run-logic))
-            (assert (equal? (condition-message e) "expected (state? state) but got ~s"))
+            (assert (equal? (condition-message e) "expected (logic-state? state) but got ~s"))
             (assert (equal? (condition-irritants e) '("goodbye")))]
           [else (raise e)])
   (run-logic (logic-pure 40) "goodbye")
@@ -146,13 +145,25 @@
                                   (stream->logic (stream "foo" "bar" "baz")))))
                 '(1 huey "foo" 2 dewey "bar" 3 "baz")))
 
-(let ([x (make-var 'x)])
-  (assert (equal? (stream->list (run-logic (logic-flat-map (lambda (#:_) (observe x)) (logic-flat-map (lambda (y) (== x y)) (stream->logic (stream 1 2 3))))))
-                  '(1 2 3))))
-
 (fresh (x)
   (assert (equal? (stream->list (run-logic (logic-flat-map (lambda (#:_) (observe x)) (logic-flat-map (lambda (y) (== x y)) (stream->logic (stream 1 2 3))))))
                   '(1 2 3))))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x)
+                      (== x x)
+                      (== 7 x)
+                      (observe x))))
+                '(7)))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x)
+                      (observe (format #f "~s" x)))))
+                '("#[logic-variable x]")))
 
 (assert (equal? (stream->list
                   (run-logic

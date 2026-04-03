@@ -1,7 +1,8 @@
 #!chezscheme
 
 (library (logic)
-  (export make-logic
+  (export logic-variable?
+          make-logic
           logic?
           logic-computation
           logic-flat-map
@@ -22,10 +23,30 @@
 
   (import (chezscheme)
           (stream)
-          (unification)
+          (hash-map)
           (only (monad) <-)
           (match)
+          (only (utilities) ~~>)
           (dbg))
+
+  (define-record-type logic-variable
+    [fields identifier]
+    [protocol (lambda (new)
+                (lambda (identifier)
+                  (meta-cond [(fx= (debug-level) 3) (assert (symbol? identifier))])
+                  (new identifier)))])
+
+  (define-record-type logic-state
+    [fields equalities]
+    [protocol (lambda (new)
+                (lambda (equalities)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (hash-map? equalities))
+                                (for-each (lambda (equality)
+                                            (assert (logic-variable? (car equality))))
+                                          (hash-map->alist equalities))])
+                  (new equalities)))]
+    [opaque #t])
 
   (define-record-type logic
     [fields computation]
@@ -36,7 +57,7 @@
                       (assert (procedure? computation))
                       (assert (logbit? 1 (procedure-arity-mask computation)))
                       (new
-                        (lambda (state) (assert (state? state))
+                        (lambda (state) (assert (logic-state? state))
                           (let ([result (computation state)])
                             (assert (stream? result))
                             result)))]
@@ -55,7 +76,7 @@
             (meta-cond
               [(fx= (debug-level) 3)
                 (assert (pair? x/state))
-                (assert (state? (cdr x/state)))
+                (assert (logic-state? (cdr x/state)))
                 (let ([logic (kleisli (car x/state))])
                   (assert (logic? logic))
                   ((logic-computation logic) (cdr x/state)))]
@@ -64,11 +85,11 @@
 
   (define run-logic
     (case-lambda
-      [(logic) (run-logic logic (make-state))]
+      [(logic) (run-logic logic (make-logic-state hash-map-empty))]
       [(logic state)
         (meta-cond [(zero? (optimize-level))
                       (unless (logic? logic) (assertion-violationf 'run-logic "expected (logic? logic) but got ~s" logic))
-                      (unless (state? state) (assertion-violationf 'run-logic "expected (state? state) but got ~s" state))])
+                      (unless (logic-state? state) (assertion-violationf 'run-logic "expected (logic-state? state) but got ~s" state))])
         (stream-map car ((logic-computation logic) state))]))
 
   (define (stream->logic stream)
@@ -118,7 +139,7 @@
               (for-each (lambda (v) (when (free-identifier=? v var) (syntax-violation 'fresh "expected unique identifiers but found duplicate" code v)))
                         vars)
               (loop (car vars) (cdr vars))))
-          #'(let ([var (make-var 'var)] [var* (make-var 'var*)] ...)
+          #'(let ([var (make-logic-variable 'var)] [var* (make-logic-variable 'var*)] ...)
               body body* ...))]))
 
   (define-syntax conde
@@ -154,11 +175,21 @@
       [(_ mx body body* ...)
         (logic-flat-map (lambda (x) (logic-do body body* ...)) mx)]))
 
+  (define (walk x state)
+    (meta-cond [(fx= (debug-level) 3) (assert (logic-state? state))])
+    (let loop ([x x])
+      (cond [(and (logic-variable? x) (hash-map-lookup x (logic-state-equalities state))) => (~~> (loop (cdr <>)))]
+            [else x])))
+
   (define (== x y)
     (make-logic
       (lambda (state)
-        (cond [(unify x y state) => (lambda (state) (stream (cons (void) state)))]
-              [else (stream)]))))
+        (let ([x (walk x state)]
+              [y (walk y state)])
+          (cond [(equal? x y) (stream (cons (void) state))]
+                [(logic-variable? x) (stream (cons (void) (make-logic-state (hash-map-insert x y (logic-state-equalities state)))))]
+                [(logic-variable? y) (stream (cons (void) (make-logic-state (hash-map-insert y x (logic-state-equalities state)))))]
+                [else (stream)])))))
 
   (define (observe x)
     (make-logic
@@ -171,4 +202,16 @@
       (lambda (state)
         (if (stream-null? ((logic-computation logic) state))
             (stream (cons (void) state))
-            (stream))))))
+            (stream)))))
+
+  (record-type-equal-procedure (record-type-descriptor logic-variable)
+    (lambda (a b #:e?) (eq? a b)))
+
+  (record-type-hash-procedure (record-type-descriptor logic-variable)
+    (lambda (r #:hash) (symbol-hash (logic-variable-identifier r))))
+
+  (record-writer (record-type-descriptor logic-variable)
+    (lambda (r textual-output-port wr)
+      (put-string textual-output-port "#[logic-variable ")
+      (wr (logic-variable-identifier r) textual-output-port)
+      (put-char textual-output-port #\]))))
