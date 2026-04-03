@@ -17,7 +17,7 @@
   (define (delayed-initialization-reducer message state)
     (if state
         (values #f message)
-        (values #t message)))
+        (values 'update message)))
 
   (define (null-watcher #:state) (void))
 
