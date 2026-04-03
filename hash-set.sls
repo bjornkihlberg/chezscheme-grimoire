@@ -286,11 +286,7 @@
     [else
       (record-writer (record-type-descriptor leaf)
         (lambda (r textual-output-port wr)
-          (put-char textual-output-port #\()
-          (wr (leaf-key r) textual-output-port)
-          (put-char textual-output-port #\space)
-          (wr (leaf-value r) textual-output-port)
-          (put-char textual-output-port #\))))
+          (wr (leaf-value r) textual-output-port)))
 
       (record-writer (record-type-descriptor branch)
         (lambda (r textual-output-port wr)
