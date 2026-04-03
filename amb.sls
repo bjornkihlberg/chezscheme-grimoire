@@ -39,7 +39,7 @@
     (call/cc
       (lambda (k-observe)
         (observer
-          (lambda args
+          (lambda (e)
             (call/1cc
               (lambda (k-backtrack)
                 (set-box! generation (add1 (unbox generation)))
@@ -48,11 +48,11 @@
                     (delay (begin (amb-backtrack-point amb-backtrack-point-0)
                                   (set-box! generation (sub1 (unbox generation)))
                                   (k-backtrack)))))
-                (apply k-observe args)))))
+                (k-observe (e))))))
         (backtrack!))))
 
   (define-syntax amb
     (syntax-rules ()
       [(_) (backtrack!)]
       [(_ x) x]
-      [(_ e+ ...) (call/amb<- (lambda (<-) (<- e+) ...))])))
+      [(_ e+ ...) (call/amb<- (lambda (<-) (<- (lambda () e+)) ...))])))
