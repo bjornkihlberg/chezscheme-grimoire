@@ -321,14 +321,4 @@
     (lambda (r #:hash) (hash-set-hash r)))
 
   (record-type-equal-procedure (record-type-descriptor hash-set)
-    (lambda (a b e?)
-      (and (e? (hash-set-size a) (hash-set-size b))
-        (let loop ([a (hash-set-content a)] [b (hash-set-content b)])
-          (cond [(eq? a b)]
-                [(and (leaf? a) (leaf? b)) (e? (leaf-value a) (leaf-value b))]
-                [else (and (branch? a) (branch? b)
-                        (e? (branch-size a) (branch-size b))
-                        (do ([i 0 (fx1+ i)] [x? #t
-                                                (and x? (loop (vector-ref (branch-items a) i)
-                                                              (vector-ref (branch-items b) i)))])
-                            ((or (not x?) (fx= i branch-factor)) x?)))]))))))
+    (lambda (a b e?) (= (hash-set-hash a) (hash-set-hash b)))))
