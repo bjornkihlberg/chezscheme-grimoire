@@ -176,3 +176,11 @@
       (assert (equal? (walk z state) 4))
       (assert (equal? (walk w state) w))
       (assert (= (length (state-delayed-goals state)) 0)))))
+
+(let ([x (make-var 'x)]
+      [y (make-var 'y)]
+      [state (make-state)])
+  (let*  ([state (unify x 7 state)]
+          [state (extend-delayed-goals (list x) (lambda (state) (unify y 3 state)) state)])
+      (assert (equal? (walk x state) 7))
+      (assert (equal? (dbg (walk y state)) 3))))

@@ -57,8 +57,11 @@
                   (assert (state? state))
                   (assert (procedure? delayed-goal))
                   (assert (logbit? 1 (procedure-arity-mask delayed-goal)))])
-    (make-state (state-substitutions state)
-                (cons (cons variables delayed-goal) (state-delayed-goals state))))
+    (let ([variables (walk variables state)])
+      (if (for-all var? variables)
+          (make-state (state-substitutions state)
+                      (cons (cons variables delayed-goal) (state-delayed-goals state)))
+          (delayed-goal state))))
 
   (export extend-substitutions)
   (define (extend-substitutions variable binding state)
