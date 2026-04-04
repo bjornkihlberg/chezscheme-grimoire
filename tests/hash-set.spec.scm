@@ -117,6 +117,27 @@
   (hash-set-for-all (hash-set) eq?)
   (assert #f))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-for-each))
+            (assert (equal? (condition-message e) "expected (hash-set? hs) but got ~s"))
+            (assert (equal? (condition-irritants e) '(10)))]
+          [else (raise e)])
+  (hash-set-for-each 10 eq?)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-for-each))
+            (assert (equal? (condition-message e) "expected (procedure? f) but got ~s"))
+            (assert (equal? (condition-irritants e) '(11)))]
+          [else (raise e)])
+  (hash-set-for-each (hash-set) 11)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-for-each))
+            (assert (equal? (condition-message e) "expected procedure arity 1 but got ~s"))
+            (assert (equal? (condition-irritants e) (list eq?)))]
+          [else (raise e)])
+  (hash-set-for-each (hash-set) eq?)
+  (assert #f))
+
 (assert (hash-set? (hash-set)))
 (assert (zero? (hash-set-size (hash-set))))
 (assert (string=? (format #f "~s" (hash-set)) "#[hash-set 0]"))
@@ -295,3 +316,10 @@
         (assert (hash-set-for-all hs number?))
         (assert (not (hash-set-exists hs string?)))
         (assert (not (hash-set-for-all hs flonum?)))))))
+
+(let ([xs '()])
+  (hash-set-for-each (hash-set 1 2 3)
+    (lambda (x)
+      (set! xs (cons x xs))))
+  (assert (= (length xs) 3))
+  (assert (= (length (filter (lambda (x) (memq x '(1 2 3))) xs)) 3)))

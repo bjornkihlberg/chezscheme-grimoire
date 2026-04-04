@@ -11,12 +11,22 @@
           hash-set-contains?
           hash-set-hash
           hash-set-filter
+          hash-set-for-each
           hash-set-for-all
           hash-set-exists
           hash-set-union)
 
   (import (chezscheme)
           (dbg))
+
+  (define (hash-set-for-each hs f)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (hash-set? hs) (assertion-violationf 'hash-set-for-each "expected (hash-set? hs) but got ~s" hs))
+                  (unless (procedure? f) (assertion-violationf 'hash-set-for-each "expected (procedure? f) but got ~s" f))
+                  (unless (logbit? 1 (procedure-arity-mask f)) (assertion-violationf 'hash-set-for-each "expected procedure arity 1 but got ~s" f))])
+    (let loop ([content (hash-set-content hs)])
+      (cond [(leaf? content) (f (leaf-value content))]
+            [(branch? content) (vector-for-each loop (branch-items content))])))
 
   (define (hash-set-for-all hs pred)
     (meta-cond [(zero? (optimize-level))
