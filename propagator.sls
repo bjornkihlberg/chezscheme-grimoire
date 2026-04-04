@@ -4,6 +4,8 @@
   (export (rename [make-cell cell])
           cell?
           cell-state
+          cell-identifier
+          cell-hash
           observe
           cell-message!
           cell-watch!
@@ -38,6 +40,7 @@
 
   (define-record-type cell
     [fields identifier
+            hash
             (mutable generation)
             (mutable state)
             (mutable watchers)
@@ -45,7 +48,7 @@
             on-message]
     [protocol (lambda (new)
                 (lambda (identifier state watchers on-watch on-message)
-                  (new identifier (current-amb-generation) state watchers on-watch on-message)))])
+                  (new identifier (symbol-hash (gensym)) (current-amb-generation) state watchers on-watch on-message)))])
 
   (define (register-cell-amb-rewind! cell)
     (let ([cell-generation-0 (cell-generation cell)]
@@ -98,4 +101,7 @@
       (wr (cell-identifier r) textual-output-port)
       (put-char textual-output-port #\space)
       (wr (cell-state r) textual-output-port)
-      (put-char textual-output-port #\]))))
+      (put-char textual-output-port #\])))
+
+  (record-type-hash-procedure (record-type-descriptor cell)
+    (lambda (r #:hash) (cell-hash r))))
