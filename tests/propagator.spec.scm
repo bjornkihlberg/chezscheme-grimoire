@@ -9,23 +9,11 @@
             (assert (message-condition? e))
             (assert (irritants-condition? e))
             (assert (string=? (condition-message e)
-                              "unknown response message: ~s"))
+                              "expected (message? response) but got ~s"))
             (assert (equal? (condition-irritants e)
                             '(hail)))]
           [else (raise e)])
   (let ([c (cell 'c #f '() (lambda (#:state #:watchers) (assert #f)) (lambda (#:message #:state) 'hail))])
-    (cell-message! c 44))
-  (assert #f))
-
-(guard (e [(and (who-condition? e) (eq? (condition-who e) 'cell-message!))
-            (assert (message-condition? e))
-            (assert (irritants-condition? e))
-            (assert (string=? (condition-message e)
-                              "unknown response message: ~s"))
-            (assert (equal? (condition-irritants e)
-                            '((greeting 44))))]
-          [else (raise e)])
-  (let ([c (cell 'c #f '() (lambda (#:state #:watchers) (assert #f)) (lambda (message #:state) `(greeting ,message)))])
     (cell-message! c 44))
   (assert #f))
 
@@ -58,11 +46,11 @@
             (assert (message-condition? e))
             (assert (irritants-condition? e))
             (assert (string=? (condition-message e)
-                              "cell is done, can't receive done message: ~s"))
+                              "cell is finalized, can't receive message ~s"))
             (assert (equal? (condition-irritants e)
-                            '((done 45))))]
+                            (list (message-finalize 45))))]
           [else (raise e)])
-  (let ([c (cell 'c #f 0 (lambda (#:state #:watchers) (void)) (lambda (message state) `(done ,message)))])
+  (let ([c (cell 'c #f 0 (lambda (#:state #:watchers) (void)) (lambda (message state) (message-finalize message)))])
     (cell-message! c 44)
     (assert (equal? (observe c) 44))
     (cell-message! c 45))
@@ -72,11 +60,11 @@
             (assert (message-condition? e))
             (assert (irritants-condition? e))
             (assert (string=? (condition-message e)
-                              "cell is done, can't receive update message: ~s"))
+                              "cell is finalized, can't receive message ~s"))
             (assert (equal? (condition-irritants e)
-                            '((update 44))))]
+                            (list (message-update 44))))]
           [else (raise e)])
-  (let ([c (cell 'c #f #f (lambda (#:state #:watchers) (assert #f)) (lambda (message state) `(update ,message)))])
+  (let ([c (cell 'c #f #f (lambda (#:state #:watchers) (assert #f)) (lambda (message state) (message-update message)))])
     (cell-message! c 44))
   (assert #f))
 
@@ -93,6 +81,12 @@
     (assert #f)))
 
 (assert (equal? (format "~s" (cell 'x 1337 #f (lambda (#:state #:watchers) (assert #f)) delayed-initialization-on-message)) "#[cell x 1337]"))
+
+(assert (not (= (equal-hash (cell 'c #f '() unification-on-watch delayed-initialization-on-message))
+                (equal-hash (cell 'c #f '() unification-on-watch delayed-initialization-on-message)))))
+
+(let ([c (cell 'c #f '() unification-on-watch delayed-initialization-on-message)])
+  (assert (= (equal-hash c) (equal-hash c))))
 
 (let ([c0 (cell 'c0 #f '() unification-on-watch delayed-initialization-on-message)]
       [c1 (cell 'c1 #f '() unification-on-watch delayed-initialization-on-message)])
