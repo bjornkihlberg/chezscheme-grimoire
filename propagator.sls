@@ -7,6 +7,7 @@
           observe
           cell-message!
           cell-watch!
+          cell-watcher
           delayed-initialization-reducer)
 
   (import (chezscheme)
@@ -49,27 +50,27 @@
   (define (observe x) (if (cell? x) (cell-state x) x))
 
   (define (cell-message! cell message)
-    (when (cell-watcher cell)
-      (let ([response ((cell-state-machine cell) message (cell-state cell))])
-        (case response
-          [no-change (void)]
-          [else
-            (meta-cond [(zero? (optimize-level)) (unless (and (list? response) (pair? response)) (assertion-violationf 'cell-message! "unknown response message from reducer: ~s" response))])
-            (record-case response
-              [done (state)
-                (register-cell-amb-rewind! cell)
-                (cell-state-set! cell state)
-                (let ([cw (cell-watcher cell)])
-                  (cell-watcher-set! cell #f)
-                  (cw state))]
-              [update (state)
-                (register-cell-amb-rewind! cell)
-                (cell-state-set! cell state)
-                ((cell-watcher cell) state)]
-              [else
-                (meta-cond
-                  [(zero? (optimize-level)) (assertion-violationf 'cell-message! "unknown response message from reducer: ~s" response)]
-                  [else (void)])])]))))
+    (let ([response ((cell-state-machine cell) message (cell-state cell))])
+      (case response
+        [no-change (void)]
+        [else
+          (meta-cond [(zero? (optimize-level)) (unless (and (list? response) (pair? response)) (assertion-violationf 'cell-message! "unknown response message from reducer: ~s" response))])
+          (record-case response
+            [done (state)
+              (register-cell-amb-rewind! cell)
+              (cell-state-set! cell state)
+              (let ([cw (cell-watcher cell)])
+                (cell-watcher-set! cell #f)
+                (cw state))]
+            [update (state)
+              (meta-cond [(zero? (optimize-level)) (unless (cell-watcher cell) (assertion-violationf 'cell-message! "cell is done, can't receive update messages: ~s" response))])
+              (register-cell-amb-rewind! cell)
+              (cell-state-set! cell state)
+              ((cell-watcher cell) state)]
+            [else
+              (meta-cond
+                [(zero? (optimize-level)) (assertion-violationf 'cell-message! "unknown response message from reducer: ~s" response)]
+                [else (void)])])])))
 
   (define (cell-watch! cell watcher)
     (define cw (cell-watcher cell))
