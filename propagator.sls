@@ -17,8 +17,8 @@
 
   (define (delayed-initialization-reducer message state)
     (if state
-        (values #f message)
-        (values 'update message)))
+        'no-change
+        `(update ,message)))
 
   (define (null-watcher #:state) (void))
 
@@ -50,19 +50,26 @@
 
   (define (cell-message! cell message)
     (when (cell-watcher cell)
-      (let-values ([(update? state) ((cell-state-machine cell) message (cell-state cell))])
-        (case update?
-          [done
-            (register-cell-amb-rewind! cell)
-            (cell-state-set! cell state)
-            (let ([cw (cell-watcher cell)])
-              (cell-watcher-set! cell #f)
-              (cw state))]
-          [update
-            (register-cell-amb-rewind! cell)
-            (cell-state-set! cell state)
-            ((cell-watcher cell) state)]
-          [else (assert (not update?))]))))
+      (let ([response ((cell-state-machine cell) message (cell-state cell))])
+        (case response
+          [no-change (void)]
+          [else
+            (meta-cond [(zero? (optimize-level)) (unless (and (list? response) (pair? response)) (assertion-violationf 'cell-message! "unknown response message from reducer: ~s" response))])
+            (record-case response
+              [done (state)
+                (register-cell-amb-rewind! cell)
+                (cell-state-set! cell state)
+                (let ([cw (cell-watcher cell)])
+                  (cell-watcher-set! cell #f)
+                  (cw state))]
+              [update (state)
+                (register-cell-amb-rewind! cell)
+                (cell-state-set! cell state)
+                ((cell-watcher cell) state)]
+              [else
+                (meta-cond
+                  [(zero? (optimize-level)) (assertion-violationf 'cell-message! "unknown response message from reducer: ~s" response)]
+                  [else (void)])])]))))
 
   (define (cell-watch! cell watcher)
     (define cw (cell-watcher cell))
