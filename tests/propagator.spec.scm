@@ -5,6 +5,30 @@
         (amb)
         (dbg))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'cell-message!))
+            (assert (message-condition? e))
+            (assert (irritants-condition? e))
+            (assert (string=? (condition-message e)
+                              "unknown response message from reducer: ~s"))
+            (assert (equal? (condition-irritants e)
+                            '(hail)))]
+          [else (raise e)])
+  (let ([c (cell 'c #f (lambda (message state) 'hail))])
+    (cell-message! c 44))
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'cell-message!))
+            (assert (message-condition? e))
+            (assert (irritants-condition? e))
+            (assert (string=? (condition-message e)
+                              "unknown response message from reducer: ~s"))
+            (assert (equal? (condition-irritants e)
+                            '((greeting 44))))]
+          [else (raise e)])
+  (let ([c (cell 'c #f (lambda (message state) `(greeting ,message)))])
+    (cell-message! c 44))
+  (assert #f))
+
 (assert (equal? (format "~s" (cell 'x 1337)) "#[cell x 1337]"))
 
 (let ([c0 (cell 'c0 #f delayed-initialization-reducer)]
@@ -30,7 +54,7 @@
 
 (assert (equal? (observe 5) 5))
 
-(let ([c (cell 'c #f (lambda (message state) (values 'done message)))])
+(let ([c (cell 'c #f (lambda (message state) `(done ,message)))])
   (cell-message! c 44)
   (assert (equal? (observe c) 44))
   (cell-message! c 45)
