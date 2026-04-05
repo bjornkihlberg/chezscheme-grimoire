@@ -4,9 +4,11 @@
   (export make-cell
           cell?
           cell-state
-          unbound?)
+          unbound?
+          in!)
 
   (import (chezscheme)
+          (hash-map)
           (hash-set)
           (only (amb)
             amb
@@ -39,7 +41,7 @@
                     (get-internal-count)
                     (current-amb-generation)
                     unbound
-                    (hash-set))))])
+                    (hash-map))))])
 
   (define (register-cell-amb-rewind! cell)
     (let ([cell-generation-0 (cell-generation cell)]
@@ -54,14 +56,35 @@
               (cell-state-set! cell cell-state-0)
               (cell-watchers-set! cell cell-watchers-0)))))))
 
+  (define (in! cell item . items)
+    (meta-cond [(zero? (optimize-level)) (unless (cell? cell) (assertion-violationf 'in! "expected (cell? cell) but got ~s" cell))])
+    (register-cell-amb-rewind! cell)
+    (let ([domain (cell-state cell)])
+      (if (unbound? domain)
+          (cell-state-set! cell (apply hash-set item items))
+          (begin
+            (meta-cond [(fx= (debug-level) 3)
+                          (assert (hash-set? domain))
+                          (assert (fxpositive? (hash-set-size domain)))])
+            todo))))
+
   (record-writer (record-type-descriptor cell)
     (lambda (r textual-output-port wr)
       (put-string textual-output-port "#[cell ")
       (wr (cell-identifier r) textual-output-port)
+      (put-char textual-output-port #\:)
+      (wr (cell-internal-identifier r) textual-output-port)
       (put-char textual-output-port #\space)
       (if (unbound? (cell-state r))
           (put-string textual-output-port "unbound")
-          (wr (cell-state r) textual-output-port))
+          (begin
+            (put-char textual-output-port #\{)
+            (hash-set-for-each
+              (cell-state r)
+              (lambda (item)
+                (put-char textual-output-port #\space)
+                (wr item textual-output-port)))
+            (put-string textual-output-port " }")))
       (put-char textual-output-port #\])))
 
   (record-type-hash-procedure (record-type-descriptor cell)
