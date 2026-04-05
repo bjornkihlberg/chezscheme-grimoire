@@ -72,3 +72,28 @@
   (assert (= (hash-set-size (cell-state c)) 2))
   (assert (hash-set-contains? (cell-state c) 4))
   (assert (hash-set-contains? (cell-state c) 5)))
+
+(let ([x (make-cell 'x)])
+  (cut!)
+  (unbound? (observe x)))
+
+(let ([xs (hash-set)] [x (make-cell 'x)])
+  (in! x "huey" "dewey" "louie")
+  (cut!)
+  (guard (e [(amb-condition? e) (assert (equal? (hash-set "knatte" "fnatte" "tjatte") xs))]
+            [else (raise e)])
+    (case (observe x)
+      ["huey"
+        (set! xs (hash-set-insert xs "knatte"))
+        (amb)
+        (assert #f)]
+      ["dewey"
+        (set! xs (hash-set-insert xs "fnatte"))
+        (amb)
+        (assert #f)]
+      ["louie"
+        (set! xs (hash-set-insert xs "tjatte"))
+        (amb)
+        (assert #f)]
+      [else (assert #f)])
+    (assert #f)))

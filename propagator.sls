@@ -4,6 +4,7 @@
   (export make-cell
           cell?
           cell-state
+          observe
           unbound?
           in!)
 
@@ -12,6 +13,7 @@
           (hash-set)
           (only (amb)
             amb
+            call/amb<-
             current-amb-generation
             on-backtrack!)
           (dbg))
@@ -74,6 +76,18 @@
                                     (assert (< 0 (hash-set-size new-domain) (hash-set-size domain)))
                                     (hash-set-for-each new-domain (lambda (item) (assert (member item items))))])
                       (cell-state-set! cell new-domain)]))))))
+
+  (define (observe cell)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (cell? cell) (assertion-violationf 'observe "expected (cell? cell) but got ~s" cell))])
+    (let ([domain (cell-state cell)])
+      (if (unbound? domain)
+          domain
+          (begin
+            (meta-cond [(fx= (debug-level) 3)
+                          (assert (hash-set? domain))
+                          (assert (fxpositive? (hash-set-size domain)))])
+            (call/amb<- (lambda (<-) (hash-set-for-each domain <-)))))))
 
   (record-writer (record-type-descriptor cell)
     (lambda (r textual-output-port wr)
