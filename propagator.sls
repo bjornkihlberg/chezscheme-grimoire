@@ -62,11 +62,18 @@
     (let ([domain (cell-state cell)])
       (if (unbound? domain)
           (cell-state-set! cell (apply hash-set item items))
-          (begin
+          (let ([items (cons item items)])
             (meta-cond [(fx= (debug-level) 3)
                           (assert (hash-set? domain))
                           (assert (fxpositive? (hash-set-size domain)))])
-            todo))))
+            (let ([new-domain (hash-set-filter domain (lambda (item) (member item items)))])
+              (cond [(zero? (hash-set-size new-domain)) (amb)]
+                    [(= (hash-set-size new-domain) (hash-set-size domain)) todo]
+                    [else
+                      (meta-cond [(fx= (debug-level) 3)
+                                    (assert (< 0 (hash-set-size new-domain) (hash-set-size domain)))
+                                    (hash-set-for-each new-domain (lambda (item) (assert (member item items))))])
+                      (cell-state-set! cell new-domain)]))))))
 
   (record-writer (record-type-descriptor cell)
     (lambda (r textual-output-port wr)
