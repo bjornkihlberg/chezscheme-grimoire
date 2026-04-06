@@ -26,3 +26,17 @@
   (let ([x (make-cell 'c)])
     (send-message! x 42)
     (assert (not (= (equal-hash c) (equal-hash x))))))
+
+(guard (e [(amb-condition? e) (void)]
+          [else (raise e)])
+  (let ([c (make-cell 'c)])
+    (send-message! c 13)
+    (assert (= (cell-state c) 13))
+    (send-message! c 12))
+  (assert #f))
+
+(let ([c (make-cell 'c)])
+  (send-message! c (amb 1 2 3))
+  (send-message! c (amb 2 3 4))
+  (unless (odd? (cell-state c)) (amb))
+  (assert (= (cell-state c) 3)))

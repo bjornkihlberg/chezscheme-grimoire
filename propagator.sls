@@ -90,7 +90,7 @@
     (meta-cond [(zero? (optimize-level)) (unless (cell? cell) (assertion-violationf 'send-message! "expected (cell? cell) but got ~s" cell))])
     (let ([response ((cell-inbox cell) (cell-state cell) message)])
       (cond [(eq? response no-change-response) (void)]
-            [(eq? response contradiction-response) todo]
+            [(eq? response contradiction-response) (amb)]
             [(not (cell-observers cell)) (assertion-violationf 'send-message! "expected no change or contradiction inbox response from finalized cell ~s but got ~s" cell response)]
             [(update-response? response) todo]
             [(finalization-response? response)
