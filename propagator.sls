@@ -4,7 +4,6 @@
   (export make-cell
           cell?
           cell-state
-          bound?
           unbound?
           send-message!
           no-change-response
@@ -23,7 +22,6 @@
   (define-syntax unbound (identifier-syntax '#:unbound))
 
   (define (unbound? x) (eq? x unbound))
-  (define (bound? x) (not (eq? x unbound)))
 
   (define internal-counter (box 0))
 
@@ -92,11 +90,14 @@
             [(not (cell-observers cell)) (assertion-violationf 'send-message! "expected no change or contradiction inbox response from finalized cell ~s but got ~s" cell response)]
             [(update-response? response)
               (register-cell-amb-rewind! cell)
-              (cell-state-set! cell (update-response-payload response))]
+              (cell-state-set! cell (update-response-payload response))
+              (for-each force (cell-observers cell))]
             [(finalization-response? response)
               (register-cell-amb-rewind! cell)
               (cell-state-set! cell (finalization-response-payload response))
-              (cell-observers-set! cell #f)]
+              (let ([observers (cell-observers cell)])
+                (cell-observers-set! cell #f)
+                (for-each force observers))]
             [else (assertion-violationf 'send-message! "unknown inbox response ~s from cell ~s" response cell)])))
 
   (define (add-observer! cell observer)
@@ -104,8 +105,15 @@
                   (unless (cell? cell) (assertion-violationf 'add-observer! "expected (cell? cell) but got ~s" cell))
                   (unless (procedure? observer) (assertion-violationf 'add-observer! "expected (procedure? observer) but got ~s" observer))
                   (unless (= (procedure-arity-mask observer) #b1) (assertion-violationf 'add-observer! "expected (= (procedure-arity-mask observer) #b10) but got ~a" (parameterize ([print-radix 2]) (format #f "~s" (procedure-arity-mask observer)))))])
-    (register-cell-amb-rewind! cell)
-    (cell-observers-set! cell (cons observer (cell-observers cell))))
+    (cond [(not (cell-observers cell))
+            (observer)]
+          [(unbound? (cell-state cell))
+            (register-cell-amb-rewind! cell)
+            (cell-observers-set! cell (cons observer (cell-observers cell)))]
+          [else
+            (register-cell-amb-rewind! cell)
+            (cell-observers-set! cell (cons observer (cell-observers cell)))
+            (for-each force (cell-observers cell))]))
 
   (record-writer (record-type-descriptor cell)
     (lambda (r textual-output-port wr)

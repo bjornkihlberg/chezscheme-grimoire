@@ -75,3 +75,61 @@
   (send-message! c (amb 2 3 4))
   (unless (even? (cell-state c)) (amb))
   (assert (= (cell-state c) 2)))
+
+(let ([x (make-cell 'x my-inbox)]
+      [y (make-cell 'y my-inbox)])
+  (send-message! x 'number)
+  (send-message! y 'number)
+  (add-observer! x (lambda () (when (number? (cell-state x)) (send-message! y (add1 (cell-state x))))))
+  (add-observer! y (lambda () (when (number? (cell-state y)) (send-message! x (sub1 (cell-state y))))))
+  (send-message! x 55)
+  (assert (= (cell-state x) 55))
+  (assert (= (cell-state y) 56)))
+
+(let ([x (make-cell 'x my-inbox)]
+      [y (make-cell 'y my-inbox)])
+  (add-observer! x (lambda () (send-message! y (cell-state x))))
+  (add-observer! y (lambda () (send-message! x (cell-state y))))
+  (send-message! x 'string)
+  (assert (symbol=? (cell-state x) 'string))
+  (assert (symbol=? (cell-state y) 'string)))
+
+(let ([x (make-cell 'x my-inbox)]
+      [y (make-cell 'y my-inbox)])
+  (send-message! x 98)
+  (add-observer! x (lambda () (when (number? (cell-state x)) (send-message! y (add1 (cell-state x))))))
+  (add-observer! y (lambda () (when (number? (cell-state y)) (send-message! x (sub1 (cell-state y))))))
+  (assert (= (cell-state x) 98))
+  (assert (= (cell-state y) 99)))
+
+(let ([x (make-cell 'x)]
+      [y (make-cell 'y)]
+      [z (make-cell 'y)])
+  (add-observer! x
+    (lambda ()
+      (cond [(fixnum? (cell-state y)) (send-message! z (fx+ (cell-state x) (cell-state y)))]
+            [(fixnum? (cell-state z)) (send-message! y (fx- (cell-state z) (cell-state x)))])))
+  (add-observer! y
+    (lambda ()
+      (cond [(fixnum? (cell-state x)) (send-message! z (fx+ (cell-state x) (cell-state y)))]
+            [(fixnum? (cell-state z)) (send-message! x (fx- (cell-state z) (cell-state y)))])))
+  (add-observer! z
+    (lambda ()
+      (cond [(fixnum? (cell-state x)) (send-message! y (fx- (cell-state z) (cell-state x)))]
+            [(fixnum? (cell-state y)) (send-message! x (fx- (cell-state z) (cell-state y)))])))
+  (assert (unbound? (cell-state x)))
+  (assert (unbound? (cell-state y)))
+  (assert (unbound? (cell-state z)))
+  (send-message! z 7)
+  (assert (unbound? (cell-state x)))
+  (assert (unbound? (cell-state y)))
+  (assert (= (cell-state z) 7))
+  (send-message! x (amb 3 9))
+  (when (= (cell-state x) 3)
+    (assert (= (cell-state x) 3))
+    (assert (= (cell-state y) 4))
+    (assert (= (cell-state z) 7))
+    (amb))
+  (assert (= (cell-state x) 9))
+  (assert (= (cell-state y) -2))
+  (assert (= (cell-state z) 7)))
