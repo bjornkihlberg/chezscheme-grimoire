@@ -92,7 +92,9 @@
       (cond [(eq? response no-change-response) (void)]
             [(eq? response contradiction-response) (amb)]
             [(not (cell-observers cell)) (assertion-violationf 'send-message! "expected no change or contradiction inbox response from finalized cell ~s but got ~s" cell response)]
-            [(update-response? response) todo]
+            [(update-response? response)
+              (register-cell-amb-rewind! cell)
+              (cell-state-set! cell (update-response-payload response))]
             [(finalization-response? response)
               (register-cell-amb-rewind! cell)
               (cell-state-set! cell (finalization-response-payload response))

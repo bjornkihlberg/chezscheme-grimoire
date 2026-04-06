@@ -40,3 +40,38 @@
   (send-message! c (amb 2 3 4))
   (unless (odd? (cell-state c)) (amb))
   (assert (= (cell-state c) 3)))
+
+(define (my-inbox state message)
+  (cond [(unbound? state)
+          (cond [(or (number? message) (string? message)) (make-finalization-response message)]
+                [(or (eq? message 'number) (eq? message 'string)) (make-update-response message)]
+                [else (assert #f)])]
+        [(number? state)
+          (cond [(number? message) (if (= state message) no-change-response contradiction-response)]
+                [(or (string? message) (eq? message 'string)) contradiction-response]
+                [(eq? message 'number) no-change-response]
+                [else (assert #f)])]
+        [(string? state)
+          (cond [(string? message) (if (string=? state message) no-change-response contradiction-response)]
+                [(or (number? message) (eq? message 'number)) contradiction-response]
+                [(eq? message 'string) no-change-response]
+                [else (assert #f)])]
+        [(eq? state 'number)
+          (cond [(number? message) (make-finalization-response message)]
+                [(string? message) contradiction-response]
+                [(eq? message 'number) no-change-response]
+                [(eq? message 'string) contradiction-response]
+                [else (assert #f)])]
+        [(eq? state 'string)
+          (cond [(string? message) (make-finalization-response message)]
+                [(number? message) contradiction-response]
+                [(eq? message 'number) contradiction-response]
+                [(eq? message 'string) no-change-response]
+                [else (assert #f)])]
+        [else (assert #f)]))
+
+(let ([c (make-cell 'c my-inbox)])
+  (send-message! c 'number)
+  (send-message! c (amb 2 3 4))
+  (unless (even? (cell-state c)) (amb))
+  (assert (= (cell-state c) 2)))
