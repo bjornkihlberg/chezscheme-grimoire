@@ -4,12 +4,16 @@
   (export make-cell
           cell?
           cell-state
-          observe
+          bound?
           unbound?
-          in!)
+          send-message!
+          no-change-response
+          contradiction-response
+          make-update-response
+          make-finalization-response
+          add-observer!)
 
   (import (chezscheme)
-          (hash-map)
           (hash-set)
           (only (amb)
             amb
@@ -21,6 +25,7 @@
   (define-syntax unbound (identifier-syntax '#:unbound))
 
   (define (unbound? x) (eq? x unbound))
+  (define (bound? x) (not (eq? x unbound)))
 
   (define internal-counter (box 0))
 
@@ -29,83 +34,87 @@
       (set-box! internal-counter (add1 internal-count))
       internal-count))
 
+  (define-syntax no-change-response (identifier-syntax '#:no-change-response))
+
+  (define-syntax contradiction-response (identifier-syntax '#:contradiction-response))
+
+  (define-record-type update-response
+    [fields payload])
+
+  (define-record-type finalization-response
+    [fields payload])
+
+  (define (unification-inbox state message)
+    (cond [(unbound? state) (make-finalization-response message)]
+          [(equal? state message) no-change-response]
+          [else contradiction-response]))
+
   (define-record-type cell
     [fields identifier
             internal-identifier
+            inbox
             (mutable generation)
             (mutable state)
-            (mutable watchers)]
+            (mutable observers)]
     [protocol (lambda (new)
-                (lambda (identifier)
-                  (meta-cond [(zero? (optimize-level)) (assert (symbol? identifier))])
-                  (new
-                    identifier
-                    (get-internal-count)
-                    (current-amb-generation)
-                    unbound
-                    (hash-map))))])
+                (rec make
+                  (case-lambda
+                    [(identifier) (make identifier unification-inbox)]
+                    [(identifier inbox)
+                      (meta-cond [(zero? (optimize-level))
+                                    (unless (symbol? identifier) (assertion-violationf 'make-cell "expected (symbol? identifier) but got ~s" identifier))
+                                    (unless (procedure? inbox) (assertion-violationf 'make-cell "expected (procedure? inbox) but got ~s" inbox))
+                                    (unless (= (procedure-arity-mask inbox) #b100) (assertion-violationf 'make-cell "expected (= (procedure-arity-mask inbox) #b100) but got ~a" (parameterize ([print-radix 2]) (format #f "~s" (procedure-arity-mask inbox)))))])
+                      (new
+                        identifier
+                        (get-internal-count)
+                        inbox
+                        (current-amb-generation)
+                        unbound
+                        '())])))])
 
   (define (register-cell-amb-rewind! cell)
     (let ([cell-generation-0 (cell-generation cell)]
           [amb-generation-0  (current-amb-generation)])
       (when (< cell-generation-0 amb-generation-0)
         (let ([cell-state-0 (cell-state cell)]
-              [cell-watchers-0 (cell-watchers cell)])
+              [cell-observers-0 (cell-observers cell)])
           (cell-generation-set! cell amb-generation-0)
           (on-backtrack!
             (lambda ()
               (cell-generation-set! cell cell-generation-0)
               (cell-state-set! cell cell-state-0)
-              (cell-watchers-set! cell cell-watchers-0)))))))
+              (cell-observers-set! cell cell-observers-0)))))))
 
-  (define (in! cell item . items)
-    (meta-cond [(zero? (optimize-level)) (unless (cell? cell) (assertion-violationf 'in! "expected (cell? cell) but got ~s" cell))])
-    (register-cell-amb-rewind! cell)
-    (let ([domain (cell-state cell)])
-      (if (unbound? domain)
-          (cell-state-set! cell (apply hash-set item items))
-          (let ([items (cons item items)])
-            (meta-cond [(fx= (debug-level) 3)
-                          (assert (hash-set? domain))
-                          (assert (fxpositive? (hash-set-size domain)))])
-            (let ([new-domain (hash-set-filter domain (lambda (item) (member item items)))])
-              (cond [(zero? (hash-set-size new-domain)) (amb)]
-                    [(= (hash-set-size new-domain) (hash-set-size domain)) todo]
-                    [else
-                      (meta-cond [(fx= (debug-level) 3)
-                                    (assert (< 0 (hash-set-size new-domain) (hash-set-size domain)))
-                                    (hash-set-for-each new-domain (lambda (item) (assert (member item items))))])
-                      (cell-state-set! cell new-domain)]))))))
+  (define (send-message! cell message)
+    (meta-cond [(zero? (optimize-level)) (unless (cell? cell) (assertion-violationf 'send-message! "expected (cell? cell) but got ~s" cell))])
+    (let ([response ((cell-inbox cell) (cell-state cell) message)])
+      (cond [(eq? response no-change-response) (void)]
+            [(eq? response contradiction-response) todo]
+            [(not (cell-observers cell)) (assertion-violationf 'send-message! "expected no change or contradiction inbox response from finalized cell ~s but got ~s" cell response)]
+            [(update-response? response) todo]
+            [(finalization-response? response)
+              (register-cell-amb-rewind! cell)
+              (cell-state-set! cell (finalization-response-payload response))
+              (cell-observers-set! cell #f)]
+            [else (assertion-violationf 'send-message! "unknown inbox response ~s from cell ~s" response cell)])))
 
-  (define (observe cell)
+  (define (add-observer! cell observer)
     (meta-cond [(zero? (optimize-level))
-                  (unless (cell? cell) (assertion-violationf 'observe "expected (cell? cell) but got ~s" cell))])
-    (let ([domain (cell-state cell)])
-      (if (unbound? domain)
-          domain
-          (begin
-            (meta-cond [(fx= (debug-level) 3)
-                          (assert (hash-set? domain))
-                          (assert (fxpositive? (hash-set-size domain)))])
-            (call/amb<- (lambda (<-) (hash-set-for-each domain <-)))))))
+                  (unless (cell? cell) (assertion-violationf 'add-observer! "expected (cell? cell) but got ~s" cell))
+                  (unless (procedure? observer) (assertion-violationf 'add-observer! "expected (procedure? observer) but got ~s" observer))
+                  (unless (= (procedure-arity-mask observer) #b1) (assertion-violationf 'add-observer! "expected (= (procedure-arity-mask observer) #b10) but got ~a" (parameterize ([print-radix 2]) (format #f "~s" (procedure-arity-mask observer)))))])
+    (register-cell-amb-rewind! cell)
+    (cell-observers-set! cell (cons observer (cell-observers cell))))
 
   (record-writer (record-type-descriptor cell)
     (lambda (r textual-output-port wr)
       (put-string textual-output-port "#[cell ")
       (wr (cell-identifier r) textual-output-port)
-      (put-char textual-output-port #\:)
+      (put-string textual-output-port " #")
       (wr (cell-internal-identifier r) textual-output-port)
       (put-char textual-output-port #\space)
-      (if (unbound? (cell-state r))
-          (put-string textual-output-port "unbound")
-          (begin
-            (put-char textual-output-port #\{)
-            (hash-set-for-each
-              (cell-state r)
-              (lambda (item)
-                (put-char textual-output-port #\space)
-                (wr item textual-output-port)))
-            (put-string textual-output-port " }")))
+      (wr (cell-state r) textual-output-port)
       (put-char textual-output-port #\])))
 
   (record-type-hash-procedure (record-type-descriptor cell)
