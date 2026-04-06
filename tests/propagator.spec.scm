@@ -5,9 +5,58 @@
         (amb)
         (dbg))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'add-observer!))
+            (assert (equal? (condition-message e) "expected (cell? cell) but got ~s"))
+            (assert (equal? (condition-irritants e) '("hello")))]
+          [else (raise e)])
+  (add-observer! "hello" 42)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'add-observer!))
+            (assert (equal? (condition-message e) "expected (procedure? observer) but got ~s"))
+            (assert (equal? (condition-irritants e) '(42)))]
+          [else (raise e)])
+  (add-observer! (make-cell 'c) 42)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'add-observer!))
+            (assert (equal? (condition-message e) "expected (= (procedure-arity-mask observer) #b1) but got ~a"))
+            (assert (equal? (condition-irritants e) '("#b100")))]
+          [else (raise e)])
+  (add-observer! (make-cell 'c) eq?)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'make-cell))
+            (assert (equal? (condition-message e) "expected (symbol? identifier) but got ~s"))
+            (assert (equal? (condition-irritants e) '("c")))]
+          [else (raise e)])
+  (make-cell "c" eq?)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'make-cell))
+            (assert (equal? (condition-message e) "expected (procedure? inbox) but got ~s"))
+            (assert (equal? (condition-irritants e) '(55)))]
+          [else (raise e)])
+  (make-cell 'c 55)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'make-cell))
+            (assert (equal? (condition-message e) "expected (= (procedure-arity-mask inbox) #b100) but got ~a"))
+            (assert (equal? (condition-irritants e) '("#b10")))]
+          [else (raise e)])
+  (make-cell 'c add1)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'send-message!))
+            (assert (equal? (condition-message e) "expected (cell? cell) but got ~s"))
+            (assert (equal? (condition-irritants e) '(c)))]
+          [else (raise e)])
+  (send-message! 'c add1)
+  (assert #f))
+
 (assert (unbound? (cell-state (make-cell 'c))))
 (assert (string=? (format #f "~s" (make-cell 'c))
-                  "#[cell c #1 #:unbound]"))
+                  "#[cell c #3 #:unbound]"))
 
 (cut!)
 
@@ -17,11 +66,11 @@
   (send-message! c 42)
   (assert (= (cell-state c) 42))
   (assert (string=? (format #f "~s" c)
-                    "#[cell c #2 42]"))
+                    "#[cell c #4 42]"))
   (send-message! c 42)
   (assert (= (cell-state c) 42))
   (assert (string=? (format #f "~s" c)
-                    "#[cell c #2 42]"))
+                    "#[cell c #4 42]"))
   (let ([x (make-cell 'c)])
     (send-message! x 42)
     (assert (not (= (equal-hash c) (equal-hash x))))))
@@ -74,6 +123,25 @@
   (send-message! c (amb 2 3 4))
   (unless (even? (cell-state c)) (amb))
   (assert (= (cell-state c) 2)))
+
+(let*  ([r (make-update-response 3)]
+        [c (make-cell 'c (lambda (state message) (if (unbound? state) (make-finalization-response message) r)))])
+  (guard (e [(and (who-condition? e) (eq? (condition-who e) 'send-message!))
+              (assert (equal? (condition-message e) "expected no-change or contradiction inbox response from finalized cell ~s but got ~s"))
+              (assert (equal? (condition-irritants e) (list c r)))]
+            [else (raise e)])
+    (send-message! c 5)
+    (assert (= (cell-state c) 5))
+    (send-message! c 4)
+    (assert #f)))
+
+(let ([c (make-cell 'c (lambda (#:state #:message) 'hello))])
+  (guard (e [(and (who-condition? e) (eq? (condition-who e) 'send-message!))
+              (assert (equal? (condition-message e) "unknown inbox response ~s from cell ~s"))
+              (assert (equal? (condition-irritants e) (list 'hello c)))]
+            [else (raise e)])
+    (send-message! c 5)
+    (assert #f)))
 
 (let ([x (make-cell 'x my-inbox)]
       [y (make-cell 'y my-inbox)])
