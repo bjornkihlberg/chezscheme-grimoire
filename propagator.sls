@@ -14,10 +14,8 @@
           add-observer!)
 
   (import (chezscheme)
-          (hash-set)
           (only (amb)
             amb
-            call/amb<-
             current-amb-generation
             on-backtrack!)
           (dbg))
