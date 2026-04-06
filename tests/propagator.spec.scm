@@ -1,7 +1,6 @@
 #!chezscheme
 
 (import (chezscheme)
-        (hash-set)
         (propagator)
         (amb)
         (dbg))
@@ -133,3 +132,36 @@
   (assert (= (cell-state x) 9))
   (assert (= (cell-state y) -2))
   (assert (= (cell-state z) 7)))
+
+(let ()
+  (define (equal x y)
+    (cond [(and (cell? x) (cell? y))
+            (add-observer! x (lambda () (equal (cell-state x) y)))
+            (add-observer! y (lambda () (equal (cell-state y) x)))]
+          [(cell? x) (send-message! x y)]
+          [(cell? y) (send-message! y x)]
+          [else (unless (equal? x y) (amb))]))
+  (define (parent-of x y)
+    ((amb
+      (lambda () (equal x 'A) ((amb (lambda () (equal y 'B)) (lambda () (equal y 'C)) (lambda () (equal y 'D)))))
+      (lambda () (equal x 'E) ((amb (lambda () (equal y 'B)) (lambda () (equal y 'C)) (lambda () (equal y 'D)))))
+      (lambda () (equal x 'D) ((amb (lambda () (equal y 'F)) (lambda () (equal y 'G)))))
+      (lambda () (equal x 'H) ((amb (lambda () (equal y 'F)) (lambda () (equal y 'G))))))))
+  (define (ancestor-of x y)
+    ((amb
+      (lambda () (parent-of x y))
+      (lambda ()
+        (let ([p (make-cell 'p)])
+          (parent-of x p)
+          (ancestor-of p y))))))
+  (let ([x (make-cell 'x)]
+        [xs '()])
+    (cut!)
+    (guard (e [(amb-condition? e) (void)]
+              [else (raise e)])
+      (ancestor-of 'A x)
+      (set! xs (cons (cell-state x) xs))
+      (amb)
+      (assert #f))
+    (for-each (lambda (x) (assert (memq x xs)))
+              '(B C D F G))))

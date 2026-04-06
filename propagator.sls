@@ -113,7 +113,7 @@
           [else
             (register-cell-amb-rewind! cell)
             (cell-observers-set! cell (cons observer (cell-observers cell)))
-            (for-each force (cell-observers cell))]))
+            (observer)]))
 
   (record-writer (record-type-descriptor cell)
     (lambda (r textual-output-port wr)
