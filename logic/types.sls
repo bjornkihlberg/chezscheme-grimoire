@@ -3,29 +3,112 @@
 (library (logic types)
   (export unbound-type?
           type-reducer
+          type-variable?
           make-type-variable)
 
   (import (chezscheme)
-          (propagator)
           (hash-set)
-          (amb)
+          (propagator)
+          (only (utilities) ~~> vector-fold-left)
           (dbg))
 
   (define-syntax unbound-type (identifier-syntax '#:unbound-type))
 
   (define (unbound-type? x) (eq? x unbound-type))
 
-  (define make-type-variable
-    (case-lambda
-      [() (make-type-variable (gensym "t"))]
-      [(identifier)
-        (meta-cond [(zero? (optimize-level))
-                      (unless (symbol? identifier)
-                        (assertion-violationf
-                          'make-type-variable
-                          "expected (symbol? identifier) but got ~s"
-                          identifier))])
-        (make-cell identifier type-reducer unbound-type)]))
+  (define-record-type type-variable
+    [parent cell]
+    [protocol (lambda (new)
+                (rec make
+                  (case-lambda
+                    [() (make (gensym "t"))]
+                    [(identifier)
+                      (meta-cond [(zero? (optimize-level))
+                                    (unless (symbol? identifier)
+                                      (assertion-violationf
+                                        'make-type-variable
+                                        "expected (symbol? identifier) but got ~s"
+                                        identifier))])
+                      ((new identifier type-reducer unbound-type))])))])
 
   (define (type-reducer #:state #:message)
-    todo))
+    todo)
+
+  (export type?
+          type-upper-ungroundedness
+          type-lower-ungroundedness)
+
+  (define-record-type type
+    [fields hash upper-ungroundedness lower-ungroundedness])
+
+  (export nominal-type?
+          make-nominal-type
+          nominal-type-identifier
+          nominal-type-upper-parameters
+          nominal-type-lower-parameters
+          nominal-type-upper-rest-parameter
+          nominal-type-lower-rest-parameter)
+
+  (define-record-type nominal-type
+    [parent type]
+    [fields identifier
+            upper-parameters
+            lower-parameters
+            upper-rest-parameter
+            lower-rest-parameter]
+    [protocol (lambda (new)
+                (rec make
+                  (case-lambda
+                    [(identifier) (make identifier '#() '#())]
+                    [(identifier upper-parameters lower-parameters) (make identifier upper-parameters lower-parameters #f #f)]
+                    [(identifier upper-parameters lower-parameters upper-rest-parameter lower-rest-parameter)
+                      (meta-cond [(fx= (debug-level) 3)
+                                    (assert (symbol? identifier))
+                                    (assert (vector? upper-parameters))
+                                    (vector-for-each (~~> (assert (or (type-variable? <>) (type? <>)))) upper-parameters)
+                                    (assert (vector? lower-parameters))
+                                    (vector-for-each (~~> (assert (or (type-variable? <>) (type? <>)))) lower-parameters)
+                                    (assert (or (not upper-rest-parameter) (type-variable? upper-rest-parameter) (type? upper-rest-parameter)))
+                                    (assert (or (not lower-rest-parameter) (type-variable? lower-rest-parameter) (type? lower-rest-parameter)))])
+                      ((new (equal-hash (vector identifier upper-parameters lower-parameters upper-rest-parameter lower-rest-parameter))
+                              (vector-fold-left
+                                (lambda (acc upper-parameter)
+                                  (if (type-variable? upper-parameter)
+                                      (if (member upper-parameter acc) acc (cons upper-parameter acc))
+                                      (fold-left
+                                        (lambda (acc t)
+                                          (meta-cond [(fx= (debug-level) 3) (assert (type-variable? t))])
+                                          (if (member t acc) acc (cons t acc)))
+                                        acc
+                                        (type-upper-ungroundedness upper-parameter))))
+                                (cond [(not upper-rest-parameter) '()]
+                                      [(type-variable? upper-rest-parameter) (list upper-rest-parameter)]
+                                      [else (meta-cond [(fx= (debug-level) 3) (assert (type? upper-rest-parameter))])
+                                            (type-upper-ungroundedness upper-rest-parameter)])
+                                upper-parameters)
+                              (vector-fold-left
+                                (lambda (acc lower-parameter)
+                                  (if (type-variable? lower-parameter)
+                                      (if (member lower-parameter acc) acc (cons lower-parameter acc))
+                                      (fold-left
+                                        (lambda (acc t)
+                                          (meta-cond [(fx= (debug-level) 3) (assert (type-variable? t))])
+                                          (if (member t acc) acc (cons t acc)))
+                                        acc
+                                        (type-lower-ungroundedness lower-parameter))))
+                                (cond [(not lower-rest-parameter) '()]
+                                      [(type-variable? lower-rest-parameter) (list lower-rest-parameter)]
+                                      [else (meta-cond [(fx= (debug-level) 3) (assert (type? lower-rest-parameter))])
+                                            (type-lower-ungroundedness lower-rest-parameter)])
+                                lower-parameters))
+                          identifier
+                          upper-parameters
+                          lower-parameters
+                          upper-rest-parameter
+                          lower-rest-parameter)])))])
+
+  (record-type-hash-procedure (record-type-descriptor type)
+    (lambda (r #:hash) (type-hash r)))
+
+  (record-type-equal-procedure (record-type-descriptor type)
+    (lambda (a b #:e?) (= (equal-hash a) (equal-hash b)))))
