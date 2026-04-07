@@ -1,7 +1,8 @@
 #!chezscheme
 
 (library (propagator)
-  (export make-cell
+  (export cell
+          make-cell
           cell?
           cell-state
           unbound?
