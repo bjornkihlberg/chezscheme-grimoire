@@ -7,6 +7,7 @@
           make-type-variable)
 
   (import (chezscheme)
+          (stream)
           (hash-set)
           (propagator)
           (only (utilities) ~~> vector-fold-left)
@@ -40,6 +41,20 @@
 
   (define-record-type type
     [fields hash upper-ungroundedness lower-ungroundedness])
+
+  (export top-type?
+          make-top-type)
+
+  (define-record-type top-type
+    [parent type]
+    [protocol (lambda (new) (lambda () ((new (symbol-hash '#:top-type) '() '()))))])
+
+  (export bottom-type?
+          make-bottom-type)
+
+  (define-record-type bottom-type
+    [parent type]
+    [protocol (lambda (new) (lambda () ((new (symbol-hash '#:bottom-type) '() '()))))])
 
   (export nominal-type?
           make-nominal-type
@@ -106,6 +121,34 @@
                           lower-parameters
                           upper-rest-parameter
                           lower-rest-parameter)])))])
+
+  (export for-all-type?
+          make-for-all-type
+          for-all-type-constructor)
+
+  (define for-all-type-temp-identifiers
+    (let loop ([i 0])
+      (stream-cons* (gensym (format #f "t:~s" i))
+                    (loop (fx1+ i)))))
+
+  (define-record-type for-all-type
+    [parent type]
+    [fields constructor]
+    [protocol (lambda (new)
+                (lambda (constructor)
+                  (meta-cond [(fx= (debug-level) 3)
+                                    (assert (procedure? constructor))
+                                    (assert (fxnonnegative? (procedure-arity-mask constructor)))
+                                    (assert (fx= 1 (fxbit-count (procedure-arity-mask constructor))))])
+                  (let*  ([arity (fxfirst-bit-set (procedure-arity-mask constructor))]
+                          [args (stream->list (stream-take arity (stream-map make-nominal-type for-all-type-temp-identifiers)))]
+                          [type (apply constructor args)])
+                    (meta-cond [(fx= (debug-level) 3) (assert (or (type-variable? type) (type? type)))])
+                    ((new
+                      (equal-hash type)
+                      (if (type-variable? type) (list type) (type-upper-ungroundedness type))
+                      (if (type-variable? type) '() (type-lower-ungroundedness type)))
+                      constructor))))])
 
   (record-type-hash-procedure (record-type-descriptor type)
     (lambda (r #:hash) (type-hash r)))

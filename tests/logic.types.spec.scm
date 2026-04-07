@@ -44,4 +44,36 @@
   (assert (equal? (type-upper-ungroundedness (make-nominal-type 'x (vector t u t) (vector (make-nominal-type 'b)) u t))
                   (list t u)))
   (assert (equal? (type-lower-ungroundedness (make-nominal-type 'x (vector t u t) (vector (make-nominal-type 'b)) u t))
-                  (list t))))
+                  (list t)))
+  (assert (=  (equal-hash (type-upper-ungroundedness (make-nominal-type 'x (vector t u t) (vector u) u t)))
+              (equal-hash (type-upper-ungroundedness (make-nominal-type 'x (vector t u t) (vector u) u t)))))
+  (assert (not (= (equal-hash (type-upper-ungroundedness (make-nominal-type 'x (vector t u t) (vector u) t u)))
+                  (equal-hash (type-upper-ungroundedness (make-nominal-type 'x (vector t u t) (vector u) u t)))))))
+
+(let ([t (make-for-all-type (lambda (x) (make-nominal-type 'x)))])
+  (assert (for-all-type? t)))
+
+(let ([t (make-for-all-type (lambda (x) x))])
+  (assert (for-all-type? t))
+  (assert (equal? (type-upper-ungroundedness t) '()))
+  (assert (equal? (type-lower-ungroundedness t) '())))
+
+(assert (=  (equal-hash (make-for-all-type (lambda (x) x)))
+            (equal-hash (make-for-all-type (lambda (y) y)))))
+
+(assert (=  (equal-hash (make-for-all-type (lambda (x y) x)))
+            (equal-hash (make-for-all-type (lambda (y x) y)))))
+
+(assert (not (= (equal-hash (make-for-all-type (lambda (x y) x)))
+                (equal-hash (make-for-all-type (lambda (x y) y))))))
+
+(let ([t (make-type-variable 't)])
+  (let ([u (make-for-all-type (lambda (x) t))])
+    (assert (equal? (type-upper-ungroundedness u) (list t)))
+    (assert (equal? (type-lower-ungroundedness u) '())))
+  (let ([u (make-for-all-type (lambda (x) (make-nominal-type 'u (vector t) (vector x))))])
+    (assert (equal? (type-upper-ungroundedness u) (list t)))
+    (assert (equal? (type-lower-ungroundedness u) '())))
+  (let ([u (make-for-all-type (lambda (x) (make-nominal-type 'u (vector x) (vector t))))])
+    (assert (equal? (type-upper-ungroundedness u) '()))
+    (assert (equal? (type-lower-ungroundedness u) (list t)))))
