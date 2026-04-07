@@ -56,7 +56,8 @@
                 (rec make
                   (case-lambda
                     [(identifier) (make identifier unification-inbox)]
-                    [(identifier inbox)
+                    [(identifier inbox) (make identifier inbox unbound)]
+                    [(identifier inbox initial-state)
                       (meta-cond [(zero? (optimize-level))
                                     (unless (symbol? identifier) (assertion-violationf 'make-cell "expected (symbol? identifier) but got ~s" identifier))
                                     (unless (procedure? inbox) (assertion-violationf 'make-cell "expected (procedure? inbox) but got ~s" inbox))
@@ -66,7 +67,7 @@
                         (get-internal-count)
                         inbox
                         (current-amb-generation)
-                        unbound
+                        initial-state
                         '())])))])
 
   (define (register-cell-amb-rewind! cell)
