@@ -48,18 +48,34 @@
   (define (lower-ungroundedness type)
     (if (type-variable? type) '() (type-lower-ungroundedness type)))
 
-  (export top-type?
-          make-top-type)
+  (export intersection-of?
+          make-intersection-of
+          intersection-of-types)
 
-  (define-record-type top-type
+  (define-record-type intersection-of
     [parent type]
-    [protocol (lambda (new) (lambda () ((new (symbol-hash '#:top-type) '() '()))))])
+    [fields types]
+    [protocol (lambda (new)
+                (lambda (types)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (hash-set? types))
+                                (hash-set-for-each types (~~> (assert (or (type-variable? <>) (type? <>)))))])
+                  (let loop ([upper-ug '()] [lower-ug '()] [ts (hash-set->list types)])
+                    (if (null? ts)
+                        ((new
+                          (equal-hash types)
+                          upper-ug
+                          lower-ug)
+                          types)
+                        (loop (append (upper-ungroundedness (car ts)) upper-ug)
+                              (append (lower-ungroundedness (car ts)) lower-ug)
+                              (cdr ts))))))])
 
-  (export one-of?
-          make-one-of
-          one-of-types)
+  (export union-of?
+          make-union-of
+          union-of-types)
 
-  (define-record-type one-of
+  (define-record-type union-of
     [parent type]
     [fields types]
     [protocol (lambda (new)

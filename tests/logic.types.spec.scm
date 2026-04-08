@@ -85,17 +85,32 @@
     (assert (equal? (type-upper-ungroundedness u) '()))
     (assert (equal? (type-lower-ungroundedness u) (list t)))))
 
-(assert (equal? (make-one-of (hash-set))
-                (make-one-of (hash-set))))
+(assert (equal? (make-union-of (hash-set))
+                (make-union-of (hash-set))))
 
-(assert (equal? (make-one-of (hash-set (make-nominal-type 't)))
-                (make-one-of (hash-set (make-nominal-type 't)))))
+(assert (equal? (make-union-of (hash-set (make-nominal-type 't)))
+                (make-union-of (hash-set (make-nominal-type 't)))))
 
-(assert (equal? (make-one-of (hash-set (make-nominal-type 't) (make-nominal-type 't)))
-                (make-one-of (hash-set (make-nominal-type 't)))))
+(assert (equal? (make-union-of (hash-set (make-nominal-type 't) (make-nominal-type 't)))
+                (make-union-of (hash-set (make-nominal-type 't)))))
 
-(assert (equal? (make-one-of (hash-set (make-nominal-type 't) (make-nominal-type 'u)))
-                (make-one-of (hash-set (make-nominal-type 'u) (make-nominal-type 't)))))
+(assert (equal? (make-union-of (hash-set (make-nominal-type 't) (make-nominal-type 'u)))
+                (make-union-of (hash-set (make-nominal-type 'u) (make-nominal-type 't)))))
 
-(let ([ut (make-one-of (hash-set))])
-  (assert (one-of? ut)))
+(let ([ut (make-intersection-of (hash-set))])
+  (assert (intersection-of? ut)))
+
+(assert (equal? (make-intersection-of (hash-set))
+                (make-intersection-of (hash-set))))
+
+(assert (equal? (make-intersection-of (hash-set (make-nominal-type 't)))
+                (make-intersection-of (hash-set (make-nominal-type 't)))))
+
+(assert (equal? (make-intersection-of (hash-set (make-nominal-type 't) (make-nominal-type 't)))
+                (make-intersection-of (hash-set (make-nominal-type 't)))))
+
+(assert (equal? (make-intersection-of (hash-set (make-nominal-type 't) (make-nominal-type 'u)))
+                (make-intersection-of (hash-set (make-nominal-type 'u) (make-nominal-type 't)))))
+
+(let ([ut (make-intersection-of (hash-set))])
+  (assert (intersection-of? ut)))
