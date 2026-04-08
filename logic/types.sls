@@ -36,11 +36,17 @@
     todo)
 
   (export type?
-          type-upper-ungroundedness
-          type-lower-ungroundedness)
+          (rename [upper-ungroundedness type-upper-ungroundedness]
+                  [lower-ungroundedness type-lower-ungroundedness]))
 
   (define-record-type type
     [fields hash upper-ungroundedness lower-ungroundedness])
+
+  (define (upper-ungroundedness type)
+    (if (type-variable? type) (list type) (type-upper-ungroundedness type)))
+
+  (define (lower-ungroundedness type)
+    (if (type-variable? type) '() (type-lower-ungroundedness type)))
 
   (export top-type?
           make-top-type)
@@ -86,36 +92,36 @@
                                     (assert (or (not upper-rest-parameter) (type-variable? upper-rest-parameter) (type? upper-rest-parameter)))
                                     (assert (or (not lower-rest-parameter) (type-variable? lower-rest-parameter) (type? lower-rest-parameter)))])
                       ((new (equal-hash (vector identifier upper-parameters lower-parameters upper-rest-parameter lower-rest-parameter))
-                              (vector-fold-left
-                                (lambda (acc upper-parameter)
-                                  (if (type-variable? upper-parameter)
-                                      (if (member upper-parameter acc) acc (cons upper-parameter acc))
-                                      (fold-left
-                                        (lambda (acc t)
-                                          (meta-cond [(fx= (debug-level) 3) (assert (type-variable? t))])
-                                          (if (member t acc) acc (cons t acc)))
-                                        acc
-                                        (type-upper-ungroundedness upper-parameter))))
-                                (cond [(not upper-rest-parameter) '()]
-                                      [(type-variable? upper-rest-parameter) (list upper-rest-parameter)]
-                                      [else (meta-cond [(fx= (debug-level) 3) (assert (type? upper-rest-parameter))])
-                                            (type-upper-ungroundedness upper-rest-parameter)])
-                                upper-parameters)
-                              (vector-fold-left
-                                (lambda (acc lower-parameter)
-                                  (if (type-variable? lower-parameter)
-                                      (if (member lower-parameter acc) acc (cons lower-parameter acc))
-                                      (fold-left
-                                        (lambda (acc t)
-                                          (meta-cond [(fx= (debug-level) 3) (assert (type-variable? t))])
-                                          (if (member t acc) acc (cons t acc)))
-                                        acc
-                                        (type-lower-ungroundedness lower-parameter))))
-                                (cond [(not lower-rest-parameter) '()]
-                                      [(type-variable? lower-rest-parameter) (list lower-rest-parameter)]
-                                      [else (meta-cond [(fx= (debug-level) 3) (assert (type? lower-rest-parameter))])
-                                            (type-lower-ungroundedness lower-rest-parameter)])
-                                lower-parameters))
+                            (vector-fold-left
+                              (lambda (acc upper-parameter)
+                                (if (type-variable? upper-parameter)
+                                    (if (member upper-parameter acc) acc (cons upper-parameter acc))
+                                    (fold-left
+                                      (lambda (acc t)
+                                        (meta-cond [(fx= (debug-level) 3) (assert (type-variable? t))])
+                                        (if (member t acc) acc (cons t acc)))
+                                      acc
+                                      (type-upper-ungroundedness upper-parameter))))
+                              (cond [(not upper-rest-parameter) '()]
+                                    [(type-variable? upper-rest-parameter) (list upper-rest-parameter)]
+                                    [else (meta-cond [(fx= (debug-level) 3) (assert (type? upper-rest-parameter))])
+                                          (type-upper-ungroundedness upper-rest-parameter)])
+                              upper-parameters)
+                            (vector-fold-left
+                              (lambda (acc lower-parameter)
+                                (if (type-variable? lower-parameter)
+                                    (if (member lower-parameter acc) acc (cons lower-parameter acc))
+                                    (fold-left
+                                      (lambda (acc t)
+                                        (meta-cond [(fx= (debug-level) 3) (assert (type-variable? t))])
+                                        (if (member t acc) acc (cons t acc)))
+                                      acc
+                                      (type-lower-ungroundedness lower-parameter))))
+                              (cond [(not lower-rest-parameter) '()]
+                                    [(type-variable? lower-rest-parameter) (list lower-rest-parameter)]
+                                    [else (meta-cond [(fx= (debug-level) 3) (assert (type? lower-rest-parameter))])
+                                          (type-lower-ungroundedness lower-rest-parameter)])
+                              lower-parameters))
                           identifier
                           upper-parameters
                           lower-parameters
@@ -128,7 +134,7 @@
 
   (define for-all-type-temp-identifiers
     (let loop ([i 0])
-      (stream-cons* (gensym (format #f "t:~s" i))
+      (stream-cons* (gensym (format #f "t-~s" i))
                     (loop (fx1+ i)))))
 
   (define-record-type for-all-type
@@ -138,7 +144,7 @@
                 (lambda (constructor)
                   (meta-cond [(fx= (debug-level) 3)
                                     (assert (procedure? constructor))
-                                    (assert (fxnonnegative? (procedure-arity-mask constructor)))
+                                    (assert (fxpositive? (procedure-arity-mask constructor)))
                                     (assert (fx= 1 (fxbit-count (procedure-arity-mask constructor))))])
                   (let*  ([arity (fxfirst-bit-set (procedure-arity-mask constructor))]
                           [args (stream->list (stream-take arity (stream-map make-nominal-type for-all-type-temp-identifiers)))]
@@ -146,8 +152,8 @@
                     (meta-cond [(fx= (debug-level) 3) (assert (or (type-variable? type) (type? type)))])
                     ((new
                       (equal-hash type)
-                      (if (type-variable? type) (list type) (type-upper-ungroundedness type))
-                      (if (type-variable? type) '() (type-lower-ungroundedness type)))
+                      (upper-ungroundedness type)
+                      (lower-ungroundedness type))
                       constructor))))])
 
   (record-type-hash-procedure (record-type-descriptor type)

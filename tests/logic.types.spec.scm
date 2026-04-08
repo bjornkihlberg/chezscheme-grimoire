@@ -51,12 +51,18 @@
                   (equal-hash (type-upper-ungroundedness (make-nominal-type 'x (vector t u t) (vector u) u t)))))))
 
 (let ([t (make-for-all-type (lambda (x) (make-nominal-type 'x)))])
-  (assert (for-all-type? t)))
+  (assert (for-all-type? t))
+  (assert (logbit? 1 (procedure-arity-mask (for-all-type-constructor t))))
+  (assert (equal? ((for-all-type-constructor t) #f)
+                  (make-nominal-type 'x))))
 
 (let ([t (make-for-all-type (lambda (x) x))])
   (assert (for-all-type? t))
   (assert (equal? (type-upper-ungroundedness t) '()))
-  (assert (equal? (type-lower-ungroundedness t) '())))
+  (assert (equal? (type-lower-ungroundedness t) '()))
+  (assert (logbit? 1 (procedure-arity-mask (for-all-type-constructor t))))
+  (assert (equal? ((for-all-type-constructor t) 55)
+                  55)))
 
 (assert (=  (equal-hash (make-for-all-type (lambda (x) x)))
             (equal-hash (make-for-all-type (lambda (y) y)))))
