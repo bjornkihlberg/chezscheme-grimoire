@@ -128,32 +128,34 @@
                           upper-rest-parameter
                           lower-rest-parameter)])))])
 
-  (export for-all-type?
-          make-for-all-type
-          for-all-type-constructor)
-
-  (define for-all-type-temp-identifiers
+  (define temporary-reproducible-identifiers
     (let loop ([i 0])
       (stream-cons* (gensym (format #f "t-~s" i))
                     (loop (fx1+ i)))))
 
-  (define-record-type for-all-type
+  (export quantified-type?
+          make-quantified-type
+          quantified-type-constructor)
+
+  (define-record-type quantified-type
     [parent type]
-    [fields constructor]
+    [fields direction constructor]
     [protocol (lambda (new)
-                (lambda (constructor)
+                (lambda (direction constructor)
                   (meta-cond [(fx= (debug-level) 3)
+                                    (assert (memq direction '(for-all exists)))
                                     (assert (procedure? constructor))
                                     (assert (fxpositive? (procedure-arity-mask constructor)))
                                     (assert (fx= 1 (fxbit-count (procedure-arity-mask constructor))))])
                   (let*  ([arity (fxfirst-bit-set (procedure-arity-mask constructor))]
-                          [args (stream->list (stream-take arity (stream-map make-nominal-type for-all-type-temp-identifiers)))]
+                          [args (stream->list (stream-take arity (stream-map make-nominal-type temporary-reproducible-identifiers)))]
                           [type (apply constructor args)])
                     (meta-cond [(fx= (debug-level) 3) (assert (or (type-variable? type) (type? type)))])
                     ((new
                       (equal-hash type)
                       (upper-ungroundedness type)
                       (lower-ungroundedness type))
+                      direction
                       constructor))))])
 
   (record-type-hash-procedure (record-type-descriptor type)
