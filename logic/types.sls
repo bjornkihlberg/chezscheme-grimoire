@@ -55,12 +55,28 @@
     [parent type]
     [protocol (lambda (new) (lambda () ((new (symbol-hash '#:top-type) '() '()))))])
 
-  (export bottom-type?
-          make-bottom-type)
+  (export one-of?
+          make-one-of
+          one-of-types)
 
-  (define-record-type bottom-type
+  (define-record-type one-of
     [parent type]
-    [protocol (lambda (new) (lambda () ((new (symbol-hash '#:bottom-type) '() '()))))])
+    [fields types]
+    [protocol (lambda (new)
+                (lambda (types)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (hash-set? types))
+                                (hash-set-for-each types (~~> (assert (or (type-variable? <>) (type? <>)))))])
+                  (let loop ([upper-ug '()] [lower-ug '()] [ts (hash-set->list types)])
+                    (if (null? ts)
+                        ((new
+                          (equal-hash types)
+                          upper-ug
+                          lower-ug)
+                          types)
+                        (loop (append (upper-ungroundedness (car ts)) upper-ug)
+                              (append (lower-ungroundedness (car ts)) lower-ug)
+                              (cdr ts))))))])
 
   (export nominal-type?
           make-nominal-type

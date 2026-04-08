@@ -1,6 +1,7 @@
 #!chezscheme
 
 (import (chezscheme)
+        (hash-set)
         (logic types)
         (propagator)
         (amb)
@@ -83,3 +84,18 @@
   (let ([u (make-quantified-type 'for-all (lambda (x) (make-nominal-type 'u (vector x) (vector t))))])
     (assert (equal? (type-upper-ungroundedness u) '()))
     (assert (equal? (type-lower-ungroundedness u) (list t)))))
+
+(assert (equal? (make-one-of (hash-set))
+                (make-one-of (hash-set))))
+
+(assert (equal? (make-one-of (hash-set (make-nominal-type 't)))
+                (make-one-of (hash-set (make-nominal-type 't)))))
+
+(assert (equal? (make-one-of (hash-set (make-nominal-type 't) (make-nominal-type 't)))
+                (make-one-of (hash-set (make-nominal-type 't)))))
+
+(assert (equal? (make-one-of (hash-set (make-nominal-type 't) (make-nominal-type 'u)))
+                (make-one-of (hash-set (make-nominal-type 'u) (make-nominal-type 't)))))
+
+(let ([ut (make-one-of (hash-set))])
+  (assert (one-of? ut)))
