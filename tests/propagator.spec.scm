@@ -233,3 +233,45 @@
       (assert #f))
     (for-each (lambda (x) (assert (memq x xs)))
               '(B C D F G))))
+
+(let ()
+  (define (equal-o x y)
+    (cond [(and (cell? x) (cell? y))
+            (add-observer! x (lambda () (equal-o (cell-state x) y)))
+            (add-observer! y (lambda () (equal-o (cell-state y) x)))]
+          [(cell? x) (send-message! x y)]
+          [(cell? y) (send-message! y x)]
+          [else (unless (equal? x y) (amb))]))
+  (define (:-? facts x y)
+    (cond [(and (cell? x) (cell? y))
+            (equal-o x (car (call/amb<- (lambda (<-) (for-each <- (cell-state facts))))))
+            (equal-o y (cdr (call/amb<- (lambda (<-) (for-each <- (cell-state facts))))))]
+          [(cell? x)
+            (equal-o x
+              (call/amb<-
+                (lambda (<-)
+                  (for-each (lambda (fact) (when (equal? (cdr fact) y) (<- (car fact))))
+                            (cell-state facts)))))]
+          [(cell? y)
+            (equal-o y
+              (call/amb<-
+                (lambda (<-)
+                  (for-each (lambda (fact) (when (equal? (car fact) x) (<- (cdr fact))))
+                            (cell-state facts)))))]
+          [else (unless (member (cons x y) (cell-state facts)) (amb))]))
+  (define (:-! facts x y)
+    (when (cell? x) (add-observer! x (lambda () (:-! facts (cell-state x) y))))
+    (when (cell? y) (add-observer! y (lambda () (:-! facts x (cell-state y)))))
+    (unless (or (cell? x) (cell? y))
+      (unless (member (cons x y) (cell-state facts))
+        (send-message! facts (cons (cons x y) (cell-state facts))))))
+  (cut!)
+  (let ([has-follower (make-cell 'has-follower knowledge-inbox '())])
+    (:-! has-follower "Han Solo" "Chewbacca")
+    (:-! has-follower "Luke Skywalker" "Han Solo")
+    (:-! has-follower "Obi Wan" "Luke Skywalker")
+    (:-! has-follower "Obi Wan" "Anakin Skywalker")
+    (let ([x (make-cell 'x)])
+      (:-? has-follower "Obi Wan" x)
+      (:-? has-follower x "Han Solo")
+      (assert (string=? (cell-state x) "Luke Skywalker")))))

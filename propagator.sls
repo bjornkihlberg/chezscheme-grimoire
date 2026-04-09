@@ -5,6 +5,8 @@
           make-cell
           cell?
           cell-state
+          unification-inbox
+          knowledge-inbox
           unbound?
           send-message!
           no-change-response
@@ -45,6 +47,11 @@
     (cond [(unbound? state) (make-finalization-response message)]
           [(equal? state message) no-change-response]
           [else contradiction-response]))
+
+  (define (knowledge-inbox state message)
+    (if (equal? state message)
+        no-change-response
+        (make-update-response message)))
 
   (define-record-type cell
     [fields identifier
