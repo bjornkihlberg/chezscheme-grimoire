@@ -8,6 +8,7 @@
           cell-finalized?
           unification-inbox
           generic-inbox
+          unbound
           unbound?
           send-message!
           no-change-response
@@ -19,6 +20,7 @@
           add-observer!)
 
   (import (chezscheme)
+          (hash-map)
           (only (amb)
             amb
             current-amb-generation
@@ -96,7 +98,7 @@
                         inbox
                         (current-amb-generation)
                         initial-state
-                        '())])))])
+                        (hash-map))])))])
 
   (define (cell-finalized? cell)
     (meta-cond [(zero? (optimize-level)) (unless (cell? cell) (assertion-violationf 'cell-finalized? "expected (cell? cell) but got ~s" cell))])
@@ -124,29 +126,29 @@
             [(update-response? response)
               (register-cell-amb-rewind! cell)
               (cell-state-set! cell (update-response-payload response))
-              (for-each force (cell-observers cell))]
+              (hash-map-for-each (cell-observers cell) (lambda (#:key observer) (observer)))]
             [(finalization-response? response)
               (register-cell-amb-rewind! cell)
               (cell-state-set! cell (finalization-response-payload response))
               (let ([observers (cell-observers cell)])
                 (cell-observers-set! cell #f)
-                (for-each force observers))]
+                (hash-map-for-each observers (lambda (#:key observer) (observer))))]
             [else (assertion-violationf 'send-message! "unknown inbox response ~s from cell ~s" response cell)])))
 
-  (define (add-observer! cell observer)
+  (define (add-observer! cell key observer)
     (meta-cond [(zero? (optimize-level))
                   (unless (cell? cell) (assertion-violationf 'add-observer! "expected (cell? cell) but got ~s" cell))
                   (unless (procedure? observer) (assertion-violationf 'add-observer! "expected (procedure? observer) but got ~s" observer))
-                  (unless (= (procedure-arity-mask observer) #b1) (assertion-violationf 'add-observer! "expected (= (procedure-arity-mask observer) #b1) but got ~a" (parameterize ([print-radix 2]) (format #f "~s" (procedure-arity-mask observer)))))])
-    (cond [(cell-finalized? cell)
-            (observer)]
-          [(unbound? (cell-state cell))
-            (register-cell-amb-rewind! cell)
-            (cell-observers-set! cell (cons observer (cell-observers cell)))]
-          [else
-            (register-cell-amb-rewind! cell)
-            (cell-observers-set! cell (cons observer (cell-observers cell)))
-            (observer)]))
+                  (unless (= (procedure-arity-mask observer) #b1) (assertion-violationf 'add-observer! "expected (= (procedure-arity-mask observer) #b1) but got ~a" (parameterize ([print-radix 2]) (format #f "~s" (procedure-arity-mask observer)))))
+                  (unless (cell-finalized? cell)
+                    (cond [(hash-map-lookup (cell-observers cell) key) =>
+                            (lambda (k/v) (unless (eq? observer (cdr k/v)) (assertion-violationf 'add-observer! "new observer on existing key ~s for cell ~s" key cell)))]))])
+    (if (cell-finalized? cell)
+        (observer)
+        (begin
+          (register-cell-amb-rewind! cell)
+          (cell-observers-set! cell (hash-map-insert (cell-observers cell) (cons key observer)))
+          (unless (unbound? (cell-state cell)) (observer)))))
 
   (record-writer (record-type-descriptor cell)
     (lambda (r textual-output-port wr)

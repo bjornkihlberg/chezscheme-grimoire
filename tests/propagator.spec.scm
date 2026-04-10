@@ -9,21 +9,21 @@
             (assert (equal? (condition-message e) "expected (cell? cell) but got ~s"))
             (assert (equal? (condition-irritants e) '("hello")))]
           [else (raise e)])
-  (add-observer! "hello" 42)
+  (add-observer! "hello" 'yo 42)
   (assert #f))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'add-observer!))
             (assert (equal? (condition-message e) "expected (procedure? observer) but got ~s"))
             (assert (equal? (condition-irritants e) '(42)))]
           [else (raise e)])
-  (add-observer! (make-cell 'c) 42)
+  (add-observer! (make-cell 'c) "huey" 42)
   (assert #f))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'add-observer!))
             (assert (equal? (condition-message e) "expected (= (procedure-arity-mask observer) #b1) but got ~a"))
             (assert (equal? (condition-irritants e) '("#b100")))]
           [else (raise e)])
-  (add-observer! (make-cell 'c) eq?)
+  (add-observer! (make-cell 'c) 1337 eq?)
   (assert #f))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'make-cell))
@@ -163,16 +163,16 @@
       [y (make-cell 'y my-inbox)])
   (send-message! x 'number)
   (send-message! y 'number)
-  (add-observer! x (lambda () (when (number? (cell-state x)) (send-message! y (add1 (cell-state x))))))
-  (add-observer! y (lambda () (when (number? (cell-state y)) (send-message! x (sub1 (cell-state y))))))
+  (add-observer! x 'y (lambda () (when (number? (cell-state x)) (send-message! y (add1 (cell-state x))))))
+  (add-observer! y 'x (lambda () (when (number? (cell-state y)) (send-message! x (sub1 (cell-state y))))))
   (send-message! x 55)
   (assert (= (cell-state x) 55))
   (assert (= (cell-state y) 56)))
 
 (let ([x (make-cell 'x my-inbox)]
       [y (make-cell 'y my-inbox)])
-  (add-observer! x (lambda () (send-message! y (cell-state x))))
-  (add-observer! y (lambda () (send-message! x (cell-state y))))
+  (add-observer! x 'y (lambda () (send-message! y (cell-state x))))
+  (add-observer! y 'x (lambda () (send-message! x (cell-state y))))
   (send-message! x 'string)
   (assert (symbol=? (cell-state x) 'string))
   (assert (symbol=? (cell-state y) 'string)))
@@ -180,23 +180,23 @@
 (let ([x (make-cell 'x my-inbox)]
       [y (make-cell 'y my-inbox)])
   (send-message! x 98)
-  (add-observer! x (lambda () (when (number? (cell-state x)) (send-message! y (add1 (cell-state x))))))
-  (add-observer! y (lambda () (when (number? (cell-state y)) (send-message! x (sub1 (cell-state y))))))
+  (add-observer! x 'y (lambda () (when (number? (cell-state x)) (send-message! y (add1 (cell-state x))))))
+  (add-observer! y 'x (lambda () (when (number? (cell-state y)) (send-message! x (sub1 (cell-state y))))))
   (assert (= (cell-state x) 98))
   (assert (= (cell-state y) 99)))
 
 (let ([x (make-cell 'x)]
       [y (make-cell 'y)]
       [z (make-cell 'y)])
-  (add-observer! x
+  (add-observer! x '+
     (lambda ()
       (cond [(fixnum? (cell-state y)) (send-message! z (make-generic-finalization-message (fx+ (cell-state x) (cell-state y))))]
             [(fixnum? (cell-state z)) (send-message! y (make-generic-finalization-message (fx- (cell-state z) (cell-state x))))])))
-  (add-observer! y
+  (add-observer! y '+
     (lambda ()
       (cond [(fixnum? (cell-state x)) (send-message! z (make-generic-finalization-message (fx+ (cell-state x) (cell-state y))))]
             [(fixnum? (cell-state z)) (send-message! x (make-generic-finalization-message (fx- (cell-state z) (cell-state y))))])))
-  (add-observer! z
+  (add-observer! z '+
     (lambda ()
       (cond [(fixnum? (cell-state x)) (send-message! y (make-generic-finalization-message (fx- (cell-state z) (cell-state x))))]
             [(fixnum? (cell-state y)) (send-message! x (make-generic-finalization-message (fx- (cell-state z) (cell-state y))))])))
@@ -220,8 +220,8 @@
 (let ()
   (define (equal x y)
     (cond [(and (cell? x) (cell? y))
-            (add-observer! x (lambda () (equal (cell-state x) y)))
-            (add-observer! y (lambda () (equal (cell-state y) x)))]
+            (add-observer! x '= (lambda () (equal (cell-state x) y)))
+            (add-observer! y '= (lambda () (equal (cell-state y) x)))]
           [(cell? x) (send-message! x y)]
           [(cell? y) (send-message! y x)]
           [else (unless (equal? x y) (amb))]))
@@ -253,8 +253,8 @@
 (let ()
   (define (equal-o x y)
     (cond [(and (cell? x) (cell? y))
-            (add-observer! x (lambda () (equal-o (cell-state x) y)))
-            (add-observer! y (lambda () (equal-o (cell-state y) x)))]
+            (add-observer! x '= (lambda () (equal-o (cell-state x) y)))
+            (add-observer! y '= (lambda () (equal-o (cell-state y) x)))]
           [(cell? x) (send-message! x y)]
           [(cell? y) (send-message! y x)]
           [else (unless (equal? x y) (amb))]))
@@ -276,8 +276,8 @@
                             (cell-state facts)))))]
           [else (unless (member (cons x y) (cell-state facts)) (amb))]))
   (define (:-! facts x y)
-    (when (cell? x) (add-observer! x (lambda () (:-! facts (cell-state x) y))))
-    (when (cell? y) (add-observer! y (lambda () (:-! facts x (cell-state y)))))
+    (when (cell? x) (add-observer! x '= (lambda () (:-! facts (cell-state x) y))))
+    (when (cell? y) (add-observer! y '= (lambda () (:-! facts x (cell-state y)))))
     (unless (or (cell? x) (cell? y))
       (unless (member (cons x y) (cell-state facts))
         (send-message! facts (make-generic-update-message (cons (cons x y) (cell-state facts)))))))
