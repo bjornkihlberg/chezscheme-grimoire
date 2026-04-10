@@ -139,16 +139,14 @@
     (meta-cond [(zero? (optimize-level))
                   (unless (cell? cell) (assertion-violationf 'add-observer! "expected (cell? cell) but got ~s" cell))
                   (unless (procedure? observer) (assertion-violationf 'add-observer! "expected (procedure? observer) but got ~s" observer))
-                  (unless (= (procedure-arity-mask observer) #b1) (assertion-violationf 'add-observer! "expected (= (procedure-arity-mask observer) #b1) but got ~a" (parameterize ([print-radix 2]) (format #f "~s" (procedure-arity-mask observer)))))
-                  (unless (cell-finalized? cell)
-                    (cond [(hash-map-lookup (cell-observers cell) key) =>
-                            (lambda (k/v) (unless (eq? observer (cdr k/v)) (assertion-violationf 'add-observer! "new observer on existing key ~s for cell ~s" key cell)))]))])
+                  (unless (= (procedure-arity-mask observer) #b1) (assertion-violationf 'add-observer! "expected (= (procedure-arity-mask observer) #b1) but got ~a" (parameterize ([print-radix 2]) (format #f "~s" (procedure-arity-mask observer)))))])
     (if (cell-finalized? cell)
         (observer)
         (begin
-          (register-cell-amb-rewind! cell)
-          (cell-observers-set! cell (hash-map-insert (cell-observers cell) (cons key observer)))
-          (unless (unbound? (cell-state cell)) (observer)))))
+          (unless (hash-map-lookup (cell-observers cell) key)
+            (register-cell-amb-rewind! cell)
+            (cell-observers-set! cell (hash-map-insert (cell-observers cell) (cons key observer)))
+            (unless (unbound? (cell-state cell)) (observer))))))
 
   (record-writer (record-type-descriptor cell)
     (lambda (r textual-output-port wr)

@@ -26,15 +26,6 @@
   (add-observer! (make-cell 'c) 1337 eq?)
   (assert #f))
 
-(let ([c (make-cell 'c)])
-  (guard (e [(and (who-condition? e) (eq? (condition-who e) 'add-observer!))
-            (assert (equal? (condition-message e) "new observer on existing key ~s for cell ~s"))
-            (assert (equal? (condition-irritants e) (list 1337 c)))]
-          [else (raise e)])
-  (add-observer! c 1337 assert-unreachable)
-  (add-observer! c 1337 (lambda () (assert #f)))
-  (assert #f)))
-
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'make-cell))
             (assert (equal? (condition-message e) "expected (symbol? identifier) but got ~s"))
             (assert (equal? (condition-irritants e) '("c")))]
@@ -79,7 +70,7 @@
 
 (assert (unbound? (cell-state (make-cell 'c))))
 (assert (string=? (format #f "~s" (make-cell 'c))
-                  "#[cell c #5 #:unbound]"))
+                  "#[cell c #4 #:unbound]"))
 
 (cut!)
 
@@ -91,11 +82,11 @@
   (assert (cell-finalized? c))
   (assert (= (cell-state c) 42))
   (assert (string=? (format #f "~s" c)
-                    "#[cell c #6 42]"))
+                    "#[cell c #5 42]"))
   (send-message! c (make-generic-finalization-message 42))
   (assert (= (cell-state c) 42))
   (assert (string=? (format #f "~s" c)
-                    "#[cell c #6 42]"))
+                    "#[cell c #5 42]"))
   (let ([x (make-cell 'c)])
     (send-message! x (make-generic-finalization-message 42))
     (assert (not (= (equal-hash c) (equal-hash x))))))
