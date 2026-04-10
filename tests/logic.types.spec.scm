@@ -8,17 +8,14 @@
         (dbg))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'make-type-variable))
-            (assert (equal? (condition-message e) "expected (symbol? identifier) but got ~s"))
+            (assert (equal? (condition-message e) "expected (or (symbol? identifier) (fixnum? identifier)) but got ~s"))
             (assert (equal? (condition-irritants e) '("t")))]
           [else (raise e)])
   (make-type-variable "t")
   (assert #f))
 
-(let ([x (make-type-variable)])
-  (assert (cell? x))
-  (assert (type-variable? x))
-  (assert (not (unbound? (cell-state x))))
-  (assert (unbound-type? (cell-state x))))
+(let ([x (make-type-variable 42)])
+  (assert (type-variable? x)))
 
 (assert (=  (equal-hash (make-nominal-type 'x))
             (equal-hash (make-nominal-type 'x))))
@@ -26,11 +23,11 @@
 (assert (not (= (equal-hash (make-nominal-type 'x))
                 (equal-hash (make-nominal-type 'y)))))
 
-(assert (=  (equal-hash (make-nominal-type 'x (vector (make-nominal-type 'a)) (vector (make-nominal-type 'b)) (make-nominal-type 'c) (make-nominal-type 'd)))
-            (equal-hash (make-nominal-type 'x (vector (make-nominal-type 'a)) (vector (make-nominal-type 'b)) (make-nominal-type 'c) (make-nominal-type 'd)))))
+(assert (=  (equal-hash (make-nominal-type 'x (list (make-nominal-type 'a)) (list (make-nominal-type 'b)) (make-nominal-type 'c) (make-nominal-type 'd)))
+            (equal-hash (make-nominal-type 'x (list (make-nominal-type 'a)) (list (make-nominal-type 'b)) (make-nominal-type 'c) (make-nominal-type 'd)))))
 
-(assert (not (= (equal-hash (make-nominal-type 'x (vector (make-nominal-type 'a)) (vector (make-nominal-type 'b)) (make-nominal-type 'c) (make-nominal-type 'd)))
-                (equal-hash (make-nominal-type 'x (vector (make-nominal-type 'a)) (vector (make-nominal-type 'b)) (make-nominal-type 'd) (make-nominal-type 'd))))))
+(assert (not (= (equal-hash (make-nominal-type 'x (list (make-nominal-type 'a)) (list (make-nominal-type 'b)) (make-nominal-type 'c) (make-nominal-type 'd)))
+                (equal-hash (make-nominal-type 'x (list (make-nominal-type 'a)) (list (make-nominal-type 'b)) (make-nominal-type 'd) (make-nominal-type 'd))))))
 
 (assert (equal? (make-nominal-type 'x) (make-nominal-type 'x)))
 
@@ -38,18 +35,18 @@
 
 (let ([t (make-type-variable 't)]
       [u (make-type-variable 'u)])
-  (assert (equal? (type-upper-ungroundedness (make-nominal-type 'x (vector t t) (vector (make-nominal-type 'b)) (make-nominal-type 'c) (make-nominal-type 'd)))
+  (assert (equal? (type-upper-ungroundedness (make-nominal-type 'x (list t t) (list (make-nominal-type 'b)) (make-nominal-type 'c) (make-nominal-type 'd)))
                   (list t)))
-  (assert (equal? (type-lower-ungroundedness (make-nominal-type 'x (vector t t) (vector (make-nominal-type 'b)) (make-nominal-type 'c) (make-nominal-type 'd)))
+  (assert (equal? (type-lower-ungroundedness (make-nominal-type 'x (list t t) (list (make-nominal-type 'b)) (make-nominal-type 'c) (make-nominal-type 'd)))
                   '()))
-  (assert (equal? (type-upper-ungroundedness (make-nominal-type 'x (vector t u t) (vector (make-nominal-type 'b)) u t))
+  (assert (equal? (type-upper-ungroundedness (make-nominal-type 'x (list t u t) (list (make-nominal-type 'b)) u t))
                   (list t u)))
-  (assert (equal? (type-lower-ungroundedness (make-nominal-type 'x (vector t u t) (vector (make-nominal-type 'b)) u t))
+  (assert (equal? (type-lower-ungroundedness (make-nominal-type 'x (list t u t) (list (make-nominal-type 'b)) u t))
                   (list t)))
-  (assert (=  (equal-hash (type-upper-ungroundedness (make-nominal-type 'x (vector t u t) (vector u) u t)))
-              (equal-hash (type-upper-ungroundedness (make-nominal-type 'x (vector t u t) (vector u) u t)))))
-  (assert (not (= (equal-hash (type-upper-ungroundedness (make-nominal-type 'x (vector t u t) (vector u) t u)))
-                  (equal-hash (type-upper-ungroundedness (make-nominal-type 'x (vector t u t) (vector u) u t)))))))
+  (assert (=  (equal-hash (type-upper-ungroundedness (make-nominal-type 'x (list t u t) (list u) u t)))
+              (equal-hash (type-upper-ungroundedness (make-nominal-type 'x (list t u t) (list u) u t)))))
+  (assert (not (= (equal-hash (type-upper-ungroundedness (make-nominal-type 'x (list t u t) (list u) t u)))
+                  (equal-hash (type-upper-ungroundedness (make-nominal-type 'x (list t u t) (list u) u t)))))))
 
 (let ([t (make-quantified-type 'for-all (lambda (x) (make-nominal-type 'x)))])
   (assert (quantified-type? t))
@@ -78,10 +75,10 @@
   (let ([u (make-quantified-type 'for-all (lambda (x) t))])
     (assert (equal? (type-upper-ungroundedness u) (list t)))
     (assert (equal? (type-lower-ungroundedness u) '())))
-  (let ([u (make-quantified-type 'for-all (lambda (x) (make-nominal-type 'u (vector t) (vector x))))])
+  (let ([u (make-quantified-type 'for-all (lambda (x) (make-nominal-type 'u (list t) (list x))))])
     (assert (equal? (type-upper-ungroundedness u) (list t)))
     (assert (equal? (type-lower-ungroundedness u) '())))
-  (let ([u (make-quantified-type 'for-all (lambda (x) (make-nominal-type 'u (vector x) (vector t))))])
+  (let ([u (make-quantified-type 'for-all (lambda (x) (make-nominal-type 'u (list x) (list t))))])
     (assert (equal? (type-upper-ungroundedness u) '()))
     (assert (equal? (type-lower-ungroundedness u) (list t)))))
 

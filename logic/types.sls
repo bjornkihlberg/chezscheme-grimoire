@@ -1,39 +1,14 @@
 #!chezscheme
 
 (library (logic types)
-  (export unbound-type?
-          type-reducer
-          type-variable?
-          make-type-variable)
+  (export)
 
   (import (chezscheme)
           (stream)
           (hash-set)
           (propagator)
-          (only (utilities) ~~> vector-fold-left)
+          (only (utilities) ~~>)
           (dbg))
-
-  (define-syntax unbound-type (identifier-syntax '#:unbound-type))
-
-  (define (unbound-type? x) (eq? x unbound-type))
-
-  (define-record-type type-variable
-    [parent cell]
-    [protocol (lambda (new)
-                (rec make
-                  (case-lambda
-                    [() (make (gensym "t"))]
-                    [(identifier)
-                      (meta-cond [(zero? (optimize-level))
-                                    (unless (symbol? identifier)
-                                      (assertion-violationf
-                                        'make-type-variable
-                                        "expected (symbol? identifier) but got ~s"
-                                        identifier))])
-                      ((new identifier type-reducer unbound-type))])))])
-
-  (define (type-reducer #:state #:message)
-    todo)
 
   (export type?
           (rename [upper-ungroundedness type-upper-ungroundedness]
@@ -41,6 +16,22 @@
 
   (define-record-type type
     [fields hash upper-ungroundedness lower-ungroundedness])
+
+  (export type-variable?
+          make-type-variable
+          type-variable-identifier)
+
+  (define-record-type type-variable
+    [parent type]
+    [fields identifier]
+    [protocol (lambda (new)
+                (lambda (identifier)
+                  (meta-cond [(zero? (optimize-level))
+                                (unless (or (symbol? identifier) (fixnum? identifier))
+                                  (assertion-violationf 'make-type-variable
+                                    "expected (or (symbol? identifier) (fixnum? identifier)) but got ~s"
+                                    identifier))])
+                  ((new (equal-hash identifier) '() '()) identifier)))])
 
   (define (upper-ungroundedness type)
     (if (type-variable? type) (list type) (type-upper-ungroundedness type)))
@@ -59,7 +50,7 @@
                 (lambda (types)
                   (meta-cond [(fx= (debug-level) 3)
                                 (assert (hash-set? types))
-                                (hash-set-for-each types (~~> (assert (or (type-variable? <>) (type? <>)))))])
+                                (hash-set-for-each types (~~> (assert (type? <>))))])
                   (let loop ([upper-ug '()] [lower-ug '()] [ts (hash-set->list types)])
                     (if (null? ts)
                         ((new
@@ -82,7 +73,7 @@
                 (lambda (types)
                   (meta-cond [(fx= (debug-level) 3)
                                 (assert (hash-set? types))
-                                (hash-set-for-each types (~~> (assert (or (type-variable? <>) (type? <>)))))])
+                                (hash-set-for-each types (~~> (assert (type? <>))))])
                   (let loop ([upper-ug '()] [lower-ug '()] [ts (hash-set->list types)])
                     (if (null? ts)
                         ((new
@@ -112,19 +103,19 @@
     [protocol (lambda (new)
                 (rec make
                   (case-lambda
-                    [(identifier) (make identifier '#() '#())]
+                    [(identifier) (make identifier '() '())]
                     [(identifier upper-parameters lower-parameters) (make identifier upper-parameters lower-parameters #f #f)]
                     [(identifier upper-parameters lower-parameters upper-rest-parameter lower-rest-parameter)
                       (meta-cond [(fx= (debug-level) 3)
                                     (assert (symbol? identifier))
-                                    (assert (vector? upper-parameters))
-                                    (vector-for-each (~~> (assert (or (type-variable? <>) (type? <>)))) upper-parameters)
-                                    (assert (vector? lower-parameters))
-                                    (vector-for-each (~~> (assert (or (type-variable? <>) (type? <>)))) lower-parameters)
-                                    (assert (or (not upper-rest-parameter) (type-variable? upper-rest-parameter) (type? upper-rest-parameter)))
-                                    (assert (or (not lower-rest-parameter) (type-variable? lower-rest-parameter) (type? lower-rest-parameter)))])
+                                    (assert (list? upper-parameters))
+                                    (for-each (~~> (assert (type? <>))) upper-parameters)
+                                    (assert (list? lower-parameters))
+                                    (for-each (~~> (assert (type? <>))) lower-parameters)
+                                    (assert (or (not upper-rest-parameter) (type? upper-rest-parameter)))
+                                    (assert (or (not lower-rest-parameter) (type? lower-rest-parameter)))])
                       ((new (equal-hash (vector identifier upper-parameters lower-parameters upper-rest-parameter lower-rest-parameter))
-                            (vector-fold-left
+                            (fold-left
                               (lambda (acc upper-parameter)
                                 (if (type-variable? upper-parameter)
                                     (if (member upper-parameter acc) acc (cons upper-parameter acc))
@@ -139,7 +130,7 @@
                                     [else (meta-cond [(fx= (debug-level) 3) (assert (type? upper-rest-parameter))])
                                           (type-upper-ungroundedness upper-rest-parameter)])
                               upper-parameters)
-                            (vector-fold-left
+                            (fold-left
                               (lambda (acc lower-parameter)
                                 (if (type-variable? lower-parameter)
                                     (if (member lower-parameter acc) acc (cons lower-parameter acc))
@@ -160,7 +151,7 @@
                           upper-rest-parameter
                           lower-rest-parameter)])))])
 
-  (define temporary-reproducible-identifiers
+  (define temporary-identifiers
     (let loop ([i 0])
       (stream-cons* (gensym (format #f "t-~s" i))
                     (loop (fx1+ i)))))
@@ -175,20 +166,25 @@
     [protocol (lambda (new)
                 (lambda (direction constructor)
                   (meta-cond [(fx= (debug-level) 3)
-                                    (assert (memq direction '(for-all exists)))
-                                    (assert (procedure? constructor))
-                                    (assert (fxpositive? (procedure-arity-mask constructor)))
-                                    (assert (fx= 1 (fxbit-count (procedure-arity-mask constructor))))])
+                                (assert (memq direction '(for-all exists)))
+                                (assert (procedure? constructor))
+                                (assert (fxpositive? (procedure-arity-mask constructor)))
+                                (assert (fx= 1 (fxbit-count (procedure-arity-mask constructor))))])
                   (let*  ([arity (fxfirst-bit-set (procedure-arity-mask constructor))]
-                          [args (stream->list (stream-take arity (stream-map make-nominal-type temporary-reproducible-identifiers)))]
+                          [args (stream->list (stream-take arity (stream-map make-nominal-type temporary-identifiers)))]
                           [type (apply constructor args)])
-                    (meta-cond [(fx= (debug-level) 3) (assert (or (type-variable? type) (type? type)))])
+                    (meta-cond [(fx= (debug-level) 3) (assert (type? type))])
                     ((new
                       (equal-hash type)
                       (upper-ungroundedness type)
                       (lower-ungroundedness type))
                       direction
                       constructor))))])
+
+  (export type>=-o)
+
+  (define (type>=-o t0 t1)
+    todo)
 
   (record-type-hash-procedure (record-type-descriptor type)
     (lambda (r #:hash) (type-hash r)))
