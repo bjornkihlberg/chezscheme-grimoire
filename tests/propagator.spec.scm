@@ -54,36 +54,52 @@
   (send-message! 'c add1)
   (assert #f))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'generic-inbox))
+            (assert (equal? (condition-message e) "expected message to be generic-update-message? or generic-finalization-message? but got ~s"))
+            (assert (equal? (condition-irritants e) '(55)))]
+          [else (raise e)])
+  (send-message! (make-cell 'c) 55)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'cell-finalized?))
+            (assert (equal? (condition-message e) "expected (cell? cell) but got ~s"))
+            (assert (equal? (condition-irritants e) '("55")))]
+          [else (raise e)])
+  (cell-finalized? "55")
+  (assert #f))
+
 (assert (unbound? (cell-state (make-cell 'c))))
 (assert (string=? (format #f "~s" (make-cell 'c))
-                  "#[cell c #3 #:unbound]"))
+                  "#[cell c #4 #:unbound]"))
 
 (cut!)
 
 (let ([c (make-cell 'c)])
   (define c-hash (equal-hash c))
   (assert (= c-hash (equal-hash c)))
-  (send-message! c 42)
+  (assert (not (cell-finalized? c)))
+  (send-message! c (make-generic-finalization-message 42))
+  (assert (cell-finalized? c))
   (assert (= (cell-state c) 42))
   (assert (string=? (format #f "~s" c)
-                    "#[cell c #4 42]"))
-  (send-message! c 42)
+                    "#[cell c #5 42]"))
+  (send-message! c (make-generic-finalization-message 42))
   (assert (= (cell-state c) 42))
   (assert (string=? (format #f "~s" c)
-                    "#[cell c #4 42]"))
+                    "#[cell c #5 42]"))
   (let ([x (make-cell 'c)])
-    (send-message! x 42)
+    (send-message! x (make-generic-finalization-message 42))
     (assert (not (= (equal-hash c) (equal-hash x))))))
 
 (guard (e [(amb-condition? e) (void)]
           [else (raise e)])
-  (let ([c (make-cell 'c)])
+  (let ([c (make-cell 'c unification-inbox)])
     (send-message! c 13)
     (assert (= (cell-state c) 13))
     (send-message! c 12))
   (assert #f))
 
-(let ([c (make-cell 'c)])
+(let ([c (make-cell 'c unification-inbox)])
   (send-message! c (amb 1 2 3))
   (send-message! c (amb 2 3 4))
   (unless (odd? (cell-state c)) (amb))
@@ -140,7 +156,7 @@
               (assert (equal? (condition-message e) "unknown inbox response ~s from cell ~s"))
               (assert (equal? (condition-irritants e) (list 'hello c)))]
             [else (raise e)])
-    (send-message! c 5)
+    (send-message! c (make-generic-finalization-message 5))
     (assert #f)))
 
 (let ([x (make-cell 'x my-inbox)]
@@ -174,24 +190,24 @@
       [z (make-cell 'y)])
   (add-observer! x
     (lambda ()
-      (cond [(fixnum? (cell-state y)) (send-message! z (fx+ (cell-state x) (cell-state y)))]
-            [(fixnum? (cell-state z)) (send-message! y (fx- (cell-state z) (cell-state x)))])))
+      (cond [(fixnum? (cell-state y)) (send-message! z (make-generic-finalization-message (fx+ (cell-state x) (cell-state y))))]
+            [(fixnum? (cell-state z)) (send-message! y (make-generic-finalization-message (fx- (cell-state z) (cell-state x))))])))
   (add-observer! y
     (lambda ()
-      (cond [(fixnum? (cell-state x)) (send-message! z (fx+ (cell-state x) (cell-state y)))]
-            [(fixnum? (cell-state z)) (send-message! x (fx- (cell-state z) (cell-state y)))])))
+      (cond [(fixnum? (cell-state x)) (send-message! z (make-generic-finalization-message (fx+ (cell-state x) (cell-state y))))]
+            [(fixnum? (cell-state z)) (send-message! x (make-generic-finalization-message (fx- (cell-state z) (cell-state y))))])))
   (add-observer! z
     (lambda ()
-      (cond [(fixnum? (cell-state x)) (send-message! y (fx- (cell-state z) (cell-state x)))]
-            [(fixnum? (cell-state y)) (send-message! x (fx- (cell-state z) (cell-state y)))])))
+      (cond [(fixnum? (cell-state x)) (send-message! y (make-generic-finalization-message (fx- (cell-state z) (cell-state x))))]
+            [(fixnum? (cell-state y)) (send-message! x (make-generic-finalization-message (fx- (cell-state z) (cell-state y))))])))
   (assert (unbound? (cell-state x)))
   (assert (unbound? (cell-state y)))
   (assert (unbound? (cell-state z)))
-  (send-message! z 7)
+  (send-message! z (make-generic-finalization-message 7))
   (assert (unbound? (cell-state x)))
   (assert (unbound? (cell-state y)))
   (assert (= (cell-state z) 7))
-  (send-message! x (amb 3 9))
+  (send-message! x (make-generic-finalization-message (amb 3 9)))
   (when (= (cell-state x) 3)
     (assert (= (cell-state x) 3))
     (assert (= (cell-state y) 4))
@@ -219,10 +235,10 @@
     ((amb
       (lambda () (parent-of x y))
       (lambda ()
-        (let ([p (make-cell 'p)])
+        (let ([p (make-cell 'p unification-inbox)])
           (parent-of x p)
           (ancestor-of p y))))))
-  (let ([x (make-cell 'x)]
+  (let ([x (make-cell 'x unification-inbox)]
         [xs '()])
     (cut!)
     (guard (e [(amb-condition? e) (void)]
@@ -264,14 +280,14 @@
     (when (cell? y) (add-observer! y (lambda () (:-! facts x (cell-state y)))))
     (unless (or (cell? x) (cell? y))
       (unless (member (cons x y) (cell-state facts))
-        (send-message! facts (cons (cons x y) (cell-state facts))))))
+        (send-message! facts (make-generic-update-message (cons (cons x y) (cell-state facts)))))))
   (cut!)
-  (let ([has-follower (make-cell 'has-follower knowledge-inbox '())])
+  (let ([has-follower (make-cell 'has-follower generic-inbox '())])
     (:-! has-follower "Han Solo" "Chewbacca")
     (:-! has-follower "Luke Skywalker" "Han Solo")
     (:-! has-follower "Obi Wan" "Luke Skywalker")
     (:-! has-follower "Obi Wan" "Anakin Skywalker")
-    (let ([x (make-cell 'x)])
+    (let ([x (make-cell 'x unification-inbox)])
       (:-? has-follower "Obi Wan" x)
       (:-? has-follower x "Han Solo")
       (assert (string=? (cell-state x) "Luke Skywalker")))))

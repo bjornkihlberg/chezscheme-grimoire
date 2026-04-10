@@ -5,12 +5,15 @@
           make-cell
           cell?
           cell-state
+          cell-finalized?
           unification-inbox
-          knowledge-inbox
+          generic-inbox
           unbound?
           send-message!
           no-change-response
           contradiction-response
+          make-generic-update-message
+          make-generic-finalization-message
           make-update-response
           make-finalization-response
           add-observer!)
@@ -37,6 +40,12 @@
 
   (define-syntax contradiction-response (identifier-syntax '#:contradiction-response))
 
+  (define-record-type generic-update-message
+    [fields payload])
+
+  (define-record-type generic-finalization-message
+    [fields payload])
+
   (define-record-type update-response
     [fields payload])
 
@@ -48,10 +57,21 @@
           [(equal? state message) no-change-response]
           [else contradiction-response]))
 
-  (define (knowledge-inbox state message)
-    (if (equal? state message)
-        no-change-response
-        (make-update-response message)))
+  (define (generic-inbox state message)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (or (generic-update-message? message)
+                              (generic-finalization-message? message))
+                    (assertion-violationf
+                      'generic-inbox
+                      "expected message to be generic-update-message? or generic-finalization-message? but got ~s"
+                      message))])
+    (if (generic-update-message? message)
+        (if (equal? state (generic-update-message-payload message))
+            no-change-response
+            (make-update-response (generic-update-message-payload message)))
+        (if (equal? state (generic-finalization-message-payload message))
+            no-change-response
+            (make-finalization-response (generic-finalization-message-payload message)))))
 
   (define-record-type cell
     [fields identifier
@@ -63,7 +83,7 @@
     [protocol (lambda (new)
                 (rec make
                   (case-lambda
-                    [(identifier) (make identifier unification-inbox)]
+                    [(identifier) (make identifier generic-inbox)]
                     [(identifier inbox) (make identifier inbox unbound)]
                     [(identifier inbox initial-state)
                       (meta-cond [(zero? (optimize-level))
@@ -77,6 +97,10 @@
                         (current-amb-generation)
                         initial-state
                         '())])))])
+
+  (define (cell-finalized? cell)
+    (meta-cond [(zero? (optimize-level)) (unless (cell? cell) (assertion-violationf 'cell-finalized? "expected (cell? cell) but got ~s" cell))])
+    (not (cell-observers cell)))
 
   (define (register-cell-amb-rewind! cell)
     (let ([cell-generation-0 (cell-generation cell)]
@@ -96,7 +120,7 @@
     (let ([response ((cell-inbox cell) (cell-state cell) message)])
       (cond [(eq? response no-change-response) (void)]
             [(eq? response contradiction-response) (amb)]
-            [(not (cell-observers cell)) (assertion-violationf 'send-message! "expected no-change or contradiction inbox response from finalized cell ~s but got ~s" cell response)]
+            [(cell-finalized? cell) (assertion-violationf 'send-message! "expected no-change or contradiction inbox response from finalized cell ~s but got ~s" cell response)]
             [(update-response? response)
               (register-cell-amb-rewind! cell)
               (cell-state-set! cell (update-response-payload response))
@@ -114,7 +138,7 @@
                   (unless (cell? cell) (assertion-violationf 'add-observer! "expected (cell? cell) but got ~s" cell))
                   (unless (procedure? observer) (assertion-violationf 'add-observer! "expected (procedure? observer) but got ~s" observer))
                   (unless (= (procedure-arity-mask observer) #b1) (assertion-violationf 'add-observer! "expected (= (procedure-arity-mask observer) #b1) but got ~a" (parameterize ([print-radix 2]) (format #f "~s" (procedure-arity-mask observer)))))])
-    (cond [(not (cell-observers cell))
+    (cond [(cell-finalized? cell)
             (observer)]
           [(unbound? (cell-state cell))
             (register-cell-amb-rewind! cell)
