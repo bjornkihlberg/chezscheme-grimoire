@@ -31,11 +31,21 @@
           [else (raise e)])
   (delimit-amb
     (let ([x (var 'x)])
-      (type-o x)
-      (send-message! x 4)))
+      (type-o x)))
   (assert #f))
 
-(let ([x (var 'x)])
-  (type-o x)
-  (send-message! x (make-type 't))
-  (assert (equal? (cell-state x) (make-type 't))))
+(type-o (make-type-variable 'x))
+
+(type-o (make-type '#:x))
+
+(nominal-type-o (make-type '#:x))
+
+(for-all-type-o (make-type '#:x))
+
+(guard (e [(amb-condition? e)]
+          [else (raise e)])
+  (delimit-amb
+    (let ([x (make-type '#:x)])
+      (nominal-type-o x)
+      (for-all-type-o x)))
+  (assert #f))
