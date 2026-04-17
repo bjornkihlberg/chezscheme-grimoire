@@ -105,6 +105,23 @@
                     upper-parameters
                     lower-parameters)))])
 
+  (export make-refinement-type
+          refinement-type?
+          refinement-type-base
+          refinement-type-refinements)
+
+  (define-record-type refinement-type
+    [parent type]
+    [fields base refinements]
+    [protocol (lambda (new)
+                (lambda (base refinements)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (type? base))
+                                (assert (hash-set? refinements))])
+                  ((new (delay (equal-hash (list '#:refinement-type base refinements))))
+                    base
+                    refinements)))])
+
   (export make-procedure-type
           procedure-type?
           procedure-type-parameter-types
@@ -230,4 +247,4 @@
                 [else todo]))]))
 
   (record-type-hash-procedure (record-type-descriptor type)
-    (lambda (r hash) (hash (force (type-gen-hash r))))))
+    (lambda (r #:hash) (force (type-gen-hash r)))))
