@@ -6,45 +6,45 @@
   (import (chezscheme)
           (hash-map)
           (hash-set)
+          (only (utilities) option ~~>)
           (dbg))
 
-  (export type?
-          type-hash)
+  (export type?)
 
   (define-record-type type
-    [fields hash]
+    [fields gen-hash]
     [protocol (lambda (new)
-                (lambda (hash)
+                (lambda (gen-hash)
                   (meta-cond [(fx= (debug-level) 3)
-                                (assert (number? hash))
-                                (assert (exact? hash))
-                                (assert (positive? hash))])
-                  (new hash)))])
+                                (assert (procedure? gen-hash))
+                                (assert (logbit? 0 (procedure-arity-mask gen-hash)))])
+                  (new gen-hash)))])
 
   (export make-type-var
           type-var?
           type-var-identifier)
 
   (define-record-type type-var
+    [parent type]
     [fields identifier]
     [protocol (lambda (new)
                 (lambda (identifier)
                   (meta-cond [(fx= (debug-level) 3) (assert (symbol? identifier))])
-                  (new identifier)))])
+                  ((new (delay (symbol-hash identifier))) identifier)))])
 
   (export make-any-type
           any-type?)
 
   (define-record-type any-type
     [parent type]
-    [protocol (lambda (new) (lambda () (new (symbol-hash '#:any-type))))])
+    [protocol (lambda (new)
+                (lambda ()
+                  ((new (delay (symbol-hash '#:any-type))))))])
 
-  (export make-empty-type
-          empty-type?)
+  (export type-intersection)
 
-  (define-record-type empty-type
-    [parent type]
-    [protocol (lambda (new) (lambda () (new (symbol-hash '#:empty-type))))])
+  (define (type-intersection . types)
+    todo)
 
   (export type-union
           one-of?
@@ -59,42 +59,27 @@
     [protocol (lambda (new)
                 (lambda types
                   (meta-cond [(fx= (debug-level) 3)
-                                (for-each (lambda (type) (assert (or (type-var? type) (type? type))))
+                                (for-each (lambda (type) (assert (type? type)))
                                           types)])
-                  todo))])
-
-  (export type-intersection
-          all-of?
-          all-of-types)
-
-  (define (type-intersection . types)
-    todo)
-
-  (define-record-type all-of
-    [parent type]
-    [fields types]
-    [protocol (lambda (new)
-                (lambda types
-                  (meta-cond [(fx= (debug-level) 3)
-                                (for-each (lambda (type) (assert (or (type-var? type) (type? type))))
-                                          types)])
-                  todo))])
+                  (let ([types (apply hash-set types)])
+                    ((new (delay (equal-hash types))) types))))])
 
   (export make-alias-type
           alias-type?
           alias-type-head
-          alias-type-body)
+          alias-type-constructor)
 
   (define-record-type alias-type
     [parent type]
-    [fields head body]
+    [fields head constructor]
     [protocol (lambda (new)
-                (lambda (head body)
+                (lambda (head constructor)
                   (meta-cond [(fx= (debug-level) 3)
-                                (assert (type? head))
-                                (assert (procedure? body))
-                                (assert (logbit? 1 (procedure-arity-mask body)))])
-                  todo))])
+                                (assert (nominal-type? head))
+                                (assert (procedure? constructor))
+                                (assert (logbit? 1 (procedure-arity-mask constructor)))
+                                (assert (type? (constructor head)))])
+                  ((new (lambda () todo)) head constructor)))])
 
   (export make-nominal-type
           nominal-type?
@@ -109,44 +94,110 @@
                 (lambda (identifier upper-parameters lower-parameters)
                   (meta-cond [(fx= (debug-level) 3)
                                 (assert (symbol? identifier))
-                                (let loop ([upper-parameters upper-parameters])
-                                  (cond [(pair? upper-parameters)
-                                          (assert (or (type-var? (car upper-parameters)) (type? (car upper-parameters))))
-                                          (loop (cdr upper-parameters))]
-                                        [(null? upper-parameters)]
-                                        [else (assert (or (type-var? upper-parameters) (type? upper-parameters)))]))
-                                (let loop ([lower-parameters lower-parameters])
-                                  (cond [(pair? lower-parameters)
-                                          (assert (or (type-var? (car lower-parameters)) (type? (car lower-parameters))))
-                                          (loop (cdr lower-parameters))]
-                                        [(null? lower-parameters)]
-                                        [else (assert (or (type-var? lower-parameters) (type? lower-parameters)))]))])
-                  ((new (equal-hash (list identifier upper-parameters lower-parameters)))
+                                (assert (list? upper-parameters))
+                                (for-each (lambda (upper-parameter) (assert (type? upper-parameter)))
+                                          upper-parameters)
+                                (assert (list? lower-parameters))
+                                (for-each (lambda (lower-parameter) (assert (type? lower-parameter)))
+                                          lower-parameters)])
+                  ((new (delay (equal-hash (list '#:nominal-type identifier upper-parameters lower-parameters))))
                     identifier
                     upper-parameters
                     lower-parameters)))])
 
+  (export make-procedure-type
+          procedure-type?
+          procedure-type-parameter-types
+          procedure-type-return-type)
+
+  (define-record-type procedure-type
+    [parent type]
+    [fields parameter-types return-type]
+    [protocol (lambda (new)
+                (lambda (parameter-types return-type)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (list? parameter-types))
+                                (for-each (lambda (parameter-type) (assert (type? parameter-types)))
+                                          parameter-types)
+                                (assert (type? return-type))])
+                  ((new (delay (equal-hash (list '#:procedure-type parameter-types return-type))))
+                    parameter-types
+                    return-type)))])
+
+  (define quantified-type-depth
+    (make-parameter 0
+      (lambda (quantified-type-depth)
+        (meta-cond [(fx= (debug-level) 3)
+                      (assert (fixnum? quantified-type-depth))
+                      (assert (fxnonnegative? quantified-type-depth))])
+        quantified-type-depth)))
+
+  (define-record-type debruijn
+    [parent type]
+    [protocol (lambda (new)
+                (lambda (gen-index depth)
+                  ((new (lambda () (list (force gen-index) (fx- (quantified-type-depth) depth)))))))])
+
+  (export make-quantified-type
+          quantified-type?
+          quantified-type-qauntification
+          quantified-type-constructor)
+
+  (define-record-type quantified-type
+    [parent type]
+    [fields qauntification constructor]
+    [protocol (lambda (new)
+                (lambda (qauntification constructor)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (memq qauntification '(for-all exists)))
+                                (assert (procedure? constructor))
+                                (assert (fxpositive? (procedure-arity-mask constructor)))])
+                  (let ([arity (fxfirst-bit-set (procedure-arity-mask constructor))]
+                        [depth (quantified-type-depth)]
+                        [i '#&0])
+                    (assert (fxpositive? arity))
+                    (let ([debruijns (map (~~> (make-debruijn (delay (let ([ix (unbox i)]) (set-box! i (fx1+ ix)) ix)) depth)) (iota arity))])
+                      (let ([body (parameterize ([quantified-type-depth (fx1+ depth)]) (apply constructor debruijns))])
+                        (assert (type? body))
+                        ((new (type-gen-hash body))
+                          qauntification
+                          constructor))))))])
+
   (export make-state
-          state?
-          state-constraints)
+          state?)
 
   (define-record-type state
-    [fields constraints]
+    [fields lts gts]
     [protocol (lambda (new)
                 (case-lambda
-                  [() (new hash-map-empty)]
-                  [(t0 t1 state)
+                  [() (new (hash-map) (hash-map) (hash-map))]
+                  [(lts gts)
+                    (meta-cond [(zero? (optimize-level))
+                                  (assert (hash-map? lts))
+                                  (assert (hash-map? gts))])
                     (meta-cond [(fx= (debug-level) 3)
-                                  (assert (state? state))
-                                  (cond [(type? t0) (assert (type-var? t1))]
-                                        [(type? t1) (assert (type-var? t0))]
-                                        [else (assert (and (type-var? t0) (type-var? t1)))])])
-                    todo]))])
+                                  (hash-map-for-each lts
+                                    (lambda (k v) (assert (type-var? k))
+                                                  (assert (type? v))))
+                                  (hash-map-for-each gts
+                                    (lambda (k v) (assert (type-var? k))
+                                                  (assert (type? v))))])
+                    (new lts gts)]))])
 
-  (export solve)
+  (define (extend-state rel x t state)
+    (meta-cond [(zero? (optimize-level))
+                  (assert (memq rel '(:> <:)))
+                  (assert (state? state))
+                  (assert (type-var? x))
+                  (assert (type? t))])
+    todo)
 
-  (define (solve state)
-    (meta-cond [(zero? (optimize-level)) (assert (state? state))])
+  (export inferred-type)
+
+  (define (inferred-type t state)
+    (meta-cond [(zero? (optimize-level))
+                  (assert (type? t))
+                  (assert (state? state))])
     todo)
 
   (export type>=)
@@ -156,13 +207,13 @@
       [(t0 t1) (type>= t0 t1 (make-state))]
       [(t0 t1 state)
         (meta-cond [(zero? (optimize-level))
-                      (unless (or (type-var? t0) (type? t0)) (assertion-violationf 'type>= "expected (or (type-var? t0) (type? t0)) but got ~s" t0))
-                      (unless (or (type-var? t1) (type? t1)) (assertion-violationf 'type>= "expected (or (type-var? t1) (type? t1)) but got ~s" t1))
-                      (unless (state? state) (assertion-violationf 'type>= "expected (state? state) but got ~s" state))])
+                      (assert (type? t0))
+                      (assert (type? t1))
+                      (assert (state? state))])
         (let type>= ([t0 t0] [t1 t1] [internal-type-vars (hash-set)] [state state])
           (meta-cond [(fx= (debug-level) 3)
-                        (assert (or (type-var? t0) (type? t0)))
-                        (assert (or (type-var? t1) (type? t1)))
+                        (assert (type? t0))
+                        (assert (type? t1))
                         (assert (state? state))])
           (cond [(and (nominal-type? t0) (nominal-type? t1))
                   (if (symbol=? (nominal-type-identifier t0)
@@ -173,18 +224,10 @@
                                 state]
                               [(and (pair? t0-uppers) (pair? t1-uppers))
                                 todo]
-                              [(type? t0-uppers) todo]
-                              [(type? t1-uppers) todo]
                               [else todo]))
                       todo)]
 
                 [else todo]))]))
 
   (record-type-hash-procedure (record-type-descriptor type)
-    (lambda (r #:hash) (type-hash r)))
-
-  (record-type-hash-procedure (record-type-descriptor type-var)
-    (lambda (r #:hash) (symbol-hash (type-var-identifier r))))
-
-  (record-type-equal-procedure (record-type-descriptor type)
-    (lambda (a b #:e?) (= (type-hash a) (type-hash b)))))
+    (lambda (r hash) (hash (force (type-gen-hash r))))))

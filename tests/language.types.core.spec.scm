@@ -4,19 +4,28 @@
         (language types core)
         (hash-map)
         (hash-set)
-        (tests generator)
+        (only (utilities) ~> check-assertion-violationf)
         (dbg))
 
 (print-gensym 'pretty)
 
-(define (gen-unique-nominal-type upper-parameters lower-parameters)
-  (lambda () (make-nominal-type (gensym) upper-parameters lower-parameters)))
+(define-syntax expect-error
+  (syntax-rules ()
+    [(_ body)
+      (let ([who '#:success])
+        (guard (e [(and (who-condition? e) (eq? (condition-who e) who))
+                    (syntax-error #'body "expected error but got result")]
+                  [else (void)])
+          body
+          (raise (make-who-condition who))))]))
 
-(random-seed 1234567)
+(expect-error (make-quantified-type 'yo (lambda (x) x)))
 
-(parameterize ([random-seed (+ 1000 (random 1000000))])
-  (do ([i 10 (fx1- i)])
-      ((fxzero? i))
-    (let* ([t (force (gen-unique-nominal-type '() '()))] [state (type>= t t)])
-      (assert (state? state))
-      (assert (zero? (hash-map-size (state-constraints state)))))))
+(assert (=  (equal-hash (make-quantified-type 'for-all (lambda (x) x)))
+            (equal-hash (make-quantified-type 'for-all (lambda (y) y)))
+            (equal-hash (make-quantified-type 'for-all (lambda (x y) x)))
+            (equal-hash (make-quantified-type 'for-all (lambda (x y) y)))))
+
+(assert (=  (equal-hash (make-quantified-type 'for-all (lambda (x) x)))
+            (equal-hash (make-quantified-type 'for-all (lambda (x) (make-quantified-type 'for-all (lambda (y) x)))))
+            (equal-hash (make-quantified-type 'for-all (lambda (x) (make-quantified-type 'for-all (lambda (y) y)))))))
