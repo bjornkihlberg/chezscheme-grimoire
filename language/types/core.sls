@@ -77,9 +77,9 @@
                   (meta-cond [(fx= (debug-level) 3)
                                 (assert (nominal-type? head))
                                 (assert (procedure? constructor))
-                                (assert (logbit? 1 (procedure-arity-mask constructor)))
-                                (assert (type? (constructor head)))])
-                  ((new (lambda () todo)) head constructor)))])
+                                (assert (logbit? 0 (procedure-arity-mask constructor)))
+                                (assert (type? (constructor)))])
+                  ((new (type-gen-hash head)) head constructor)))])
 
   (export make-nominal-type
           nominal-type?
@@ -136,7 +136,7 @@
     [parent type]
     [protocol (lambda (new)
                 (lambda (gen-index depth)
-                  ((new (lambda () (list (force gen-index) (fx- (quantified-type-depth) depth)))))))])
+                  ((new (lambda () (equal-hash (list '#:debruijn (dbg (force gen-index)) (fx- (quantified-type-depth) depth))))))))])
 
   (export make-quantified-type
           quantified-type?
@@ -154,9 +154,9 @@
                                 (assert (fxpositive? (procedure-arity-mask constructor)))])
                   (let ([arity (fxfirst-bit-set (procedure-arity-mask constructor))]
                         [depth (quantified-type-depth)]
-                        [i '#&0])
+                        [i 0])
                     (assert (fxpositive? arity))
-                    (let ([debruijns (map (~~> (make-debruijn (delay (let ([ix (unbox i)]) (set-box! i (fx1+ ix)) ix)) depth)) (iota arity))])
+                    (let ([debruijns (map (~~> (make-debruijn (delay (let ([ix i]) (set! i (fx1+ ix)) ix)) depth)) (iota arity))])
                       (let ([body (parameterize ([quantified-type-depth (fx1+ depth)]) (apply constructor debruijns))])
                         (assert (type? body))
                         ((new (type-gen-hash body))
@@ -170,7 +170,7 @@
     [fields lts gts]
     [protocol (lambda (new)
                 (case-lambda
-                  [() (new (hash-map) (hash-map) (hash-map))]
+                  [() (new (hash-map) (hash-map))]
                   [(lts gts)
                     (meta-cond [(zero? (optimize-level))
                                   (assert (hash-map? lts))

@@ -29,3 +29,12 @@
 (assert (=  (equal-hash (make-quantified-type 'for-all (lambda (x) x)))
             (equal-hash (make-quantified-type 'for-all (lambda (x) (make-quantified-type 'for-all (lambda (y) x)))))
             (equal-hash (make-quantified-type 'for-all (lambda (x) (make-quantified-type 'for-all (lambda (y) y)))))))
+
+(assert (=  (equal-hash (make-quantified-type 'for-all (lambda (x y) (make-nominal-type 't '() (list x y)))))
+            (equal-hash (make-quantified-type 'for-all (lambda (x y) (make-nominal-type 't '() (list y x)))))))
+
+(assert (not (= (equal-hash (make-quantified-type 'for-all (lambda (x y) (make-nominal-type 't '() (list x y)))))
+                (equal-hash (make-quantified-type 'for-all (lambda (x y) (make-nominal-type 't '() (list x x))))))))
+
+(assert (not (= (equal-hash (make-quantified-type 'for-all (lambda (x y) (make-nominal-type 't (list x) '()))))
+                (equal-hash (make-quantified-type 'for-all (lambda (x y) (make-nominal-type 't '() (list x))))))))
