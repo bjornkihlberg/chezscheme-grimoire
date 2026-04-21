@@ -85,7 +85,7 @@
 
   (define run-logic
     (case-lambda
-      [(logic) (run-logic logic (make-logic-state hash-map-empty))]
+      [(logic) (run-logic logic (make-logic-state (hash-map)))]
       [(logic state)
         (meta-cond [(zero? (optimize-level))
                       (unless (logic? logic) (assertion-violationf 'run-logic "expected (logic? logic) but got ~s" logic))
@@ -178,7 +178,7 @@
   (define (walk x state)
     (meta-cond [(fx= (debug-level) 3) (assert (logic-state? state))])
     (let loop ([x x])
-      (cond [(and (logic-variable? x) (hash-map-lookup x (logic-state-equalities state))) => (~~> (loop (cdr <>)))]
+      (cond [(and (logic-variable? x) (hash-map-lookup (logic-state-equalities state) x)) => (~~> (loop (cdr <>)))]
             [else x])))
 
   (define (== x y)
@@ -187,8 +187,8 @@
         (let ([x (walk x state)]
               [y (walk y state)])
           (cond [(equal? x y) (stream (cons (void) state))]
-                [(logic-variable? x) (stream (cons (void) (make-logic-state (hash-map-insert x y (logic-state-equalities state)))))]
-                [(logic-variable? y) (stream (cons (void) (make-logic-state (hash-map-insert y x (logic-state-equalities state)))))]
+                [(logic-variable? x) (stream (cons (void) (make-logic-state (hash-map-insert (logic-state-equalities state) (cons x y)))))]
+                [(logic-variable? y) (stream (cons (void) (make-logic-state (hash-map-insert (logic-state-equalities state) (cons y x)))))]
                 [else (stream)])))))
 
   (define (observe x)
