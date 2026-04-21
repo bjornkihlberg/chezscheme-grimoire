@@ -42,9 +42,8 @@
                 (lambda (equalities)
                   (meta-cond [(fx= (debug-level) 3)
                                 (assert (hash-map? equalities))
-                                (for-each (lambda (equality)
-                                            (assert (logic-variable? (car equality))))
-                                          (hash-map->alist equalities))])
+                                (hash-map-for-each equalities
+                                  (lambda (var #:y) (assert (logic-variable? var))))])
                   (new equalities)))]
     [opaque #t])
 
