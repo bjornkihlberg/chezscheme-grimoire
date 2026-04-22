@@ -210,3 +210,101 @@
 
 (assert (equal? (stream->list (run-logic (logic-not logic-failure)))
                 (list (void))))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x y)
+                      (== `(,x . 7) `(5 . ,y))
+                      (observe (cons x y)))))
+                '([5 . 7])))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x y)
+                      (== `#(,x 7 1 1 ,y) `#(5 ,y 1 1 7))
+                      (observe (vector x y)))))
+                '(#(5 7))))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x y)
+                      (== `#(,x 7 2 ,y) `#(5 ,y 2 6))
+                      (observe (vector x y)))))
+                '()))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x)
+                      (=/= 5 4)
+                      (== x 2)
+                      (observe x))))
+                '(2)))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x)
+                      (=/= 5 5)
+                      (== x 2)
+                      (observe x))))
+                '()))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x)
+                      (== x 7)
+                      (=/= 5 x)
+                      (observe x))))
+                '(7)))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x)
+                      (== x 7)
+                      (=/= 7 x)
+                      (observe x))))
+                '()))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x y)
+                      (=/= `(,x ,y) '(3 5))
+                      (== x 3)
+                      (observe x))))
+                '(3)))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x)
+                      (=/= 7 x)
+                      (== x 7)
+                      (observe x))))
+                '()))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x y)
+                      (=/= `(,x ,y) '(3 5))
+                      (== x 3)
+                      (== y 6)
+                      (observe x))))
+                '(3)))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x y)
+                      (=/= `(,x ,y) '(3 5))
+                      (== x 3)
+                      (== y 5)
+                      (observe x))))
+                '()))

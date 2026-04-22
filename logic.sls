@@ -3,6 +3,11 @@
 (library (logic)
   (export logic-variable?
           make-logic
+          logic-state
+          logic-state?
+          make-logic-state
+          logic-state-equalities
+          logic-state-disequalities
           logic?
           logic-computation
           logic-flat-map
@@ -18,12 +23,12 @@
           (rename [logic-do logic])
           <-
           ==
+          =/=
           observe
           logic-not)
 
   (import (chezscheme)
           (stream)
-          (hash-map)
           (only (monad) <-)
           (match)
           (only (utilities) ~~>)
@@ -37,14 +42,24 @@
                   (new identifier)))])
 
   (define-record-type logic-state
-    [fields equalities]
+    [fields equalities disequalities]
     [protocol (lambda (new)
-                (lambda (equalities)
+                (lambda (equalities disequalities)
                   (meta-cond [(fx= (debug-level) 3)
-                                (assert (hash-map? equalities))
-                                (hash-map-for-each equalities
-                                  (lambda (var #:y) (assert (logic-variable? var))))])
-                  (new equalities)))]
+                                (assert (list? equalities))
+                                (for-each (lambda (equality)
+                                            (assert (pair? equality))
+                                            (assert (logic-variable? (car equality))))
+                                          equalities)
+                                (assert (list? disequalities))
+                                (for-each (lambda (disequality-store)
+                                            (assert (list? disequality-store))
+                                            (for-each (lambda (disequality)
+                                                        (assert (pair? disequality))
+                                                        (assert (logic-variable? (car disequality))))
+                                                      disequality-store))
+                                          disequalities)])
+                  (new equalities disequalities)))]
     [opaque #t])
 
   (define-record-type logic
@@ -84,7 +99,7 @@
 
   (define run-logic
     (case-lambda
-      [(logic) (run-logic logic (make-logic-state (hash-map)))]
+      [(logic) (run-logic logic (make-logic-state '() '()))]
       [(logic state)
         (meta-cond [(zero? (optimize-level))
                       (unless (logic? logic) (assertion-violationf 'run-logic "expected (logic? logic) but got ~s" logic))
@@ -174,26 +189,94 @@
       [(_ mx body body* ...)
         (logic-flat-map (lambda (x) (logic-do body body* ...)) mx)]))
 
-  (define (walk x state)
-    (meta-cond [(fx= (debug-level) 3) (assert (logic-state? state))])
+  (define (walk x substitutions)
+    (meta-cond [(fx= (debug-level) 3)
+                  (assert (list? substitutions))
+                  (for-each (lambda (substitution)
+                              (assert (pair? substitution))
+                              (assert (logic-variable? (car substitution))))
+                            substitutions)])
     (let loop ([x x])
-      (cond [(and (logic-variable? x) (hash-map-lookup (logic-state-equalities state) x)) => (~~> (loop (cdr <>)))]
+      (cond [(and (logic-variable? x) (assoc x substitutions)) => (~~> (loop (cdr <>)))]
+            [(pair? x) (cons (loop (car x)) (loop (cdr x)))]
+            [(vector? x) (vector-map loop x)]
             [else x])))
+
+  (define (unify x y substitutions)
+    (meta-cond [(fx= (debug-level) 3)
+                  (assert (list? substitutions))
+                  (for-each (lambda (substitution)
+                              (assert (pair? substitution))
+                              (assert (logic-variable? (car substitution))))
+                            substitutions)])
+    (let ([x (walk x substitutions)]
+          [y (walk y substitutions)])
+      (cond [(and (logic-variable? x) (logic-variable? y) (equal? x y)) substitutions]
+            [(logic-variable? x) (cons (cons x y) substitutions)]
+            [(logic-variable? y) (cons (cons y x) substitutions)]
+            [(and (pair? x) (pair? y))
+              (let ([substitutions (unify (car x) (car y) substitutions)])
+                (and substitutions (unify (cdr x) (cdr y) substitutions)))]
+            [(and (vector? x) (vector? y))
+              (and (= (vector-length x) (vector-length y))
+                (do ([i (fx1- (vector-length x)) (fx1- i)] [substitutions substitutions (unify (vector-ref x i) (vector-ref y i) substitutions)])
+                    ((or (not substitutions) (fxnegative? i)) substitutions)))]
+            [else (and (equal? x y) substitutions)])))
+
+  (define (unify* alist-x/y substitutions)
+    (meta-cond [(fx= (debug-level) 3)
+                  (assert (list? alist-x/y))
+                  (for-each (lambda (x/y) (assert (pair? x/y))) alist-x/y)])
+    (if (null? alist-x/y)
+        substitutions
+        (let ([substitutions (unify (caar alist-x/y) (cdar alist-x/y) substitutions)])
+          (and substitutions (unify* (cdr alist-x/y) substitutions)))))
+
+  (define (new-extensions ss-new ss-old)
+    (let loop ([acc '()] [ss-new ss-new])
+      (if (eq? ss-new ss-old)
+          acc
+          (loop (cons (car ss-new) acc)
+                (cdr ss-new)))))
 
   (define (== x y)
     (make-logic
       (lambda (state)
-        (let ([x (walk x state)]
-              [y (walk y state)])
-          (cond [(equal? x y) (stream (cons (void) state))]
-                [(logic-variable? x) (stream (cons (void) (make-logic-state (hash-map-insert (logic-state-equalities state) (cons x y)))))]
-                [(logic-variable? y) (stream (cons (void) (make-logic-state (hash-map-insert (logic-state-equalities state) (cons y x)))))]
-                [else (stream)])))))
+        (cond [(unify x y (logic-state-equalities state)) =>
+                (lambda (substitutions)
+                  (if (eq? substitutions (logic-state-equalities state))
+                      (stream (cons (void) state))
+                      (let loop ([disequalities (logic-state-disequalities state)] [acc '()])
+                        (if (null? disequalities)
+                            (stream (cons (void) (make-logic-state substitutions acc)))
+                            (cond [(unify* (car disequalities) substitutions) =>
+                                    (lambda (new-substitutions)
+                                      (let ([new-disequality-store (new-extensions new-substitutions substitutions)])
+                                        (if (null? new-disequality-store)
+                                            (stream)
+                                            (loop (cdr disequalities) (cons new-disequality-store acc)))))]
+                                  [else (loop (cdr disequalities) acc)])))))]
+              [else (stream)]))))
+
+  (define (=/= x y)
+    (make-logic
+      (lambda (state)
+        (let ([old-substitutions (logic-state-equalities state)])
+          (cond [(unify x y old-substitutions) =>
+                  (lambda (new-substitutions)
+                    (if (eq? new-substitutions old-substitutions)
+                        (stream)
+                        (stream (cons (void)
+                                      (make-logic-state
+                                        old-substitutions
+                                        (cons (new-extensions new-substitutions old-substitutions)
+                                              (logic-state-disequalities state)))))))]
+              [else (stream (cons (void) state))])))))
 
   (define (observe x)
     (make-logic
       (lambda (state)
-        (stream (cons (walk x state) state)))))
+        (stream (cons (walk x (logic-state-equalities state)) state)))))
 
   (define (logic-not logic)
     (meta-cond [(zero? (optimize-level)) (unless (logic? logic) (assertion-violationf 'logic-not "expected (logic? logic) but got ~s" logic))])
@@ -205,9 +288,6 @@
 
   (record-type-equal-procedure (record-type-descriptor logic-variable)
     (lambda (a b #:e?) (eq? a b)))
-
-  (record-type-hash-procedure (record-type-descriptor logic-variable)
-    (lambda (r #:hash) (symbol-hash (logic-variable-identifier r))))
 
   (record-writer (record-type-descriptor logic-variable)
     (lambda (r textual-output-port wr)
