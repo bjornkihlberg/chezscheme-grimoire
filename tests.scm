@@ -10,11 +10,10 @@
     ["stream.spec.scm" "stream.sls"]
     ["amb.spec.scm" "amb.sls"]
     ["propagator.spec.scm" "propagator.sls"]
-    #; ["logic.types.spec.scm" "logic/types.sls"]
     ["unification.spec.scm" "unification.sls"]
     ["logic.spec.scm" "logic.sls"]
     ["synthesis.spec.scm" "synthesis.sls"]
-    #; ["language.types.core.spec.scm" "language/types/core.sls"]))
+    ["language.types.core.spec.scm" "language/types/core.sls"]))
 
 (print-gensym 'pretty)
 

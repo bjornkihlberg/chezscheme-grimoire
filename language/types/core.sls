@@ -4,42 +4,37 @@
   (export)
 
   (import (chezscheme)
-          (hash-map)
-          (hash-set)
           (only (utilities) option ~~>)
           (dbg))
 
   (export type?)
 
-  (define-record-type type
-    [fields gen-hash]
-    [protocol (lambda (new)
-                (lambda (gen-hash)
-                  (meta-cond [(fx= (debug-level) 3)
-                                (assert (procedure? gen-hash))
-                                (assert (logbit? 0 (procedure-arity-mask gen-hash)))])
-                  (new gen-hash)))])
+  (define (type? t)
+    (or (type-var? t)
+        (any-type? t)
+        (one-of? t)
+        (alias-type? t)
+        (nominal-type? t)
+        (refinement-type? t)
+        (procedure-type? t)
+        (case-procedure-type? t)
+        (quantified-type? t)))
 
   (export make-type-var
           type-var?
           type-var-identifier)
 
   (define-record-type type-var
-    [parent type]
     [fields identifier]
     [protocol (lambda (new)
                 (lambda (identifier)
                   (meta-cond [(fx= (debug-level) 3) (assert (symbol? identifier))])
-                  ((new (delay (symbol-hash identifier))) identifier)))])
+                  (new identifier)))])
 
   (export make-any-type
           any-type?)
 
-  (define-record-type any-type
-    [parent type]
-    [protocol (lambda (new)
-                (lambda ()
-                  ((new (delay (symbol-hash '#:any-type))))))])
+  (define-record-type any-type)
 
   (export type-intersection)
 
@@ -54,15 +49,15 @@
     todo)
 
   (define-record-type one-of
-    [parent type]
     [fields types]
     [protocol (lambda (new)
                 (lambda types
                   (meta-cond [(fx= (debug-level) 3)
+                                (assert (list? types))
+                                (assert (fx>= (length types) 2))
                                 (for-each (lambda (type) (assert (type? type)))
                                           types)])
-                  (let ([types (apply hash-set types)])
-                    ((new (delay (equal-hash types))) types))))])
+                  (new types)))])
 
   (export make-alias-type
           alias-type?
@@ -70,16 +65,16 @@
           alias-type-constructor)
 
   (define-record-type alias-type
-    [parent type]
     [fields head constructor]
     [protocol (lambda (new)
                 (lambda (head constructor)
-                  (meta-cond [(fx= (debug-level) 3)
-                                (assert (nominal-type? head))
-                                (assert (procedure? constructor))
-                                (assert (logbit? 0 (procedure-arity-mask constructor)))
-                                (assert (type? (constructor)))])
-                  ((new (type-gen-hash head)) head constructor)))])
+                  (meta-cond
+                    [(fx= (debug-level) 3)
+                      (assert (nominal-type? head))
+                      (assert (procedure? constructor))
+                      (assert (logbit? 0 (procedure-arity-mask constructor)))
+                      (new head (delay (let ([t (constructor)]) (assert (type? t)) t)))]
+                    [else (new head constructor)])))])
 
   (export make-nominal-type
           nominal-type?
@@ -88,7 +83,6 @@
           nominal-type-lower-parameters)
 
   (define-record-type nominal-type
-    [parent type]
     [fields identifier upper-parameters lower-parameters]
     [protocol (lambda (new)
                 (lambda (identifier upper-parameters lower-parameters)
@@ -100,10 +94,7 @@
                                 (assert (list? lower-parameters))
                                 (for-each (lambda (lower-parameter) (assert (type? lower-parameter)))
                                           lower-parameters)])
-                  ((new (delay (equal-hash (list '#:nominal-type identifier upper-parameters lower-parameters))))
-                    identifier
-                    upper-parameters
-                    lower-parameters)))])
+                  (new identifier upper-parameters lower-parameters)))])
 
   (export make-refinement-type
           refinement-type?
@@ -111,110 +102,117 @@
           refinement-type-refinements)
 
   (define-record-type refinement-type
-    [parent type]
     [fields base refinements]
     [protocol (lambda (new)
                 (lambda (base refinements)
                   (meta-cond [(fx= (debug-level) 3)
                                 (assert (type? base))
-                                (assert (hash-set? refinements))])
-                  ((new (delay (equal-hash (list '#:refinement-type base refinements))))
-                    base
-                    refinements)))])
+                                (assert (list? refinements))
+                                (assert (fxpositive? (length refinements)))])
+                  (new base refinements)))])
 
   (export make-procedure-type
           procedure-type?
           procedure-type-parameter-types
+          procedure-type-rest-type
           procedure-type-return-type)
 
   (define-record-type procedure-type
-    [parent type]
-    [fields parameter-types return-type]
+    [fields parameter-types rest-type return-type]
     [protocol (lambda (new)
-                (lambda (parameter-types return-type)
+                (lambda (parameter-types rest-type return-type)
                   (meta-cond [(fx= (debug-level) 3)
                                 (assert (list? parameter-types))
                                 (for-each (lambda (parameter-type) (assert (type? parameter-types)))
                                           parameter-types)
+                                (assert (or (not rest-type) (type? rest-type)))
                                 (assert (type? return-type))])
-                  ((new (delay (equal-hash (list '#:procedure-type parameter-types return-type))))
-                    parameter-types
-                    return-type)))])
+                  (new parameter-types rest-type return-type)))])
 
-  (define quantified-type-depth
-    (make-parameter 0
-      (lambda (quantified-type-depth)
-        (meta-cond [(fx= (debug-level) 3)
-                      (assert (fixnum? quantified-type-depth))
-                      (assert (fxnonnegative? quantified-type-depth))])
-        quantified-type-depth)))
+  (export make-case-procedure-type
+          case-procedure-type?
+          case-procedure-type-cases)
 
-  (define-record-type debruijn
-    [parent type]
+  (define-record-type case-procedure-type
+    [fields cases]
     [protocol (lambda (new)
-                (lambda (gen-index depth)
-                  ((new (lambda () (equal-hash (list '#:debruijn (dbg (force gen-index)) (fx- (quantified-type-depth) depth))))))))])
+                (lambda (cases)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (list? cases))
+                                (assert (fx>= (length cases) 2))
+                                (for-each (lambda (t) (assert (procedure-type? t)))
+                                          cases)
+                                (let loop ([cases cases])
+                                  (unless (null? cases)
+                                    (let ([n (length (procedure-type-parameter-types (car cases)))])
+                                      (if (procedure-type-rest-type (car cases))
+                                          (assert (for-all
+                                                    (lambda (t) (< (length (procedure-type-parameter-types t)) n))
+                                                    (cdr cases)))
+                                          (assert (for-all
+                                                    (lambda (t) (or (procedure-type-rest-type t) (not (= (length (procedure-type-parameter-types t)) n))))
+                                                    (cdr cases)))))
+                                    (loop (cdr cases))))])
+                  (new cases)))])
 
   (export make-quantified-type
           quantified-type?
           quantified-type-qauntification
-          quantified-type-constructor)
+          quantified-type-constructor/nominals
+          quantified-type-constructor/variables)
 
   (define-record-type quantified-type
-    [parent type]
-    [fields qauntification constructor]
+    [fields qauntification constructor/nominals constructor/variables]
     [protocol (lambda (new)
                 (lambda (qauntification constructor)
                   (meta-cond [(fx= (debug-level) 3)
                                 (assert (memq qauntification '(for-all exists)))
                                 (assert (procedure? constructor))
                                 (assert (fxpositive? (procedure-arity-mask constructor)))])
-                  (let ([arity (fxfirst-bit-set (procedure-arity-mask constructor))]
-                        [depth (quantified-type-depth)]
-                        [i 0])
-                    (assert (fxpositive? arity))
-                    (let ([debruijns (map (~~> (make-debruijn (delay (let ([ix i]) (set! i (fx1+ ix)) ix)) depth)) (iota arity))])
-                      (let ([body (parameterize ([quantified-type-depth (fx1+ depth)]) (apply constructor debruijns))])
-                        (assert (type? body))
-                        ((new (type-gen-hash body))
-                          qauntification
-                          constructor))))))])
+                  (let ([arity (fxfirst-bit-set (procedure-arity-mask constructor))])
+                    (meta-cond [(fx= (debug-level) 3)
+                                  (assert (fxpositive? arity))
+                                  (assert (type? (apply constructor (map (~~> (make-type-var (gensym))) (iota arity)))))])
+                    (new
+                      qauntification
+                      (lambda () (apply constructor (map (~~> (make-nominal-type (gensym "nom") '() '())) (iota arity))))
+                      (lambda () (apply constructor (map (~~> (make-type-var (gensym "var"))) (iota arity))))))))])
 
-  (export make-state
-          state?)
+  (export state?)
 
   (define-record-type state
     [fields lts gts]
     [protocol (lambda (new)
                 (case-lambda
-                  [() (new (hash-map) (hash-map))]
+                  [() (new '() '())]
                   [(lts gts)
-                    (meta-cond [(zero? (optimize-level))
-                                  (assert (hash-map? lts))
-                                  (assert (hash-map? gts))])
                     (meta-cond [(fx= (debug-level) 3)
-                                  (hash-map-for-each lts
-                                    (lambda (k v) (assert (type-var? k))
-                                                  (assert (type? v))))
-                                  (hash-map-for-each gts
-                                    (lambda (k v) (assert (type-var? k))
-                                                  (assert (type? v))))])
+                                  (assert (list? lts))
+                                  (for-each (lambda (k/v)
+                                              (assert (pair? k/v))
+                                              (assert (type-var? (car k/v)))
+                                              (assert (type? (cdr k/v))))
+                                            lts)
+                                  (assert (list? gts))
+                                  (for-each (lambda (k/v)
+                                              (assert (pair? k/v))
+                                              (assert (type-var? (car k/v)))
+                                              (assert (type? (cdr k/v))))
+                                            gts)])
                     (new lts gts)]))])
 
-  (define (extend-state rel x t state)
-    (meta-cond [(zero? (optimize-level))
-                  (assert (memq rel '(:> <:)))
+  (define (extend-state-lts x t state)
+    (meta-cond [(fx= (debug-level) 3)
                   (assert (state? state))
                   (assert (type-var? x))
                   (assert (type? t))])
     todo)
 
-  (export inferred-type)
-
-  (define (inferred-type t state)
-    (meta-cond [(zero? (optimize-level))
-                  (assert (type? t))
-                  (assert (state? state))])
+  (define (extend-state-gts x t state)
+    (meta-cond [(fx= (debug-level) 3)
+                  (assert (state? state))
+                  (assert (type-var? x))
+                  (assert (type? t))])
     todo)
 
   (export type>=)
@@ -227,7 +225,7 @@
                       (assert (type? t0))
                       (assert (type? t1))
                       (assert (state? state))])
-        (let type>= ([t0 t0] [t1 t1] [internal-type-vars (hash-set)] [state state])
+        (let type>= ([t0 t0] [t1 t1] [state state])
           (meta-cond [(fx= (debug-level) 3)
                         (assert (type? t0))
                         (assert (type? t1))
@@ -246,5 +244,5 @@
 
                 [else todo]))]))
 
-  (record-type-hash-procedure (record-type-descriptor type)
-    (lambda (r #:hash) (force (type-gen-hash r)))))
+  (record-type-equal-procedure (record-type-descriptor type-var)
+    (lambda (a b e?) (e? (type-var-identifier a) (type-var-identifier b)))))
