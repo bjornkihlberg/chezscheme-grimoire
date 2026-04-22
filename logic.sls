@@ -239,6 +239,16 @@
           (loop (cons (car ss-new) acc)
                 (cdr ss-new)))))
 
+  (define (add-disequality-store new-disequality-store old-disequalities)
+    (if (exists (lambda (old-disequality-store)
+                  (for-all (lambda (x) (member x new-disequality-store)) old-disequality-store))
+                old-disequalities)
+        old-disequalities
+        (cons new-disequality-store
+              (remp (lambda (old-disequality-store)
+                      (for-all (lambda (x) (member x old-disequality-store)) new-disequality-store))
+                    old-disequalities))))
+
   (define (== x y)
     (make-logic
       (lambda (state)
@@ -254,7 +264,7 @@
                                       (let ([new-disequality-store (new-extensions new-substitutions substitutions)])
                                         (if (null? new-disequality-store)
                                             (stream)
-                                            (loop (cdr disequalities) (cons new-disequality-store acc)))))]
+                                            (loop (cdr disequalities) (add-disequality-store new-disequality-store acc)))))]
                                   [else (loop (cdr disequalities) acc)])))))]
               [else (stream)]))))
 
@@ -269,8 +279,9 @@
                         (stream (cons (void)
                                       (make-logic-state
                                         old-substitutions
-                                        (cons (new-extensions new-substitutions old-substitutions)
-                                              (logic-state-disequalities state)))))))]
+                                        (add-disequality-store
+                                          (new-extensions new-substitutions old-substitutions)
+                                          (logic-state-disequalities state)))))))]
               [else (stream (cons (void) state))])))))
 
   (define (observe x)

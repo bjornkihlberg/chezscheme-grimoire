@@ -308,3 +308,25 @@
                       (== y 5)
                       (observe x))))
                 '()))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x y)
+                      (=/= x 3)
+                      (=/= `(,x ,y) '(3 5))
+                      (== x 3)
+                      (== y 6)
+                      (observe x))))
+                '()))
+
+(assert (equal? (stream->list
+                  (run-logic
+                    (logic
+                      (fresh x y)
+                      (=/= `(,x ,y) '(3 5))
+                      (=/= x 3)
+                      (== x 3)
+                      (== y 6)
+                      (observe x))))
+                '()))
