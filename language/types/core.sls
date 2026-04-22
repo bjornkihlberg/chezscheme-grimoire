@@ -11,8 +11,9 @@
 
   (define (type? t)
     (or (type-var? t)
+        (value-type? t)
         (any-type? t)
-        (one-of? t)
+        (one-of-type? t)
         (alias-type? t)
         (nominal-type? t)
         (refinement-type? t)
@@ -31,33 +32,53 @@
                   (meta-cond [(fx= (debug-level) 3) (assert (symbol? identifier))])
                   (new identifier)))])
 
+  (export make-value-type
+          value-type?
+          value-type-value)
+
+  (define-record-type value-type
+    [fields value]
+    [protocol (lambda (new)
+                (lambda (value)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (or (symbol? value)
+                                            (number? value)
+                                            (string? value)
+                                            (char? value)
+                                            (boolean? value)
+                                            (fxvector? value)
+                                            (flvector? value)
+                                            (bytevector? value)
+                                            (null? value)))])
+                  (new value)))])
+
   (export make-any-type
           any-type?)
 
   (define-record-type any-type)
 
-  (export type-intersection)
-
-  (define (type-intersection . types)
-    todo)
+  (define (type-intersection type . types)
+    (apply list type types))
 
   (export type-union
-          one-of?
-          one-of-types)
+          one-of-type?
+          one-of-type-alternatives)
 
-  (define (type-union . types)
-    todo)
+  (define type-union
+    (case-lambda
+      [(type) type]
+      [(type . types) (apply make-one-of-type type types)]))
 
-  (define-record-type one-of
-    [fields types]
+  (define-record-type one-of-type
+    [fields alternatives]
     [protocol (lambda (new)
-                (lambda types
+                (lambda alternatives
                   (meta-cond [(fx= (debug-level) 3)
-                                (assert (list? types))
-                                (assert (fx>= (length types) 2))
+                                (assert (list? alternatives))
+                                (assert (fx>= (length alternatives) 2))
                                 (for-each (lambda (type) (assert (type? type)))
-                                          types)])
-                  (new types)))])
+                                          alternatives)])
+                  (new alternatives)))])
 
   (export make-alias-type
           alias-type?
@@ -230,19 +251,7 @@
                         (assert (type? t0))
                         (assert (type? t1))
                         (assert (state? state))])
-          (cond [(and (nominal-type? t0) (nominal-type? t1))
-                  (if (symbol=? (nominal-type-identifier t0)
-                                (nominal-type-identifier t1))
-                      (let loop  ([t0-uppers (nominal-type-upper-parameters t0)]
-                                  [t1-uppers (nominal-type-upper-parameters t1)])
-                        (cond [(and (null? t0-uppers) (null? t1-uppers))
-                                state]
-                              [(and (pair? t0-uppers) (pair? t1-uppers))
-                                todo]
-                              [else todo]))
-                      todo)]
-
-                [else todo]))]))
+          todo)]))
 
   (record-type-equal-procedure (record-type-descriptor type-var)
     (lambda (a b e?) (e? (type-var-identifier a) (type-var-identifier b)))))
