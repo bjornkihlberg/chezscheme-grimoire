@@ -6,6 +6,7 @@
           gen:fixnum
           gen:flonum
           gen:one-of
+          gen:elem-of
           gen:list-of
           gen:list-of-unique)
 
@@ -30,6 +31,10 @@
   (define (gen:one-of gen0 gen1 . gens)
     (let ([gens (apply vector gen0 gen1 gens)])
       (lambda () ((vector-ref gens (random (vector-length gens)))))))
+
+  (define (gen:elem-of . items)
+    (let ([items (apply vector items)])
+      (lambda () (vector-ref items (random (vector-length items))))))
 
   (define (gen:list-of n gen)
     (lambda ()
