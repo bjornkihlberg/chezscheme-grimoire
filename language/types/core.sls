@@ -17,7 +17,7 @@
         (one-of-type? t)
         (alias-type? t)
         (nominal-type? t)
-        (refinement-type? t)
+        (refined-type? t)
         (procedure-type? t)
         (case-procedure-type? t)
         (quantified-type? t)))
@@ -123,19 +123,37 @@
                                           lower-parameters)])
                   (new identifier upper-parameters lower-parameters)))])
 
-  (export make-refinement-type
-          refinement-type?
-          refinement-type-base
-          refinement-type-refinements)
+  (export make-type-refinement
+          type-refinement?
+          type-refinement-identifier
+          type-refinement-parameter)
 
-  (define-record-type refinement-type
+  (define-record-type type-refinement
+    [fields identifier parameter]
+    [protocol (lambda (new)
+                (lambda (identifier parameter)
+                  (meta-cond [(fx= (debug-level) 3) (assert (symbol? identifier))])
+                  (new identifier parameter)))])
+
+  (export make-refined-type
+          refined-type?
+          refined-type-base
+          refined-type-refinements)
+
+  (define-record-type refined-type
     [fields base refinements]
     [protocol (lambda (new)
                 (lambda (base refinements)
                   (meta-cond [(fx= (debug-level) 3)
                                 (assert (type? base))
                                 (assert (list? refinements))
-                                (assert (fxpositive? (length refinements)))])
+                                (assert (fxpositive? (length refinements)))
+                                (for-each (lambda (refinement) (assert (type-refinement? refinement)))
+                                          refinements)
+                                (let loop ([refinements refinements])
+                                  (unless (null? refinements)
+                                    (assert (not (member (car refinements) (cdr refinements))))
+                                    (loop (cdr refinements))))])
                   (new base refinements)))])
 
   (export make-procedure-type
@@ -260,4 +278,8 @@
           todo)]))
 
   (record-type-equal-procedure (record-type-descriptor type-var)
-    (lambda (a b e?) (e? (type-var-identifier a) (type-var-identifier b)))))
+    (lambda (a b e?) (e? (type-var-identifier a) (type-var-identifier b))))
+
+  (record-type-equal-procedure (record-type-descriptor type-refinement)
+    (lambda (a b e?) (and (e? (type-refinement-identifier a) (type-refinement-identifier b))
+                          (e? (type-refinement-parameter a) (type-refinement-parameter b))))))

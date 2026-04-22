@@ -10,13 +10,12 @@
 
 (random-seed 1234567)
 
-(define gen:symbol-set0 (apply gen:elem-of (map (~~> (gensym)) (iota 50))))
-(define gen:symbol-set1 (apply gen:elem-of (map (~~> (gensym)) (iota 50))))
+(define gen:value-type-symbol-set (apply gen:elem-of (map (~~> (gensym)) (iota 50))))
 
 (define gen:value-type-value
   (gen:one-of
     gen:char
-    gen:symbol-set0
+    gen:value-type-symbol-set
     (gen:string 10)
     (gen:fixnum -100 100)
     (gen:flonum -100.0 100.0)
@@ -30,6 +29,26 @@
 (define (gen:type-union)
   (apply type-union (force (gen:list-of (random 5) gen:type))))
 
+(define gen:nominal-type-identifier-set (apply gen:elem-of (map (~~> (gensym)) (iota 50))))
+
+(define (gen:nominal-type)
+  (make-nominal-type
+    (gen:nominal-type-identifier-set)
+    (force (gen:list-of (random 5) gen:type))
+    (force (gen:list-of (random 5) gen:type))))
+
+(define gen:type-refinement-identifier-set (apply gen:elem-of (map (~~> (gensym)) (iota 50))))
+
+(define (gen:type-refinement)
+  (make-type-refinement
+    (gen:type-refinement-identifier-set)
+    (random 100)))
+
+(define (gen:refined-type)
+  (make-refined-type
+    (gen:type)
+    (force (gen:list-of-unique (fx1+ (random 5)) gen:type-refinement))))
+
 (define gen:type
   (gen:one-of
     gen:value-type
@@ -41,12 +60,15 @@
     gen:value-type
     make-any-type
     make-empty-type
+    gen:nominal-type
+    gen:refined-type
     gen:type-union))
 
 (parameterize ([random-seed (+ 1000 (random 1000000))])
   (do ([i 100 (fx1- i)])
       ((fxzero? i))
-    (assert (type? (gen:type)))))
+    (assert (type? (gen:type)))
+    (assert (not (type? (gen:type-refinement))))))
 
 (define gen:types>=
   (gen:one-of
@@ -54,10 +76,18 @@
     (lambda () (cons (make-any-type) (gen:type)))
     (lambda () (cons (gen:type) (make-empty-type)))
     (lambda ()
-      (let loop ([t0s '()] [t1s '()] [alist-t0/t1 (gen:list-of (random 5) gen:types>=)])
+      (let loop ([t0s '()] [t1s '()] [alist-t0/t1 (force (gen:list-of (random 5) gen:types>=))])
         (if (null? alist-t0/t1)
             (cons (apply type-union t0s)
-                  (apply type-union (gen:list-of (random 5) (apply gen:elem-of t1s))))
+                  (apply type-union (force (gen:list-of (random 5) (apply gen:elem-of t1s)))))
             (loop (cons (caar alist-t0/t1) t0s)
                   (cons (cdar alist-t0/t1) t1s)
-                  (cdr alist-t0/t1)))))))
+                  (cdr alist-t0/t1)))))
+    (lambda ()
+      (let ([t (gen:type)])
+        (cons t (make-refined-type t (force (gen:list-of-unique (fx1+ (random 5)) gen:type-refinement))))))
+    (lambda ()
+      (let ([t (gen:type)]
+            [refinements (force (gen:list-of-unique (fx1+ (random 5)) gen:type-refinement))])
+        (cons (make-refined-type t (force (gen:list-of-unique (fx1+ (random 5)) (apply gen:elem-of refinements))))
+              (make-refined-type t refinements))))))
