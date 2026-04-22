@@ -13,6 +13,7 @@
     (or (type-var? t)
         (value-type? t)
         (any-type? t)
+        (empty-type? t)
         (one-of-type? t)
         (alias-type? t)
         (nominal-type? t)
@@ -33,8 +34,7 @@
                   (new identifier)))])
 
   (export make-value-type
-          value-type?
-          value-type-value)
+          value-type?)
 
   (define-record-type value-type
     [fields value]
@@ -57,6 +57,11 @@
 
   (define-record-type any-type)
 
+  (export make-empty-type
+          empty-type?)
+
+  (define-record-type empty-type)
+
   (define (type-intersection type . types)
     (apply list type types))
 
@@ -66,6 +71,7 @@
 
   (define type-union
     (case-lambda
+      [() (make-empty-type)]
       [(type) type]
       [(type . types) (apply make-one-of-type type types)]))
 
