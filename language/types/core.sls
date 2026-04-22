@@ -168,7 +168,7 @@
                 (lambda (parameter-types rest-type return-type)
                   (meta-cond [(fx= (debug-level) 3)
                                 (assert (list? parameter-types))
-                                (for-each (lambda (parameter-type) (assert (type? parameter-types)))
+                                (for-each (lambda (parameter-type) (assert (type? parameter-type)))
                                           parameter-types)
                                 (assert (or (not rest-type) (type? rest-type)))
                                 (assert (type? return-type))])

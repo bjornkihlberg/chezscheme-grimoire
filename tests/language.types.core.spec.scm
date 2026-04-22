@@ -49,6 +49,15 @@
     (gen:type)
     (force (gen:list-of-unique (fx1+ (random 5)) gen:type-refinement))))
 
+(define (gen:procedure-type)
+  (make-procedure-type
+    (force (gen:list-of (random 5) gen:type))
+    (force
+      (gen:one-of
+        (lambda () #f)
+        gen:type))
+    (gen:type)))
+
 (define gen:type
   (gen:one-of
     gen:value-type
@@ -62,7 +71,8 @@
     make-empty-type
     gen:nominal-type
     gen:refined-type
-    gen:type-union))
+    gen:type-union
+    gen:procedure-type))
 
 (parameterize ([random-seed (+ 1000 (random 1000000))])
   (do ([i 100 (fx1- i)])
@@ -89,5 +99,20 @@
     (lambda ()
       (let ([t (gen:type)]
             [refinements (force (gen:list-of-unique (fx1+ (random 5)) gen:type-refinement))])
-        (cons (make-refined-type t (force (gen:list-of-unique (fx1+ (random 5)) (apply gen:elem-of refinements))))
-              (make-refined-type t refinements))))))
+        (cons (make-refined-type t (force (gen:list-of-unique (fx1+ (random 4)) (apply gen:elem-of refinements))))
+              (make-refined-type t refinements))))
+    (lambda ()
+      (let loop ([arg-t0s '()] [arg-t1s '()] [alist-t0/t1 (force (gen:list-of (random 5) gen:types>=))])
+        (if (null? alist-t0/t1)
+            (let ([ret-t0/ret-t1 (gen:types>=)])
+              (cons (make-procedure-type
+                      arg-t1s
+                      #f
+                      (car ret-t0/ret-t1))
+                    (make-procedure-type
+                      arg-t0s
+                      #f
+                      (cdr ret-t0/ret-t1))))
+            (loop (cons (caar alist-t0/t1) arg-t0s)
+                  (cons (cdar alist-t0/t1) arg-t1s)
+                  (cdr alist-t0/t1)))))))
