@@ -80,13 +80,13 @@
     (assert (type? (gen:type)))
     (assert (not (type? (gen:type-refinement))))))
 
-(define gen:types>=
+(define gen:theory:type>=
   (gen:one-of
     (lambda () (let ([t (gen:type)]) (cons t t)))
     (lambda () (cons (make-any-type) (gen:type)))
     (lambda () (cons (gen:type) (make-empty-type)))
     (lambda ()
-      (let loop ([t0s '()] [t1s '()] [alist-t0/t1 (force (gen:list-of (random 5) gen:types>=))])
+      (let loop ([t0s '()] [t1s '()] [alist-t0/t1 (force (gen:list-of (random 5) gen:theory:type>=))])
         (if (null? alist-t0/t1)
             (cons (apply type-union t0s)
                   (apply type-union (force (gen:list-of (random 5) (apply gen:elem-of t1s)))))
@@ -102,16 +102,16 @@
         (cons (make-refined-type t (force (gen:list-of-unique (fx1+ (random 4)) (apply gen:elem-of refinements))))
               (make-refined-type t refinements))))
     (lambda ()
-      (let loop ([arg-t0s '()] [arg-t1s '()] [alist-t0/t1 (force (gen:list-of (random 5) gen:types>=))])
+      (let loop ([arg-t0s '()] [arg-t1s '()] [alist-t0/t1 (force (gen:list-of (random 5) gen:theory:type>=))])
         (if (null? alist-t0/t1)
-            (let ([ret-t0/ret-t1 (gen:types>=)])
+            (let ([ret-t0/ret-t1 (gen:theory:type>=)])
               (force
                 (gen:one-of
                   (lambda ()
                     (cons (make-procedure-type arg-t1s #f (car ret-t0/ret-t1))
                           (make-procedure-type arg-t0s #f (cdr ret-t0/ret-t1))))
                   (lambda ()
-                    (let ([rest-t0/rest-t1 (gen:types>=)])
+                    (let ([rest-t0/rest-t1 (gen:theory:type>=)])
                       (cons (make-procedure-type arg-t1s (cdr rest-t0/rest-t1) (car ret-t0/ret-t1))
                             (make-procedure-type arg-t0s (car rest-t0/rest-t1) (cdr ret-t0/ret-t1)))))
                   (lambda ()
