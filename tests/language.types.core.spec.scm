@@ -105,14 +105,29 @@
       (let loop ([arg-t0s '()] [arg-t1s '()] [alist-t0/t1 (force (gen:list-of (random 5) gen:types>=))])
         (if (null? alist-t0/t1)
             (let ([ret-t0/ret-t1 (gen:types>=)])
-              (cons (make-procedure-type
-                      arg-t1s
-                      #f
-                      (car ret-t0/ret-t1))
-                    (make-procedure-type
-                      arg-t0s
-                      #f
-                      (cdr ret-t0/ret-t1))))
+              (force
+                (gen:one-of
+                  (lambda ()
+                    (cons (make-procedure-type arg-t1s #f (car ret-t0/ret-t1))
+                          (make-procedure-type arg-t0s #f (cdr ret-t0/ret-t1))))
+                  (lambda ()
+                    (let ([rest-t0/rest-t1 (gen:types>=)])
+                      (cons (make-procedure-type arg-t1s (cdr rest-t0/rest-t1) (car ret-t0/ret-t1))
+                            (make-procedure-type arg-t0s (car rest-t0/rest-t1) (cdr ret-t0/ret-t1)))))
+                  (lambda ()
+                    (cons (make-procedure-type arg-t1s #f (car ret-t0/ret-t1))
+                          (make-procedure-type arg-t0s (gen:type) (cdr ret-t0/ret-t1))))
+                  (lambda ()
+                    (let loop ([arg-t0s (reverse arg-t0s)] [rest-t0 '()] [n (random (length arg-t0s))])
+                      (if (fxzero? n)
+                          (cons (make-procedure-type arg-t1s #f (car ret-t0/ret-t1))
+                                (make-procedure-type
+                                  (reverse arg-t0s)
+                                  (apply type-union rest-t0)
+                                  (cdr ret-t0/ret-t1)))
+                          (loop (cdr arg-t0s)
+                                (cons (car arg-t0s) rest-t0)
+                                (fx1- n))))))))
             (loop (cons (caar alist-t0/t1) arg-t0s)
                   (cons (cdar alist-t0/t1) arg-t1s)
                   (cdr alist-t0/t1)))))))
