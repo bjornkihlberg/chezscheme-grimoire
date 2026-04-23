@@ -29,11 +29,12 @@
     (lambda () (fl+ (fl* (random 1.0) (fl- upper lower)) lower)))
 
   (define (gen:one-of gen0 gen1 . gens)
-    (let ([gens (apply vector gen0 gen1 gens)])
+    (let ([gens (list->vector (filter (lambda (x) x) (cons* gen0 gen1 gens)))])
+      (assert (fx>= (vector-length gens) 2))
       (lambda () ((vector-ref gens (random (vector-length gens)))))))
 
-  (define (gen:elem-of . items)
-    (let ([items (apply vector items)])
+  (define (gen:elem-of item . items)
+    (let ([items (apply vector item items)])
       (lambda () (vector-ref items (random (vector-length items))))))
 
   (define (gen:list-of n gen)
