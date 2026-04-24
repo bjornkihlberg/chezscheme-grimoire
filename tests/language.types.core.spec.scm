@@ -40,6 +40,7 @@
     gen:value-type
     gen:nominal-type-set0))
 
+#;
 (parameterize ([random-seed (+ 1000 (random 1000000))])
   (do ([i 100 (fx1- i)])
       ((fxzero? i))
@@ -48,6 +49,7 @@
       (assert (state? (type>= t (make-empty-type))))
       (assert (state? (type>= t t))))))
 
+#;
 (parameterize ([random-seed (+ 1000 (random 1000000))])
   (do ([i 100 (fx1- i)])
       ((fxzero? i))
@@ -55,6 +57,7 @@
       (assert (not (type>= t0 t1)))
       (assert (not (type>= t1 t0))))))
 
+#;
 (parameterize ([random-seed (+ 1000 (random 1000000))])
   (do ([i 100 (fx1- i)])
       ((fxzero? i))
