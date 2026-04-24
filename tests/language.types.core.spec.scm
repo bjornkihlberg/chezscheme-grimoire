@@ -30,10 +30,10 @@
   (apply gen:elem-of (map (~~> (gensym "set1-nom")) (iota 20))))
 
 (define (gen:nominal-type-set0)
-  (make-nominal-type (force gen:nominal-symbol-set0) '() '()))
+  (make-nominal-type (force gen:nominal-symbol-set0) '() '() #f #f))
 
 (define (gen:nominal-type-set1)
-  (make-nominal-type (force gen:nominal-symbol-set1) '() '()))
+  (make-nominal-type (force gen:nominal-symbol-set1) '() '() #f #f))
 
 (define gen:base-type
   (gen:one-of
@@ -54,3 +54,11 @@
     (let ([t0 (force gen:nominal-type-set0)] [t1 (force gen:nominal-type-set1)])
       (assert (not (type>= t0 t1)))
       (assert (not (type>= t1 t0))))))
+
+(parameterize ([random-seed (+ 1000 (random 1000000))])
+  (do ([i 100 (fx1- i)])
+      ((fxzero? i))
+    (let*  ([t1s (force (gen:list-of-unique (fx1+ (random 10)) gen:base-type))]
+            [t0 (apply type-union t1s)])
+      (for-each (lambda (t1) (assert (state? (type>= t0 t1))))
+                t1s))))

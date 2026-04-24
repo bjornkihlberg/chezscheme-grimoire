@@ -15,9 +15,7 @@
         (any-type? t)
         (empty-type? t)
         (one-of-type? t)
-        (alias-type? t)
         (nominal-type? t)
-        (refined-type? t)
         (procedure-type? t)
         (case-procedure-type? t)
         (quantified-type? t)))
@@ -73,46 +71,45 @@
     (case-lambda
       [() (make-empty-type)]
       [(type) type]
-      [(type . types) (apply make-one-of-type type types)]))
+      [(type . types) (make-one-of-type (cons type types))]))
 
   (define-record-type one-of-type
     [fields alternatives]
     [protocol (lambda (new)
-                (lambda alternatives
+                (lambda (alternatives)
                   (meta-cond [(fx= (debug-level) 3)
-                                (assert (list? alternatives))
-                                (assert (fx>= (length alternatives) 2))
-                                (for-each (lambda (type) (assert (type? type)))
-                                          alternatives)])
+                                (assert (list? alternatives))])
                   (new alternatives)))])
 
-  (export make-alias-type
-          alias-type?
-          alias-type-head
-          alias-type-constructor)
+  (export make-type-refinement
+          type-refinement?
+          type-refinement-identifier
+          type-refinement-parameter
+          type-refinement-predicate)
 
-  (define-record-type alias-type
-    [fields head constructor]
+  (define-record-type type-refinement
+    [fields identifier parameter predicate]
     [protocol (lambda (new)
-                (lambda (head constructor)
-                  (meta-cond
-                    [(fx= (debug-level) 3)
-                      (assert (nominal-type? head))
-                      (assert (procedure? constructor))
-                      (assert (logbit? 0 (procedure-arity-mask constructor)))
-                      (new head (delay (let ([t (constructor)]) (assert (type? t)) t)))]
-                    [else (new head constructor)])))])
+                (lambda (identifier parameter predicate)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (symbol? identifier))
+                                (when predicate
+                                  (assert (procedure? predicate))
+                                  (assert (logbit? 1 (procedure-arity-mask predicate))))])
+                  (new identifier parameter predicate)))])
 
   (export make-nominal-type
           nominal-type?
           nominal-type-identifier
           nominal-type-upper-parameters
-          nominal-type-lower-parameters)
+          nominal-type-lower-parameters
+          nominal-type-alias-constructor
+          nominal-type-refinements)
 
   (define-record-type nominal-type
-    [fields identifier upper-parameters lower-parameters]
+    [fields identifier upper-parameters lower-parameters alias-constructor refinements]
     [protocol (lambda (new)
-                (lambda (identifier upper-parameters lower-parameters)
+                (lambda (identifier upper-parameters lower-parameters alias-constructor refinements)
                   (meta-cond [(fx= (debug-level) 3)
                                 (assert (symbol? identifier))
                                 (assert (list? upper-parameters))
@@ -120,41 +117,22 @@
                                           upper-parameters)
                                 (assert (list? lower-parameters))
                                 (for-each (lambda (lower-parameter) (assert (type? lower-parameter)))
-                                          lower-parameters)])
-                  (new identifier upper-parameters lower-parameters)))])
-
-  (export make-type-refinement
-          type-refinement?
-          type-refinement-identifier
-          type-refinement-parameter)
-
-  (define-record-type type-refinement
-    [fields identifier parameter]
-    [protocol (lambda (new)
-                (lambda (identifier parameter)
-                  (meta-cond [(fx= (debug-level) 3) (assert (symbol? identifier))])
-                  (new identifier parameter)))])
-
-  (export make-refined-type
-          refined-type?
-          refined-type-base
-          refined-type-refinements)
-
-  (define-record-type refined-type
-    [fields base refinements]
-    [protocol (lambda (new)
-                (lambda (base refinements)
-                  (meta-cond [(fx= (debug-level) 3)
-                                (assert (type? base))
-                                (assert (list? refinements))
-                                (assert (fxpositive? (length refinements)))
-                                (for-each (lambda (refinement) (assert (type-refinement? refinement)))
-                                          refinements)
-                                (let loop ([refinements refinements])
-                                  (unless (null? refinements)
-                                    (assert (not (member (car refinements) (cdr refinements))))
-                                    (loop (cdr refinements))))])
-                  (new base refinements)))])
+                                          lower-parameters)
+                                (when alias-constructor
+                                  (assert (not refinements))
+                                  (assert (procedure? alias-constructor))
+                                  (assert (logbit? 0 (procedure-arity-mask alias-constructor))))
+                                (when refinements
+                                  (assert (not alias-constructor))
+                                  (assert (list? refinements))
+                                  (assert (fxpositive? (length refinements)))
+                                  (for-each (lambda (refinement) (assert (type-refinement? refinement)))
+                                            refinements)
+                                  (let loop ([refinements refinements])
+                                    (unless (null? refinements)
+                                      (assert (not (member (car refinements) (cdr refinements))))
+                                      (loop (cdr refinements)))))])
+                  (new identifier upper-parameters lower-parameters alias-constructor refinements)))])
 
   (export make-procedure-type
           procedure-type?
@@ -278,9 +256,13 @@
           (cond [(eq? t0 t1) state]
                 [(any-type? t0) state]
                 [(empty-type? t1) state]
+                [(value-type? t0) (and (equal? t0 t1) state)]
                 [(and (nominal-type? t0) (nominal-type? t1))
                   (and (eq? (nominal-type-identifier t0) (nominal-type-identifier t1))
                     todo)]
+                [(one-of-type? t0)
+                  (cond [(one-of-type? t1) todo]
+                        [else todo])]
                 [else (dbg (values t0 t1)) todo]))]))
 
   (record-type-equal-procedure (record-type-descriptor type-var)
