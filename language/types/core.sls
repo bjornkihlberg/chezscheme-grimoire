@@ -275,11 +275,24 @@
                         (assert (type? t0))
                         (assert (type? t1))
                         (assert (state? state))])
-          todo)]))
+          (cond [(eq? t0 t1) state]
+                [(any-type? t0) state]
+                [(empty-type? t1) state]
+                [(and (nominal-type? t0) (nominal-type? t1))
+                  (and (eq? (nominal-type-identifier t0) (nominal-type-identifier t1))
+                    todo)]
+                [else (dbg (values t0 t1)) todo]))]))
 
   (record-type-equal-procedure (record-type-descriptor type-var)
     (lambda (a b e?) (e? (type-var-identifier a) (type-var-identifier b))))
 
   (record-type-equal-procedure (record-type-descriptor type-refinement)
     (lambda (a b e?) (and (e? (type-refinement-identifier a) (type-refinement-identifier b))
-                          (e? (type-refinement-parameter a) (type-refinement-parameter b))))))
+                          (e? (type-refinement-parameter a) (type-refinement-parameter b)))))
+
+  (record-type-equal-procedure (record-type-descriptor nominal-type)
+    (lambda (a b e?) (and (e? (nominal-type-identifier a) (nominal-type-identifier b))
+                          (e? (nominal-type-upper-parameters a)
+                              (nominal-type-upper-parameters b))
+                          (e? (nominal-type-lower-parameters a)
+                              (nominal-type-lower-parameters b))))))
