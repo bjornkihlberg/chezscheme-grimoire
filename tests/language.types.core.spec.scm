@@ -18,14 +18,19 @@
 ; test hashing and equality:
 ; DONE value-type
 ; TODO type-refinement
-; TODO debruijn-type
-; TODO any-type
-; TODO empty-type
+; DONE any-type
+; DONE empty-type
 ; TODO one-of-type
 ; TODO nominal-type
 ; TODO procedure-type
 ; TODO case-procedure-type
 ; TODO quantified-type
+
+(assert (equal? (make-any-type) (make-any-type)))
+(assert (= (equal-hash (make-any-type)) (equal-hash (make-any-type))))
+
+(assert (equal? (make-empty-type) (make-empty-type)))
+(assert (= (equal-hash (make-empty-type)) (equal-hash (make-empty-type))))
 
 (define gen:value-type
   (gen:one-of

@@ -415,12 +415,6 @@
   (record-type-equal-procedure (record-type-descriptor value-type)
     (lambda (a b e?) (e? (value-type-value a) (value-type-value b))))
 
-  (record-type-equal-procedure (record-type-descriptor any-type)
-    (lambda (#:a #:b #:e?) #t))
-
-  (record-type-equal-procedure (record-type-descriptor empty-type)
-    (lambda (#:a #:b #:e?) #t))
-
   (record-type-equal-procedure (record-type-descriptor procedure-type)
     (lambda (a b e?) (and (=  (procedure-type-arity-mask a)
                               (procedure-type-arity-mask b))
