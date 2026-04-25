@@ -367,7 +367,9 @@
                 [else (dbg (values t0 t1)) todo]))]))
 
   (record-type-hash-procedure (record-type-descriptor value-type)
-    (lambda (r hash) (hash (value-type-value r))))
+    (lambda (r hash) (hash  (if (char? (value-type-value r))
+                                (list '#:char (value-type-value r))
+                                (value-type-value r)))))
 
   (record-type-hash-procedure (record-type-descriptor type-refinement)
     (lambda (r hash) (hash (list (type-refinement-identifier r) (type-refinement-parameter r)))))

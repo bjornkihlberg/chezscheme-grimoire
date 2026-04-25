@@ -43,9 +43,11 @@
                   (gen:value-type))]
             [t1 (parameterize ([random-seed rs])
                   (gen:value-type))])
-        (dbg (values t0 t1))
         (assert (equal? t0 t1))
-        (assert (= (equal-hash t0) (equal-hash t1)))))))
+        (assert (= (equal-hash t0) (equal-hash t1))))
+      (let-values ([(t0 t1) (apply values (force (gen:list-of-unique 2 gen:value-type)))])
+        (dbg (values t0 t1 (equal-hash t0) (equal-hash t1)))
+        (assert (not (= (equal-hash t0) (equal-hash t1))))))))
 
 (define gen:nominal-symbol-set0
   (apply gen:elem-of (map (~~> (gensym "set0-nom")) (iota 20))))
