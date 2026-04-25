@@ -16,7 +16,7 @@
       (force (gen:one-of (lambda () e0) (lambda () e1) (lambda () e*) ...))]))
 
 ; test hashing and equality:
-; TODO value-type
+; DONE value-type
 ; TODO type-refinement
 ; TODO debruijn-type
 ; TODO any-type
@@ -34,6 +34,18 @@
     (lambda () (make-value-type (force (gen:string 5))))
     (lambda () (make-value-type (force (gen:fixnum -100 100))))
     (lambda () (make-value-type (force (gen:flonum -100.0 100.0))))))
+
+(parameterize ([random-seed (+ 1000 (random 1000000))])
+  (do ([i 100 (fx1- i)])
+      ((fxzero? i))
+    (let ([rs (+ 1000 (random 1000000))])
+      (let ([t0 (parameterize ([random-seed rs])
+                  (gen:value-type))]
+            [t1 (parameterize ([random-seed rs])
+                  (gen:value-type))])
+        (dbg (values t0 t1))
+        (assert (equal? t0 t1))
+        (assert (= (equal-hash t0) (equal-hash t1)))))))
 
 (define gen:nominal-symbol-set0
   (apply gen:elem-of (map (~~> (gensym "set0-nom")) (iota 20))))
