@@ -15,6 +15,18 @@
     [(_ e0 e1 e* ...)
       (force (gen:one-of (lambda () e0) (lambda () e1) (lambda () e*) ...))]))
 
+; test hashing and equality:
+; TODO value-type
+; TODO type-refinement
+; TODO debruijn-type
+; TODO any-type
+; TODO empty-type
+; TODO one-of-type
+; TODO nominal-type
+; TODO procedure-type
+; TODO case-procedure-type
+; TODO quantified-type
+
 (define gen:value-type
   (gen:one-of
     (lambda () (make-value-type '()))

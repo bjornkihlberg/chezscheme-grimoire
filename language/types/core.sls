@@ -4,13 +4,16 @@
   (export)
 
   (import (chezscheme)
-          (only (utilities) option ~~>)
+          (hash-map)
+          (hash-set)
+          (only (utilities) option ~~> ~>)
           (dbg))
 
   (export type?)
 
   (define (type? t)
     (or (type-var? t)
+        (debruijn-type? t)
         (value-type? t)
         (any-type? t)
         (empty-type? t)
@@ -64,8 +67,11 @@
     (apply list type types))
 
   (export type-union
+          make-one-of-type
           one-of-type?
-          one-of-type-alternatives)
+          one-of-type-value-type-alternatives
+          one-of-type-procedure-type-alternatives
+          one-of-type-nominal-type-alternatives)
 
   (define type-union
     (case-lambda
@@ -74,47 +80,45 @@
       [types todo]))
 
   (define-record-type one-of-type
-    [fields alternatives]
+    [fields value-type-alternatives procedure-type-alternatives nominal-type-alternatives]
     [protocol (lambda (new)
-                (lambda (alternatives)
+                (lambda (value-type-alternatives procedure-type-alternatives nominal-type-alternatives)
                   (meta-cond [(fx= (debug-level) 3)
-                                (assert (list? alternatives))
-                                (assert (fx>= (length alternatives) 2))
-                                (for-each (lambda (alternative)
-                                            (assert (or (value-type? alternative)
-                                                        (nominal-type? alternative)
-                                                        (procedure-type? alternative)
-                                                        (case-procedure-type? alternative)
-                                                        (quantified-type? alternative))))
-                                          alternatives)
-                                (let loop ([alternatives alternatives])
-                                  (unless (null? alternatives)
-                                    (for-each (lambda (alternative) (assert (not (equal? alternative (car alternatives)))))
-                                              (cdr alternatives))
-                                    (cond [(procedure-type? (car alternatives))
-                                            (let ([mask0 (procedure-type-arity-mask (car alternatives))])
-                                              (for-each (lambda (alternative)
-                                                          (cond [(procedure-type? alternative)
-                                                                  (assert (not (= mask0 (procedure-type-arity-mask alternative))))]
-                                                                [(case-procedure-type? alternative)
-                                                                  (assert (not (= mask0 (case-procedure-type-arity-mask alternative))))]))
-                                                        (cdr alternatives)))]
-                                          [(case-procedure-type? (car alternatives))
-                                            (let ([mask0 (case-procedure-type-arity-mask (car alternatives))])
-                                              (for-each (lambda (alternative)
-                                                          (cond [(procedure-type? alternative)
-                                                                  (assert (not (= mask0 (procedure-type-arity-mask alternative))))]
-                                                                [(case-procedure-type? alternative)
-                                                                  (assert (not (= mask0 (case-procedure-type-arity-mask alternative))))]))
-                                                        (cdr alternatives)))]
-                                          [(quantified-type? (car alternatives))
-                                            todo]
-                                          [(value-type? (car alternatives))
-                                            todo]
-                                          [(nominal-type? (car alternatives))
-                                            todo])
-                                    (loop (cdr alternatives))))])
-                  (new alternatives)))])
+                                (assert (hash-set? value-type-alternatives))
+                                (hash-set-for-each value-type-alternatives
+                                  (lambda (value-type-alternative)
+                                    (assert (value-type? value-type-alternative))))
+                                (assert (hash-map? procedure-type-alternatives))
+                                (hash-map-for-each procedure-type-alternatives
+                                  (rec loop
+                                    (lambda (arity-mask procedure-type-alternative)
+                                      (if (quantified-type? procedure-type-alternative)
+                                          (loop arity-mask (quantified-type-expression/variables procedure-type-alternative))
+                                          (begin
+                                            (assert (fixnum? arity-mask))
+                                            (assert (or (procedure-type? procedure-type-alternative)
+                                                        (case-procedure-type? procedure-type-alternative)))
+                                            (cond [(procedure-type? procedure-type-alternative)
+                                                    (assert (= arity-mask (procedure-type-arity-mask procedure-type-alternative)))]
+                                                  [(case-procedure-type? procedure-type-alternative)
+                                                    (assert (= arity-mask (case-procedure-type-arity-mask procedure-type-alternative)))]))))))
+                                (assert (hash-map? nominal-type-alternatives))
+                                (hash-map-for-each nominal-type-alternatives
+                                  (lambda (identifier nominal-type-alternatives)
+                                    (assert (symbol? identifier))
+                                    (assert (hash-set? nominal-type-alternatives))
+                                    (hash-set-for-each nominal-type-alternatives
+                                      (lambda (nominal-type-alternative)
+                                        (let ([nominal-type-alternative (if (quantified-type? nominal-type-alternative)
+                                                                            (quantified-type-expression/variables nominal-type-alternative)
+                                                                            nominal-type-alternative)])
+                                          (assert (nominal-type? nominal-type-alternative))
+                                          (assert (symbol=? identifier (nominal-type-identifier nominal-type-alternative))))))))
+                                (assert (fx>= (fx+  (hash-set-size value-type-alternatives)
+                                                    (hash-map-size procedure-type-alternatives)
+                                                    (hash-map-size nominal-type-alternatives))
+                                              2))])
+                  (new value-type-alternatives procedure-type-alternatives nominal-type-alternatives)))])
 
   (export make-type-refinement
           type-refinement?
@@ -155,14 +159,10 @@
                                           lower-parameters)
                                 (when alias-constructor (assert (procedure? alias-constructor)))
                                 (when refinements
-                                  (assert (list? refinements))
-                                  (assert (fxpositive? (length refinements)))
-                                  (for-each (lambda (refinement) (assert (type-refinement? refinement)))
-                                            refinements)
-                                  (let loop ([refinements refinements])
-                                    (unless (null? refinements)
-                                      (assert (not (member (car refinements) (cdr refinements))))
-                                      (loop (cdr refinements)))))
+                                  (assert (hash-set? refinements))
+                                  (assert (fxpositive? (hash-set-size refinements)))
+                                  (hash-set-for-each refinements
+                                    (lambda (refinement) (assert (type-refinement? refinement)))))
                                 (cond [(and alias-constructor refinements)
                                         (assert (logbit? 1 (procedure-arity-mask alias-constructor)))
                                         (assert (not (logbit? 0 (procedure-arity-mask alias-constructor))))]
@@ -174,9 +174,9 @@
                                           (assert (not (logbit? 0 (procedure-arity-mask alias-constructor)))))]
                                       [refinements
                                         (assert (not alias-constructor))
-                                        (for-each (lambda (refinement)
-                                                    (assert (not (type-refinement-predicate refinement))))
-                                                  refinements)])])
+                                        (hash-set-for-each refinements
+                                          (lambda (refinement)
+                                            (assert (not (type-refinement-predicate refinement)))))])])
                   (new identifier upper-parameters lower-parameters alias-constructor refinements)))])
 
   (export make-procedure-type
@@ -231,21 +231,76 @@
 
   (export make-quantified-type
           quantified-type?
-          quantified-type-qauntification
-          quantified-type-constructor)
+          quantified-type-quantification
+          quantified-type-constructor
+          quantified-type-expression/nominals
+          quantified-type-expression/variables)
+
+  (define (quantified-type-expression/nominals quantified-type)
+    (meta-cond [(fxzero? (optimize-level)) (assert (quantified-type? quantified-type))])
+    (apply
+      (quantified-type-constructor quantified-type)
+      (~> (quantified-type-constructor quantified-type)
+          (procedure-arity-mask <>)
+          (fxfirst-bit-set <>)
+          (iota <>)
+          (map (~~> (make-nominal-type (gensym "nom") '() '() #f #f)) <>))))
+
+  (define (quantified-type-expression/variables quantified-type)
+    (meta-cond [(fxzero? (optimize-level)) (assert (quantified-type? quantified-type))])
+    (apply
+      (quantified-type-constructor quantified-type)
+      (~> (quantified-type-constructor quantified-type)
+          (procedure-arity-mask <>)
+          (fxfirst-bit-set <>)
+          (iota <>)
+          (map (~~> (make-type-var (gensym "var"))) <>))))
+
+  (define quantified-depth
+    (make-parameter 0
+      (lambda (quantified-depth)
+        (assert (fixnum? quantified-depth))
+        quantified-depth)))
+
+  (export quantified-type-expression/debruijns)
+
+  (define (quantified-type-expression/debruijns quantified-type)
+    (meta-cond [(fx= (debug-level) 3) (assert (quantified-type? quantified-type))])
+    (let ([ix (box 0)] [depth (quantified-depth)])
+      (parameterize ([quantified-depth (fx1+ (quantified-depth))])
+        (apply
+          (quantified-type-constructor quantified-type)
+          (~> (quantified-type-constructor quantified-type)
+              (procedure-arity-mask <>)
+              (fxfirst-bit-set <>)
+              (iota <>)
+              (map (~~> (make-debruijn-type depth (delay (let ([i (unbox ix)]) (set-box! ix (fx1+ i)) i)))) <>))))))
+
+  (define-record-type debruijn-type
+    [fields depth get-index]
+    [protocol (lambda (new)
+                (lambda (depth get-index)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (fixnum? depth))
+                                (assert (procedure? get-index))
+                                (assert (logbit? 0 (procedure-arity-mask get-index)))])
+                  (new depth get-index)))])
 
   (define-record-type quantified-type
-    [fields qauntification constructor]
+    [fields quantification constructor]
     [protocol (lambda (new)
-                (lambda (qauntification constructor)
+                (lambda (quantification constructor)
                   (meta-cond [(fx= (debug-level) 3)
-                                (assert (memq qauntification '(for-all exists)))
+                                (assert (memq quantification '(for-all exists)))
                                 (assert (procedure? constructor))
                                 (assert (fxpositive? (procedure-arity-mask constructor)))
                                 (let ([arity (fxfirst-bit-set (procedure-arity-mask constructor))])
                                   (assert (fxpositive? arity))
-                                  (assert (type? (apply constructor (map (~~> (make-type-var (gensym))) (iota arity))))))])
-                  (new qauntification constructor)))])
+                                  (let ([type (apply constructor (map (~~> (make-type-var (gensym))) (iota arity)))])
+                                    (assert (or (procedure-type? type)
+                                                (nominal-type? type)
+                                                (type-var? type)))))])
+                  (new quantification constructor)))])
 
   (export state?)
 
@@ -311,6 +366,47 @@
                         [else todo])]
                 [else (dbg (values t0 t1)) todo]))]))
 
+  (record-type-hash-procedure (record-type-descriptor value-type)
+    (lambda (r hash) (hash (value-type-value r))))
+
+  (record-type-hash-procedure (record-type-descriptor type-refinement)
+    (lambda (r hash) (hash (list (type-refinement-identifier r) (type-refinement-parameter r)))))
+
+  (record-type-hash-procedure (record-type-descriptor debruijn-type)
+    (lambda (r hash) (hash (list (force (debruijn-type-get-index r)) (fx- (debruijn-type-depth r) (quantified-depth))))))
+
+  (record-type-hash-procedure (record-type-descriptor quantified-type)
+    (lambda (r hash) (hash (list (quantified-type-quantification r) (quantified-type-expression/debruijns r)))))
+
+  (record-type-hash-procedure (record-type-descriptor any-type)
+    (lambda (#:r #:hash) (symbol-hash '#:any-type)))
+
+  (record-type-hash-procedure (record-type-descriptor empty-type)
+    (lambda (#:r #:hash) (symbol-hash '#:empty-type)))
+
+  (record-type-hash-procedure (record-type-descriptor one-of-type)
+    (lambda (r hash) (hash (list  (one-of-type-value-type-alternatives r)
+                                  (one-of-type-procedure-type-alternatives r)
+                                  (one-of-type-nominal-type-alternatives r)))))
+
+  (record-type-hash-procedure (record-type-descriptor nominal-type)
+    (lambda (r hash) (hash (list  (nominal-type-identifier r)
+                                  (nominal-type-upper-parameters r)
+                                  (nominal-type-lower-parameters r)
+                                  (nominal-type-refinements r)))))
+
+  (record-type-hash-procedure (record-type-descriptor procedure-type)
+    (lambda (r hash) (hash (list  (procedure-type-parameter-types r)
+                                  (procedure-type-rest-type r)
+                                  (procedure-type-return-type r)))))
+
+  (record-type-hash-procedure (record-type-descriptor case-procedure-type)
+    (lambda (r hash) (hash (case-procedure-type-cases r))))
+
+  (record-type-equal-procedure (record-type-descriptor debruijn-type)
+    (lambda (a b e?) (and (e? (force (debruijn-type-get-index a)) (force (debruijn-type-get-index b)))
+                          (e? (debruijn-type-depth a) (debruijn-type-depth b)))))
+
   (record-type-equal-procedure (record-type-descriptor type-var)
     (lambda (a b e?) (e? (type-var-identifier a) (type-var-identifier b))))
 
@@ -344,26 +440,29 @@
                           (e? (type-refinement-parameter a) (type-refinement-parameter b)))))
 
   (record-type-equal-procedure (record-type-descriptor quantified-type)
-    (lambda (a b e?) (and (e? (quantified-type-qauntification a)
-                              (quantified-type-qauntification b))
-                          (let ([arity0 (fxfirst-bit-set (procedure-arity-mask (quantified-type-constructor a)))]
-                                [arity1 (fxfirst-bit-set (procedure-arity-mask (quantified-type-constructor b)))])
-                            (and  (= arity0 arity1)
-                                  todo)))))
+    (lambda (a b e?) (and (e? (quantified-type-quantification a)
+                              (quantified-type-quantification b))
+                          (e? (quantified-type-expression/debruijns a)
+                              (quantified-type-expression/debruijns b)))))
 
   (record-type-equal-procedure (record-type-descriptor nominal-type)
     (lambda (a b e?) (and (e? (nominal-type-identifier a) (nominal-type-identifier b))
                           (e? (nominal-type-upper-parameters a)
                               (nominal-type-upper-parameters b))
                           (e? (nominal-type-lower-parameters a)
-                              (nominal-type-lower-parameters b))))))
+                              (nominal-type-lower-parameters b))
+                          (e? (nominal-type-refinements a)
+                              (nominal-type-refinements b)))))
 
-; DONE type-var
-; DONE value-type
-; DONE any-type
-; DONE empty-type
-; TODO one-of-type
-; TODO nominal-type
-; DONE procedure-type
-; DONE case-procedure-type
-; DOING quantified-type
+  (record-type-equal-procedure (record-type-descriptor one-of-type)
+    (lambda (a b e?) (and (e? (one-of-type-value-type-alternatives a) (one-of-type-value-type-alternatives b))
+                          (e? (one-of-type-procedure-type-alternatives a) (one-of-type-procedure-type-alternatives b))
+                          (e? (one-of-type-nominal-type-alternatives a) (one-of-type-nominal-type-alternatives b)))))
+
+  (record-writer (record-type-descriptor debruijn-type)
+    (lambda (r textual-output-port wr)
+      (put-string textual-output-port "#[debruijn-type ")
+      (wr (fx- (debruijn-type-depth r) (quantified-depth)) textual-output-port)
+      (put-char textual-output-port #\:)
+      (wr (force (debruijn-type-get-index r)) textual-output-port)
+      (put-char textual-output-port #\]))))
