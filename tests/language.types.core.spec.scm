@@ -24,7 +24,7 @@
 ; TODO one-of-type
 ; DONE nominal-type
 ; DONE procedure-type
-; TODO case-procedure-type
+; DONE case-procedure-type
 ; TODO quantified-type
 
 (assert (equal? (make-any-type) (make-any-type)))
@@ -110,36 +110,62 @@
     (let-values ([(r0 r1) (apply values (force (gen:list-of-unique 2 gen:nominal-type)))])
       (assert (not (= (equal-hash r0) (equal-hash r1)))))))
 
-(define (gen:procedure-type)
-  (let ([gen:rest-type (gen:one-of (lambda () #f) gen:type)])
+(define (gen:procedure-type arity gen:rest-type)
+  (lambda ()
     (if (fxzero? (gen-tree-max-depth))
         (make-procedure-type '() #f (force gen:type))
         (parameterize ([gen-tree-max-depth (fx1- (gen-tree-max-depth))])
           (make-procedure-type
-            (force (gen:list-of (random 5) gen:type))
-            (force gen:rest-type)
+            (force (gen:list-of arity gen:type))
+            (and gen:rest-type (force gen:rest-type))
             (force gen:type))))))
 
-(define gen:type
-  (gen:one-of
-    gen:value-type
-    gen:value-type
-    gen:value-type
-    gen:value-type
-    gen:value-type
-    gen:nominal-type
-    gen:procedure-type))
+(define (gen:case-procedure-type gen:rest-type)
+  (lambda ()
+    (do  ([i (fx+ (random 5) 2) (fx1- i)]
+          [arity (random 3) (fx+ arity (fx1+ (random 3)))]
+          [arities '() (cons arity arities)])
+        ((fxzero? i)
+          (make-case-procedure-type
+            (fold-left
+              (lambda (cases arity)
+                (cons (force (gen:procedure-type arity #f)) cases))
+              (cond [(force gen:rest-type) => (~~> (list (force (gen:procedure-type (random 5) (delay <>)))))]
+                    [else '()])
+              arities))))))
+
+(define rest-type-gen
+  (delay
+    (gen:one-of
+      (lambda () #f)
+      gen:type)))
+
+(define (gen:type)
+  (force
+    (if (fxzero? (gen-tree-max-depth))
+        (gen:one-of
+          gen:value-type
+          gen:nominal-type)
+        (gen:one-of
+          gen:value-type
+          gen:value-type
+          gen:value-type
+          gen:value-type
+          gen:value-type
+          gen:nominal-type
+          (lambda () (force (gen:procedure-type (random 5) (rest-type-gen))))
+          (lambda () (force (gen:case-procedure-type (rest-type-gen))))))))
 
 (parameterize ([random-seed (+ 1000 (random 1000000))])
   (do ([i 100 (fx1- i)])
       ((fxzero? i))
     (let ([rs (+ 1000 (random 1000000))])
-      (let ([r0 (parameterize ([random-seed rs]) (force gen:type))]
-            [r1 (parameterize ([random-seed rs]) (force gen:type))])
-        (assert (equal? r0 r1))
-        (assert (= (equal-hash r0) (equal-hash r1)))))
-    (let-values ([(r0 r1) (apply values (force (gen:list-of-unique 2 gen:type)))])
-      (assert (not (= (equal-hash r0) (equal-hash r1)))))))
+      (let ([t0 (parameterize ([random-seed rs]) (force gen:type))]
+            [t1 (parameterize ([random-seed rs]) (force gen:type))])
+        (assert (equal? t0 t1))
+        (assert (= (equal-hash t0) (equal-hash t1)))))
+    (let-values ([(t0 t1) (apply values (force (gen:list-of-unique 2 gen:type)))])
+      (assert (not (= (equal-hash t0) (equal-hash t1)))))))
 
 #;
 (parameterize ([random-seed (+ 1000 (random 1000000))])

@@ -216,15 +216,16 @@
                                 (for-each (lambda (t) (assert (procedure-type? t)))
                                           cases)
                                 (let loop  ([cases (cdr cases)]
-                                            [n (length (procedure-type-parameter-types (car cases)))]
-                                            [rest? (and (procedure-type-rest-type (car cases)) #t)])
-                                  (when rest? (assert (null? cases)))
+                                            [n (length (procedure-type-parameter-types (car cases)))])
                                   (unless (null? cases)
                                     (let ([m (length (procedure-type-parameter-types (car cases)))])
-                                      (assert (fx> m n))
-                                      (loop (cdr cases)
-                                            m
-                                            (and (procedure-type-rest-type (car cases)) #t)))))])
+                                      (if (null? (cdr cases))
+                                          (unless (procedure-type-rest-type (car cases))
+                                            (assert (fx> m n)))
+                                          (begin
+                                            (assert (not (procedure-type-rest-type (car cases))))
+                                            (assert (fx> m n))
+                                            (loop (cdr cases) m))))))])
                   (new
                     (fold-left (lambda (acc procedure-type) (fxior acc (procedure-type-arity-mask procedure-type))) 0 cases)
                     cases)))])
