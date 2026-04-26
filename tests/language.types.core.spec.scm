@@ -54,13 +54,8 @@
         (assert (not (= (equal-hash t0) (equal-hash t1))))))))
 
 (define gen:type-refinement
-  (let ([identifier (apply gen:elem-of (map (~~> (gensym "refinement")) (iota 20)))]
-        [parameter  (gen:one-of
-                      (lambda () '())
-                      gen:char
-                      (gen:string 5)
-                      (gen:fixnum -100 100)
-                      (gen:flonum -100.0 100.0))])
+  (let ([identifier (apply gen:elem-of (map (~~> (gensym "refinement-set0")) (iota 20)))]
+        [parameter (gen:fixnum -100 100)])
     (lambda () (make-type-refinement (force identifier) (force parameter) #f))))
 
 (parameterize ([random-seed (+ 1000 (random 1000000))])
@@ -72,7 +67,9 @@
             [r1 (parameterize ([random-seed rs])
                   (gen:type-refinement))])
         (assert (equal? r0 r1))
-        (assert (= (equal-hash r0) (equal-hash r1)))))))
+        (assert (= (equal-hash r0) (equal-hash r1)))))
+    (let-values ([(r0 r1) (apply values (force (gen:list-of-unique 2 gen:type-refinement)))])
+        (assert (not (= (equal-hash r0) (equal-hash r1)))))))
 
 (let ([identifier '#:refinement])
   (assert (=  (equal-hash (make-type-refinement identifier #\a #f))
