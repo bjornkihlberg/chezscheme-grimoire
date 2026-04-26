@@ -17,7 +17,7 @@
 
 ; test hashing and equality:
 ; DONE value-type
-; TODO type-refinement
+; DONE type-refinement
 ; DONE any-type
 ; DONE empty-type
 ; TODO one-of-type
@@ -51,8 +51,32 @@
         (assert (equal? t0 t1))
         (assert (= (equal-hash t0) (equal-hash t1))))
       (let-values ([(t0 t1) (apply values (force (gen:list-of-unique 2 gen:value-type)))])
-        (dbg (values t0 t1 (equal-hash t0) (equal-hash t1)))
         (assert (not (= (equal-hash t0) (equal-hash t1))))))))
+
+(define gen:type-refinement
+  (let ([identifier (apply gen:elem-of (map (~~> (gensym "refinement")) (iota 20)))]
+        [parameter  (gen:one-of
+                      (lambda () '())
+                      gen:char
+                      (gen:string 5)
+                      (gen:fixnum -100 100)
+                      (gen:flonum -100.0 100.0))])
+    (lambda () (make-type-refinement (force identifier) (force parameter) #f))))
+
+(parameterize ([random-seed (+ 1000 (random 1000000))])
+  (do ([i 100 (fx1- i)])
+      ((fxzero? i))
+    (let ([rs (+ 1000 (random 1000000))])
+      (let ([r0 (parameterize ([random-seed rs])
+                  (gen:type-refinement))]
+            [r1 (parameterize ([random-seed rs])
+                  (gen:type-refinement))])
+        (assert (equal? r0 r1))
+        (assert (= (equal-hash r0) (equal-hash r1)))))))
+
+(let ([identifier '#:refinement])
+  (assert (=  (equal-hash (make-type-refinement identifier #\a #f))
+              (equal-hash (make-type-refinement identifier 97 #f)))))
 
 (define gen:nominal-symbol-set0
   (apply gen:elem-of (map (~~> (gensym "set0-nom")) (iota 20))))
