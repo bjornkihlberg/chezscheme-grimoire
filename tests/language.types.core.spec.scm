@@ -2,6 +2,7 @@
 
 (import (chezscheme)
         (language types core)
+        (hash-set)
         (only (utilities) ~> ~~>)
         (tests generator)
         (dbg))
@@ -44,28 +45,28 @@
   (do ([i 100 (fx1- i)])
       ((fxzero? i))
     (let ([rs (+ 1000 (random 1000000))])
-      (let ([t0 (parameterize ([random-seed rs])
-                  (gen:value-type))]
-            [t1 (parameterize ([random-seed rs])
-                  (gen:value-type))])
+      (let ([t0 (parameterize ([random-seed rs]) (force gen:value-type))]
+            [t1 (parameterize ([random-seed rs]) (force gen:value-type))])
         (assert (equal? t0 t1))
         (assert (= (equal-hash t0) (equal-hash t1))))
       (let-values ([(t0 t1) (apply values (force (gen:list-of-unique 2 gen:value-type)))])
         (assert (not (= (equal-hash t0) (equal-hash t1))))))))
 
 (define gen:type-refinement
-  (let ([identifier (apply gen:elem-of (map (~~> (gensym "refinement-set0")) (iota 20)))]
-        [parameter (gen:fixnum -100 100)])
-    (lambda () (make-type-refinement (force identifier) (force parameter) #f))))
+  (let ([gen:identifier (apply gen:elem-of (map (~~> (gensym "refinement")) (iota 20)))]
+        [gen:parameter (gen:fixnum -100 100)])
+    (lambda ()
+      (make-type-refinement
+        (force gen:identifier)
+        (force gen:parameter)
+        #f))))
 
 (parameterize ([random-seed (+ 1000 (random 1000000))])
   (do ([i 100 (fx1- i)])
       ((fxzero? i))
     (let ([rs (+ 1000 (random 1000000))])
-      (let ([r0 (parameterize ([random-seed rs])
-                  (gen:type-refinement))]
-            [r1 (parameterize ([random-seed rs])
-                  (gen:type-refinement))])
+      (let ([r0 (parameterize ([random-seed rs]) (force gen:type-refinement))]
+            [r1 (parameterize ([random-seed rs]) (force gen:type-refinement))])
         (assert (equal? r0 r1))
         (assert (= (equal-hash r0) (equal-hash r1)))))
     (let-values ([(r0 r1) (apply values (force (gen:list-of-unique 2 gen:type-refinement)))])
@@ -75,22 +76,59 @@
   (assert (=  (equal-hash (make-type-refinement identifier #\a #f))
               (equal-hash (make-type-refinement identifier 97 #f)))))
 
-(define gen:nominal-symbol-set0
-  (apply gen:elem-of (map (~~> (gensym "set0-nom")) (iota 20))))
+(define gen-tree-max-depth
+  (make-parameter 5
+    (lambda (gen-tree-max-depth)
+      (assert (fixnum? gen-tree-max-depth))
+      (assert (fxnonnegative? gen-tree-max-depth))
+      gen-tree-max-depth)))
 
-(define gen:nominal-symbol-set1
-  (apply gen:elem-of (map (~~> (gensym "set1-nom")) (iota 20))))
+(define gen:nominal-type
+  (let ([gen:identifier (apply gen:elem-of (map (~~> (gensym "nominal")) (iota 20)))]
+        [gen:refinement (gen:one-of
+                          (lambda () (apply hash-set (force (gen:list-of-unique (fx1+ (random 5)) gen:type-refinement))))
+                          (lambda () #f))])
+    (lambda ()
+      (if (fxzero? (gen-tree-max-depth))
+          (make-nominal-type (force gen:identifier) '() '() #f #f)
+          (parameterize ([gen-tree-max-depth (fx1- (gen-tree-max-depth))])
+            (make-nominal-type
+              (force gen:identifier)
+              (force (gen:list-of (random 5) gen:type))
+              (force (gen:list-of (random 5) gen:type))
+              #f
+              (force gen:refinement)))))))
 
-(define (gen:nominal-type-set0)
-  (make-nominal-type (force gen:nominal-symbol-set0) '() '() #f #f))
+(parameterize ([random-seed (+ 1000 (random 1000000))] [gen-tree-max-depth 0])
+  (do ([i 100 (fx1- i)])
+      ((fxzero? i))
+    (let ([rs (+ 1000 (random 1000000))])
+      (let ([r0 (parameterize ([random-seed rs]) (force gen:nominal-type))]
+            [r1 (parameterize ([random-seed rs]) (force gen:nominal-type))])
+        (assert (equal? r0 r1))
+        (assert (= (equal-hash r0) (equal-hash r1)))))
+    (let-values ([(r0 r1) (apply values (force (gen:list-of-unique 2 gen:nominal-type)))])
+        (assert (not (= (equal-hash r0) (equal-hash r1)))))))
 
-(define (gen:nominal-type-set1)
-  (make-nominal-type (force gen:nominal-symbol-set1) '() '() #f #f))
-
-(define gen:base-type
+(define gen:type
   (gen:one-of
     gen:value-type
-    gen:nominal-type-set0))
+    gen:value-type
+    gen:value-type
+    gen:value-type
+    gen:value-type
+    gen:nominal-type))
+
+(parameterize ([random-seed (+ 1000 (random 1000000))])
+  (do ([i 100 (fx1- i)])
+      ((fxzero? i))
+    (let ([rs (+ 1000 (random 1000000))])
+      (let ([r0 (parameterize ([random-seed rs]) (force gen:type))]
+            [r1 (parameterize ([random-seed rs]) (force gen:type))])
+        (assert (equal? r0 r1))
+        (assert (= (equal-hash r0) (equal-hash r1)))))
+    (let-values ([(r0 r1) (apply values (force (gen:list-of-unique 2 gen:type)))])
+        (assert (not (= (equal-hash r0) (equal-hash r1)))))))
 
 #;
 (parameterize ([random-seed (+ 1000 (random 1000000))])
