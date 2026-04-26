@@ -22,8 +22,8 @@
 ; DONE any-type
 ; DONE empty-type
 ; TODO one-of-type
-; TODO nominal-type
-; TODO procedure-type
+; DONE nominal-type
+; DONE procedure-type
 ; TODO case-procedure-type
 ; TODO quantified-type
 
@@ -48,9 +48,9 @@
       (let ([t0 (parameterize ([random-seed rs]) (force gen:value-type))]
             [t1 (parameterize ([random-seed rs]) (force gen:value-type))])
         (assert (equal? t0 t1))
-        (assert (= (equal-hash t0) (equal-hash t1))))
-      (let-values ([(t0 t1) (apply values (force (gen:list-of-unique 2 gen:value-type)))])
-        (assert (not (= (equal-hash t0) (equal-hash t1))))))))
+        (assert (= (equal-hash t0) (equal-hash t1)))))
+    (let-values ([(t0 t1) (apply values (force (gen:list-of-unique 2 gen:value-type)))])
+      (assert (not (= (equal-hash t0) (equal-hash t1)))))))
 
 (define gen:type-refinement
   (let ([gen:identifier (apply gen:elem-of (map (~~> (gensym "refinement")) (iota 20)))]
@@ -70,7 +70,7 @@
         (assert (equal? r0 r1))
         (assert (= (equal-hash r0) (equal-hash r1)))))
     (let-values ([(r0 r1) (apply values (force (gen:list-of-unique 2 gen:type-refinement)))])
-        (assert (not (= (equal-hash r0) (equal-hash r1)))))))
+      (assert (not (= (equal-hash r0) (equal-hash r1)))))))
 
 (let ([identifier '#:refinement])
   (assert (=  (equal-hash (make-type-refinement identifier #\a #f))
@@ -108,7 +108,17 @@
         (assert (equal? r0 r1))
         (assert (= (equal-hash r0) (equal-hash r1)))))
     (let-values ([(r0 r1) (apply values (force (gen:list-of-unique 2 gen:nominal-type)))])
-        (assert (not (= (equal-hash r0) (equal-hash r1)))))))
+      (assert (not (= (equal-hash r0) (equal-hash r1)))))))
+
+(define (gen:procedure-type)
+  (let ([gen:rest-type (gen:one-of (lambda () #f) gen:type)])
+    (if (fxzero? (gen-tree-max-depth))
+        (make-procedure-type '() #f (force gen:type))
+        (parameterize ([gen-tree-max-depth (fx1- (gen-tree-max-depth))])
+          (make-procedure-type
+            (force (gen:list-of (random 5) gen:type))
+            (force gen:rest-type)
+            (force gen:type))))))
 
 (define gen:type
   (gen:one-of
@@ -117,7 +127,8 @@
     gen:value-type
     gen:value-type
     gen:value-type
-    gen:nominal-type))
+    gen:nominal-type
+    gen:procedure-type))
 
 (parameterize ([random-seed (+ 1000 (random 1000000))])
   (do ([i 100 (fx1- i)])
@@ -128,7 +139,7 @@
         (assert (equal? r0 r1))
         (assert (= (equal-hash r0) (equal-hash r1)))))
     (let-values ([(r0 r1) (apply values (force (gen:list-of-unique 2 gen:type)))])
-        (assert (not (= (equal-hash r0) (equal-hash r1)))))))
+      (assert (not (= (equal-hash r0) (equal-hash r1)))))))
 
 #;
 (parameterize ([random-seed (+ 1000 (random 1000000))])
