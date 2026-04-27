@@ -347,5 +347,14 @@
   (record-type-hash-procedure (record-type-descriptor hash-set)
     (lambda (r #:hash) (hash-set-hash r)))
 
+  (record-type-equal-procedure (record-type-descriptor leaf)
+    (lambda (a b e?) (and (= (leaf-hash a) (leaf-hash b))
+                          (e? (leaf-value a) (leaf-value b)))))
+
+  (record-type-equal-procedure (record-type-descriptor branch)
+    (lambda (a b e?) (and (= (branch-hash a) (branch-hash b))
+                          (e? (branch-items a) (branch-items b)))))
+
   (record-type-equal-procedure (record-type-descriptor hash-set)
-    (lambda (a b e?) (= (hash-set-hash a) (hash-set-hash b)))))
+    (lambda (a b e?) (and (= (hash-set-hash a) (hash-set-hash b))
+                          (e? (hash-set-content a) (hash-set-content b))))))

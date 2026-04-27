@@ -347,3 +347,32 @@
         (assert (hash-set-contains? hs (* -1 (add1 i))))
         (assert (hash-set-contains? hs (integer->char i)))
         (assert (not (hash-set-contains? hs i)))))))
+
+(parameterize ([random-seed (+ 1000 (random 1000000))])
+  (do ([i 100 (fx1- i)])
+      ((fxzero? i))
+    (let ([v0 (+ 2 (random 1000))])
+      (let ([v1 (* -1 (add1 v0))]
+            [v2 (integer->char v0)])
+        (let ([hs (hash-set v0)])
+          (assert (= (hash-set-size hs) 1))
+          (assert (hash-set-contains? hs v0))
+          (assert (not (hash-set-contains? hs v1)))
+          (assert (not (hash-set-contains? hs v2))))
+        (assert (not (equal? (hash-set v0 v1) (hash-set v0 v2))))
+        (assert (not (equal? (hash-set v0 v1) (hash-set v2 v0))))
+        (let ([hs0 (hash-set v0 v1 v2)]
+              [hs1 (hash-set v1 v0 v2)]
+              [hs2 (hash-set v1 v2 v0)]
+              [hs3 (hash-set v2 v1 v0)]
+              [hs4 (hash-set v2 v0 v1)])
+          (assert (= 3  (hash-set-size hs0)
+                        (hash-set-size hs1)
+                        (hash-set-size hs2)
+                        (hash-set-size hs3)
+                        (hash-set-size hs4)))
+          (assert (=  (equal-hash hs0)
+                      (equal-hash hs1)
+                      (equal-hash hs2)
+                      (equal-hash hs3)
+                      (equal-hash hs4))))))))
