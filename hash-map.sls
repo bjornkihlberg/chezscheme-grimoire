@@ -312,23 +312,19 @@
   (record-type-hash-procedure (record-type-descriptor hash-map)
     (lambda (r #:hash) (hash-map-hash r)))
 
+  (record-type-equal-procedure (record-type-descriptor leaf)
+    (lambda (a b e?) (and (= (leaf-hash a) (leaf-hash b))
+                          (= (leaf-size a) (leaf-size b))
+                          (for-all
+                            (lambda (a-key/value)
+                              (exists (lambda (b-key/value) (e? a-key/value b-key/value))
+                                      (leaf-alist-key/value b)))
+                            (leaf-alist-key/value a)))))
+
+  (record-type-equal-procedure (record-type-descriptor branch)
+    (lambda (a b e?) (and (= (branch-hash a) (branch-hash b))
+                          (e? (branch-items a) (branch-items b)))))
+
   (record-type-equal-procedure (record-type-descriptor hash-map)
-    (lambda (a b e?)
-      ; OPTIMIZE compare hashes in branches with no collisons
-      (and (e? (hash-map-hash a) (hash-map-hash b))
-        (let loop ([a (hash-map-content a)] [b (hash-map-content b)])
-          (cond [(eq? a b)]
-                [(and (leaf? a) (leaf? b))
-                  (and
-                    (= (leaf-size a) (leaf-size b))
-                    (for-all
-                      (lambda (a-key/value)
-                        (exists (lambda (b-key/value) (e? a-key/value b-key/value))
-                                (leaf-alist-key/value b)))
-                      (leaf-alist-key/value a)))]
-                [else (and (branch? a) (branch? b)
-                        (e? (branch-size a) (branch-size b))
-                        (do ([i 0 (fx1+ i)] [x? #t
-                                                (and x? (loop (vector-ref (branch-items a) i)
-                                                              (vector-ref (branch-items b) i)))])
-                            ((or (not x?) (fx= i branch-factor)) x?)))]))))))
+    (lambda (a b e?) (and (= (hash-map-hash a) (hash-map-hash b))
+                          (e? (hash-map-content a) (hash-map-content b))))))
