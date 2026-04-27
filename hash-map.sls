@@ -20,17 +20,34 @@
                   (unless (procedure? f) (assertion-violationf 'hash-map-for-each "expected (procedure? f) but got ~s" f))
                   (unless (= (procedure-arity-mask f) #b100) (assertion-violationf 'hash-map-for-each "expected (= (procedure-arity-mask f) #b100) but got ~a" (parameterize ([print-radix 2]) (format #f "~s" (procedure-arity-mask f)))))])
     (let loop ([content (hash-map-content hm)])
-      (cond [(leaf? content) (f (leaf-key content) (leaf-value content))]
+      (cond [(leaf? content) (for-each (lambda (key/value) (f (car key/value) (cdr key/value))) (leaf-alist-key/value content))]
             [(branch? content) (vector-for-each loop (branch-items content))])))
 
   (define (hash? x) (and (number? x) (exact? x) (positive? x)))
 
   (define-record-type leaf
-    [fields key-hash key value hash]
+    [fields size key-hash alist-key/value hash]
     [protocol (lambda (new)
-                (lambda (key value)
-                  (let ([key-hash (equal-hash key)])
-                    (new key-hash key value (equal-hash (cons key-hash value))))))])
+                (lambda (alist-key/value)
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (list? alist-key/value))
+                                (assert (pair? alist-key/value))
+                                (assert (pair? (car alist-key/value)))
+                                (for-each (lambda (key/value)
+                                            (assert (pair? key/value))
+                                            (assert (= (equal-hash (caar alist-key/value)) (equal-hash (car key/value)))))
+                                          (cdr alist-key/value))
+                                (let loop ([alist-key/value alist-key/value] [vh0 (equal-hash (cdar alist-key/value))])
+                                  (unless (null? alist-key/value)
+                                    (let ([vh1 (equal-hash (cdar alist-key/value))])
+                                      (assert (>= vh1 vh0))
+                                      (assert (not (assoc (caar alist-key/value) (cdr alist-key/value))))
+                                      (loop (cdr alist-key/value) vh1))))])
+                  (new
+                    (length alist-key/value)
+                    (equal-hash (caar alist-key/value))
+                    alist-key/value
+                    (equal-hash alist-key/value))))])
 
   (define-syntax branch-factor (identifier-syntax 4))
   (define-syntax branch-index-mask (identifier-syntax #b11))
@@ -56,7 +73,7 @@
                                 (assert (vector? items))
                                 (assert (fx= (vector-length items) branch-factor))
                                 (do  ([i 0 (fx1+ i)]
-                                      [n-leaves 0 (if (leaf? (vector-ref items i)) (fx1+ n-leaves) n-leaves)]
+                                      [n-leaves 0 (if (leaf? (vector-ref items i)) (fx+ (leaf-size (vector-ref items i)) n-leaves) n-leaves)]
                                       [n-branches 0 (if (branch? (vector-ref items i)) (fx1+ n-branches) n-branches)])
                                     ((fx= i branch-factor)
                                       (when (fxzero? n-branches)
@@ -68,7 +85,7 @@
                                           [else (assert (not item))])))])
                   (do ([i 0 (fx1+ i)] [size/length (cons 0 0)
                                         (let ([item (vector-ref items i)])
-                                          (cond [(leaf? item) (cons (fx1+ (car size/length)) (fx1+ (cdr size/length)))]
+                                          (cond [(leaf? item) (cons (fx+ (leaf-size item) (car size/length)) (fx1+ (cdr size/length)))]
                                                 [(branch? item) (cons (fx+ (branch-size item) (car size/length)) (fx1+ (cdr size/length)))]
                                                 [else size/length]))])
                       ((fx= i branch-factor)
@@ -94,11 +111,26 @@
                                               (leaf? content)
                                               (branch? content)))])
                     (new
-                      (cond [(leaf? content) 1]
+                      (cond [(leaf? content) (leaf-size content)]
                             [(branch? content) (branch-size content)]
                             [else 0])
                       content
                       (equal-hash content))]))])
+
+  (define (insert-k/v-sorted k/v items)
+    (meta-cond [(fx= (debug-level) 3)
+                  (assert (pair? k/v))
+                  (assert (list? items))
+                  (for-each (lambda (item) (assert (pair? item))) items)])
+    (if (null? items)
+        (list k/v)
+        (let ([v-hash (equal-hash (cdr k/v))])
+          (let loop ([prev '()] [items items])
+            (if (null? items)
+                (fold-left (lambda (acc x) (cons x acc)) (list k/v) prev)
+                (if (>= (equal-hash (cdar items)) v-hash)
+                    (fold-left (lambda (acc x) (cons x acc)) (cons k/v items) prev)
+                    (loop (cons (car items) prev) (cdr items))))))))
 
   (define hash-map-insert
     (case-lambda
@@ -111,46 +143,52 @@
         (meta-cond [(zero? (optimize-level))
                       (unless (hash-map? hm) (assertion-violationf 'hash-map-insert "expected (hash-map? hm) but got ~s" hm))
                       (unless (pair? k/v) (assertion-violationf 'hash-map-insert "expected (pair? k/v) but got ~s" k/v))])
-        (let ([result
-                (internal-make-hash-map
-                  (let loop  ([content (hash-map-content hm)]
-                              [leaf (make-leaf (car k/v) (cdr k/v))]
-                              [depth 0])
-                    (meta-cond [(fx= (debug-level) 3)
-                                  (assert (or (not content) (leaf? content) (branch? content)))
-                                  (assert (fxnonnegative? depth))
-                                  (assert (leaf? leaf))])
-                    (cond [(branch? content)
-                            (let ([i (branch-index depth (leaf-key-hash leaf))])
-                              (make-branch depth
-                                (vector-set/copy
-                                  (branch-items content)
-                                  i
-                                  (loop (vector-ref (branch-items content) i) leaf (fx1+ depth)))))]
-                          [(leaf? content)
-                            (if (= (leaf-key-hash content) (leaf-key-hash leaf))
-                                leaf
-                                (let ([i-0 (branch-index depth (leaf-key-hash content))]
-                                      [i-1 (branch-index depth (leaf-key-hash leaf))])
-                                  (if (fx= i-0 i-1)
-                                      (let ([items (make-vector branch-factor #f)])
-                                        (vector-set! items i-0 (loop content leaf (fx1+ depth)))
-                                        (make-branch depth items))
-                                      (let ([items (make-vector branch-factor #f)])
-                                        (vector-set! items i-0 content)
-                                        (vector-set! items i-1 leaf)
-                                        (make-branch depth items)))))]
-                          [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
-                                leaf])))])
-          (meta-cond [(fx= (debug-level) 3)
-                        (assert (hash-map? result))
-                        (assert (fx>= (hash-map-size result) (hash-map-size hm)))])
-          result)]))
+        (call/1cc
+          (lambda (return)
+            (let ([result
+                    (internal-make-hash-map
+                      (let ([k-hash (equal-hash (car k/v))])
+                        (let loop ([content (hash-map-content hm)] [depth 0])
+                          (meta-cond [(fx= (debug-level) 3)
+                                        (assert (or (not content) (leaf? content) (branch? content)))
+                                        (assert (fxnonnegative? depth))])
+                          (cond [(branch? content)
+                                  (let ([i (branch-index depth k-hash)])
+                                    (make-branch depth
+                                      (vector-set/copy
+                                        (branch-items content)
+                                        i
+                                        (loop (vector-ref (branch-items content) i) (fx1+ depth)))))]
+                                [(leaf? content)
+                                  (if (= (leaf-key-hash content) k-hash)
+                                      (let loop ([prev-items '()] [next-items (leaf-alist-key/value content)])
+                                        (cond [(null? next-items) (make-leaf (insert-k/v-sorted k/v (leaf-alist-key/value content)))]
+                                              [(equal? (caar next-items) (car k/v))
+                                                (if (equal? (cdar next-items) (cdr k/v))
+                                                    (return hm)
+                                                    (make-leaf (insert-k/v-sorted k/v (fold-left (lambda (next-items prev-item) (cons prev-item next-items)) (cdr next-items) prev-items))))]
+                                              [else (loop (cons (car next-items) prev-items) (cdr next-items))]))
+                                      (let ([i-0 (branch-index depth (leaf-key-hash content))]
+                                            [i-1 (branch-index depth k-hash)])
+                                        (if (fx= i-0 i-1)
+                                            (let ([items (make-vector branch-factor #f)])
+                                              (vector-set! items i-0 (loop content (fx1+ depth)))
+                                              (make-branch depth items))
+                                            (let ([items (make-vector branch-factor #f)])
+                                              (vector-set! items i-0 content)
+                                              (vector-set! items i-1 (make-leaf (list k/v)))
+                                              (make-branch depth items)))))]
+                                [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
+                                      (make-leaf (list k/v))]))))])
+              (meta-cond [(fx= (debug-level) 3)
+                            (assert (hash-map? result))
+                            (assert (fx>= (hash-map-size result) (hash-map-size hm)))])
+              result)))]))
 
   (define (hash-map->alist hm)
     (meta-cond [(zero? (optimize-level)) (unless (hash-map? hm) (assertion-violationf 'hash-map->alist "expected (hash-map? hm) but got ~s" hm))])
     (let loop ([content (hash-map-content hm)] [acc '()])
-      (cond [(leaf? content) (cons (cons (leaf-key content) (leaf-value content)) acc)]
+      (cond [(leaf? content) (fold-left (lambda (acc key/value) (cons key/value acc)) acc (leaf-alist-key/value content))]
             [(branch? content)
               (do ([i 0 (fx1+ i)] [acc acc (loop (vector-ref (branch-items content) i) acc)])
                   ((fx= i branch-factor) acc))]
@@ -194,7 +232,15 @@
                                       [else (return hm)]))]
                             [(leaf? content)
                               (if (= (leaf-key-hash content) k-hash)
-                                  #f
+                                  (let loop ([items (leaf-alist-key/value content)] [xs '()])
+                                    (if (null? items)
+                                        (return hm)
+                                        (if (equal? (caar items) k)
+                                            (if (and (null? xs) (null? (cdr items)))
+                                                #f
+                                                (make-leaf (fold-left (lambda (items x) (cons x items)) (cdr items) xs)))
+                                            (loop (cdr items) (cons (car items) xs))))
+                                    #; #f)
                                   (return hm))]
                             [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
                                   (return hm)])))])
@@ -216,7 +262,7 @@
                 (cond [(branch? content)
                         (meta-cond [(fx= (debug-level) 3) (assert (fx= depth (branch-depth content)))])
                         (loop (vector-ref (branch-items content) (branch-index depth k-hash)) (fx1+ depth))]
-                      [(leaf? content) (and (= k-hash (leaf-key-hash content)) `[,k . ,(leaf-value content)])]
+                      [(leaf? content) (and (= k-hash (leaf-key-hash content)) (assoc k (leaf-alist-key/value content)))]
                       [else (meta-cond [(fx= (debug-level) 3) (assert (not content))])
                             #f]))])
         (meta-cond [(fx= (debug-level) 3) (assert (or (not result) (pair? result)))])
@@ -268,13 +314,18 @@
 
   (record-type-equal-procedure (record-type-descriptor hash-map)
     (lambda (a b e?)
-      (and (e? (hash-map-size a) (hash-map-size b))
+      ; OPTIMIZE compare hashes in branches with no collisons
+      (and (e? (hash-map-hash a) (hash-map-hash b))
         (let loop ([a (hash-map-content a)] [b (hash-map-content b)])
           (cond [(eq? a b)]
                 [(and (leaf? a) (leaf? b))
                   (and
-                    (e? (leaf-key a) (leaf-key b))
-                    (e? (leaf-value a) (leaf-value b)))]
+                    (= (leaf-size a) (leaf-size b))
+                    (for-all
+                      (lambda (a-key/value)
+                        (exists (lambda (b-key/value) (e? a-key/value b-key/value))
+                                (leaf-alist-key/value b)))
+                      (leaf-alist-key/value a)))]
                 [else (and (branch? a) (branch? b)
                         (e? (branch-size a) (branch-size b))
                         (do ([i 0 (fx1+ i)] [x? #t
