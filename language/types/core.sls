@@ -221,6 +221,7 @@
                                 (assert (list? cases))
                                 (assert (fx>= (length cases) 2))
                                 (let ([cases (map (~~> (if (quantified-type? <>) (quantified-type-expression/debruijns <>) <>)) cases)])
+                                  (define xs cases)
                                   (for-each (lambda (t) (assert (procedure-type? t)))
                                             cases)
                                   (let loop  ([cases (cdr cases)]
@@ -235,7 +236,14 @@
                                               (assert (fx> m n))
                                               (loop (cdr cases) m)))))))])
                   (new
-                    (fold-left (lambda (acc procedure-type) (fxior acc (procedure-type-arity-mask procedure-type))) 0 cases)
+                    (fold-left
+                      (lambda (acc procedure-type)
+                        (fxior acc
+                          (procedure-type-arity-mask
+                            (if (quantified-type? procedure-type)
+                                (quantified-type-expression/debruijns procedure-type)
+                                procedure-type))))
+                      0 cases)
                     cases)))])
 
   (export make-quantified-type
