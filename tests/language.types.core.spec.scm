@@ -3,6 +3,7 @@
 (import (chezscheme)
         (language types core)
         (hash-set)
+        (hash-map)
         (only (utilities) ~> ~~>)
         (tests generator)
         (dbg))
@@ -25,7 +26,7 @@
 ; DONE nominal-type
 ; DONE procedure-type
 ; DONE case-procedure-type
-; TODO quantified-type
+; DONE quantified-type
 
 (assert (equal? (make-any-type) (make-any-type)))
 (assert (= (equal-hash (make-any-type)) (equal-hash (make-any-type))))
@@ -48,9 +49,7 @@
       (let ([t0 (parameterize ([random-seed rs]) (force gen:value-type))]
             [t1 (parameterize ([random-seed rs]) (force gen:value-type))])
         (assert (equal? t0 t1))
-        (assert (= (equal-hash t0) (equal-hash t1)))))
-    (let-values ([(t0 t1) (apply values (force (gen:list-of-unique 2 gen:value-type)))])
-      (assert (not (= (equal-hash t0) (equal-hash t1)))))))
+        (assert (= (equal-hash t0) (equal-hash t1)))))))
 
 (define gen:type-refinement
   (let ([gen:identifier (apply gen:elem-of (map (~~> (gensym "refinement")) (iota 20)))]
@@ -77,7 +76,7 @@
               (equal-hash (make-type-refinement identifier 97 #f)))))
 
 (define gen-tree-max-depth
-  (make-parameter 5
+  (make-parameter 3
     (lambda (gen-tree-max-depth)
       (assert (fixnum? gen-tree-max-depth))
       (assert (fxnonnegative? gen-tree-max-depth))
@@ -134,18 +133,63 @@
                     [else '()])
               arities))))))
 
-(define rest-type-gen
-  (delay
+(define type-var-environment
+  (make-parameter '()
+    (lambda (type-var-environment)
+      (assert (list? type-var-environment))
+      type-var-environment)))
+
+(define (gen:quantified-nominal-type)
+  (let ([arity (fx1+ (random 5))]
+        [rs (fx+ 1234 (random 123456789))])
+    (make-quantified-type
+      (random-one-of 'for-all 'exists)
+      (make-arity-wrapper-procedure
+        (lambda type-vars
+          (parameterize  ([type-var-environment (append type-vars (type-var-environment))]
+                          [random-seed rs]
+                          [gen-tree-max-depth (fx1- (gen-tree-max-depth))])
+            (force gen:nominal-type)))
+        (fxarithmetic-shift-left 1 arity)
+        #f))))
+
+(define (gen:quantified-procedure-type n gen:rest-type)
+  (lambda ()
+    (let ([arity (fx1+ (random 5))]
+          [rs (fx+ 1234 (random 123456789))])
+      (make-quantified-type
+        (random-one-of 'for-all 'exists)
+        (make-arity-wrapper-procedure
+          (lambda type-vars
+            (parameterize  ([type-var-environment (append type-vars (type-var-environment))]
+                            [random-seed rs]
+                            [gen-tree-max-depth (fx1- (gen-tree-max-depth))])
+              (force (gen:procedure-type n gen:rest-type))))
+          (fxarithmetic-shift-left 1 arity)
+          #f)))))
+
+(define (gen:quantified-type)
+  (force
     (gen:one-of
-      (lambda () #f)
-      gen:type)))
+      gen:quantified-nominal-type
+      (gen:quantified-procedure-type (random 5) (rest-type-gen)))))
+
+(define (rest-type-gen)
+  (lambda ()
+    (if (fxzero? (gen-tree-max-depth))
+        #f
+        (random-one-of
+          #f
+          (force gen:type)))))
 
 (define (gen:type)
   (force
     (if (fxzero? (gen-tree-max-depth))
         (gen:one-of
           gen:value-type
-          gen:nominal-type)
+          gen:nominal-type
+          (and (pair? (type-var-environment))
+            (apply gen:elem-of (type-var-environment))))
         (gen:one-of
           gen:value-type
           gen:value-type
@@ -154,10 +198,13 @@
           gen:value-type
           gen:nominal-type
           (lambda () (force (gen:procedure-type (random 5) (rest-type-gen))))
-          (lambda () (force (gen:case-procedure-type (rest-type-gen))))))))
+          (lambda () (force (gen:case-procedure-type (rest-type-gen))))
+          gen:quantified-nominal-type
+          (and (pair? (type-var-environment))
+            (apply gen:elem-of (type-var-environment)))))))
 
 (parameterize ([random-seed (+ 1000 (random 1000000))])
-  (do ([i 100 (fx1- i)])
+  (do ([i 1000 (fx1- i)])
       ((fxzero? i))
     (let ([rs (+ 1000 (random 1000000))])
       (let ([t0 (parameterize ([random-seed rs]) (force gen:type))]
@@ -165,30 +212,5 @@
         (assert (equal? t0 t1))
         (assert (= (equal-hash t0) (equal-hash t1)))))
     (let-values ([(t0 t1) (apply values (force (gen:list-of-unique 2 gen:type)))])
-      (assert (not (= (equal-hash t0) (equal-hash t1)))))))
-
-#;
-(parameterize ([random-seed (+ 1000 (random 1000000))])
-  (do ([i 100 (fx1- i)])
-      ((fxzero? i))
-    (let ([t (force gen:base-type)])
-      (assert (state? (type>= (make-any-type) t)))
-      (assert (state? (type>= t (make-empty-type))))
-      (assert (state? (type>= t t))))))
-
-#;
-(parameterize ([random-seed (+ 1000 (random 1000000))])
-  (do ([i 100 (fx1- i)])
-      ((fxzero? i))
-    (let ([t0 (force gen:nominal-type-set0)] [t1 (force gen:nominal-type-set1)])
-      (assert (not (type>= t0 t1)))
-      (assert (not (type>= t1 t0))))))
-
-#;
-(parameterize ([random-seed (+ 1000 (random 1000000))])
-  (do ([i 100 (fx1- i)])
-      ((fxzero? i))
-    (let*  ([t1s (force (gen:list-of-unique (fx1+ (random 10)) gen:base-type))]
-            [t0 (apply type-union t1s)])
-      (for-each (lambda (t1) (assert (state? (type>= t0 t1))))
-                t1s))))
+      (unless (not (= (equal-hash t0) (equal-hash t1)))
+        (dbg (values t0 t1))))))

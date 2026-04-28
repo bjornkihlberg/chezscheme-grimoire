@@ -79,6 +79,9 @@
       [(type) todo]
       [types todo]))
 
+  ; OPTIMIZE normalize nominals on their refinements
+  ; OPTIMIZE normalize nominals and procedure types on their parameters
+
   (define-record-type one-of-type
     [fields value-type-alternatives procedure-type-alternatives nominal-type-alternatives]
     [protocol (lambda (new)
@@ -126,6 +129,8 @@
           type-refinement-parameter
           type-refinement-predicate)
 
+  ; TODO look into associating predicate with symbol prop for identifier
+
   (define-record-type type-refinement
     [fields identifier parameter predicate]
     [protocol (lambda (new)
@@ -144,6 +149,8 @@
           nominal-type-lower-parameters
           nominal-type-alias-constructor
           nominal-type-refinements)
+
+  ; TODO look into associating alias-constructor with symbol prop for identifier
 
   (define-record-type nominal-type
     [fields identifier upper-parameters lower-parameters alias-constructor refinements]
@@ -213,19 +220,20 @@
                   (meta-cond [(fx= (debug-level) 3)
                                 (assert (list? cases))
                                 (assert (fx>= (length cases) 2))
-                                (for-each (lambda (t) (assert (procedure-type? t)))
-                                          cases)
-                                (let loop  ([cases (cdr cases)]
-                                            [n (length (procedure-type-parameter-types (car cases)))])
-                                  (unless (null? cases)
-                                    (let ([m (length (procedure-type-parameter-types (car cases)))])
-                                      (if (null? (cdr cases))
-                                          (unless (procedure-type-rest-type (car cases))
-                                            (assert (fx> m n)))
-                                          (begin
-                                            (assert (not (procedure-type-rest-type (car cases))))
-                                            (assert (fx> m n))
-                                            (loop (cdr cases) m))))))])
+                                (let ([cases (map (~~> (if (quantified-type? <>) (quantified-type-expression/debruijns <>) <>)) cases)])
+                                  (for-each (lambda (t) (assert (procedure-type? t)))
+                                            cases)
+                                  (let loop  ([cases (cdr cases)]
+                                              [n (length (procedure-type-parameter-types (car cases)))])
+                                    (unless (null? cases)
+                                      (let ([m (length (procedure-type-parameter-types (car cases)))])
+                                        (if (null? (cdr cases))
+                                            (unless (procedure-type-rest-type (car cases))
+                                              (assert (fx> m n)))
+                                            (begin
+                                              (assert (not (procedure-type-rest-type (car cases))))
+                                              (assert (fx> m n))
+                                              (loop (cdr cases) m)))))))])
                   (new
                     (fold-left (lambda (acc procedure-type) (fxior acc (procedure-type-arity-mask procedure-type))) 0 cases)
                     cases)))])
@@ -299,8 +307,7 @@
                                   (assert (fxpositive? arity))
                                   (let ([type (apply constructor (map (~~> (make-type-var (gensym))) (iota arity)))])
                                     (assert (or (procedure-type? type)
-                                                (nominal-type? type)
-                                                (type-var? type)))))])
+                                                (nominal-type? type)))))])
                   (new quantification constructor)))])
 
   (export state?)
@@ -368,9 +375,7 @@
                 [else (dbg (values t0 t1)) todo]))]))
 
   (record-type-hash-procedure (record-type-descriptor value-type)
-    (lambda (r hash) (hash  (if (char? (value-type-value r))
-                                (list '#:char (value-type-value r))
-                                (value-type-value r)))))
+    (lambda (r hash) (hash (value-type-value r))))
 
   (record-type-hash-procedure (record-type-descriptor type-refinement)
     (lambda (r hash) (hash (list (type-refinement-identifier r) (type-refinement-parameter r)))))
