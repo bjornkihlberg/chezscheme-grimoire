@@ -3,6 +3,7 @@
 (import (chezscheme)
         (logic)
         (stream)
+        (tests generator)
         (dbg))
 
 (define logic-env (environment '(logic)))
@@ -330,3 +331,23 @@
                       (== y 6)
                       (observe x))))
                 '()))
+
+(parameterize ([random-seed 123456])
+  (do ([i 10 (fx1- i)])
+      ((fxzero? i))
+    (assert (equal? (stream->list
+                      (run-logic
+                        (logic
+                          (fresh x y)
+                          (let [gen:logic-instructions
+                                  (gen:shuffle
+                                    (=/= `(,x ,y) '(3 5))
+                                    (=/= x 3)
+                                    (== x 3)
+                                    (== y 6))])
+                          (fold-left
+                            (lambda (acc logic) (logic-flat-map (lambda (#:_) logic) acc))
+                            (logic-pure (void))
+                            (force gen:logic-instructions))
+                          (observe x))))
+                    '()))))
