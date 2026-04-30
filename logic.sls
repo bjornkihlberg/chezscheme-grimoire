@@ -35,11 +35,7 @@
           (dbg))
 
   (define-record-type logic-variable
-    [fields identifier]
-    [protocol (lambda (new)
-                (lambda (identifier)
-                  (meta-cond [(fx= (debug-level) 3) (assert (symbol? identifier))])
-                  (new identifier)))])
+    [fields identifier])
 
   (define-record-type logic-state
     [fields equalities disequalities]
@@ -249,7 +245,7 @@
                       (for-all (lambda (x) (member x old-disequality-store)) new-disequality-store))
                     old-disequalities))))
 
-  (define (== x y)
+  (define (internal== x y)
     (make-logic
       (lambda (state)
         (cond [(unify x y (logic-state-equalities state)) =>
@@ -268,6 +264,13 @@
                                   [else (loop (cdr disequalities) acc)])))))]
               [else (stream)]))))
 
+  (define (== x y)
+    (logic-do
+      (<- x:t (logic-type-of x))
+      (<- y:t (logic-type-of y))
+      (internal== x y)
+      (internal== x:t y:t)))
+
   (define (=/= x y)
     (make-logic
       (lambda (state)
@@ -284,6 +287,60 @@
                                           (logic-state-disequalities state)))))))]
               [else (stream (cons (void) state))])))))
 
+  (define-syntax type-of-identifier (identifier-syntax '#:type-of))
+
+  (export logic-type-of
+          type-type
+          pair-type
+          vector-type
+          exact-positive-type
+          exact-zero-type
+          exact-negative-type)
+
+  (define (type-type universe)
+    (assert (fixnum? universe))
+    (assert (fxnonnegative? universe))
+    `#(#:type-type ,universe))
+
+  (define (pair-type x y) `#(#:pair-type ,x ,y))
+  (define (vector-type items)
+    (assert (vector? items))
+    `#(#:vector-type ,items))
+
+  (define-syntax exact-positive-type (identifier-syntax '#:exact-positive-type))
+  (define-syntax exact-zero-type (identifier-syntax '#:exact-zero-type))
+  (define-syntax exact-negative-type (identifier-syntax '#:exact-negative-type))
+
+  (define (logic-type-of x)
+    (logic-do
+      (<- x (observe x))
+      (logic-pure
+        (let logic-type-of ([x x])
+          (cond [(logic-variable? x) (make-logic-variable (cons type-of-identifier (logic-variable-identifier x)))]
+                [(symbol? x)
+                  (cond [(eq? x exact-positive-type) (type-type 0)]
+                        [(eq? x exact-zero-type) (type-type 0)]
+                        [(eq? x exact-negative-type) (type-type 0)]
+                        [else todo])]
+                [(number? x)
+                  (if (exact? x)
+                      (cond [(positive? x) exact-positive-type]
+                            [(negative? x) exact-negative-type]
+                            [else exact-zero-type])
+                      (cond [(positive? x) todo]
+                            [(negative? x) todo]
+                            [else todo]))]
+                [(string? x) todo]
+                [(char? x) todo]
+                [(boolean? x) todo]
+                [(fxvector? x) todo]
+                [(flvector? x) todo]
+                [(bytevector? x) todo]
+                [(null? x) todo]
+                [(pair? x) (pair-type (logic-type-of (car x)) (logic-type-of (cdr x)))]
+                [(vector? x) (vector-type (vector-map logic-type-of x))]
+                [else (dbg x) todo])))))
+
   (define (observe x)
     (make-logic
       (lambda (state)
@@ -298,7 +355,7 @@
             (stream)))))
 
   (record-type-equal-procedure (record-type-descriptor logic-variable)
-    (lambda (a b #:e?) (eq? a b)))
+    (lambda (a b e?) (e? (logic-variable-identifier a) (logic-variable-identifier b))))
 
   (record-writer (record-type-descriptor logic-variable)
     (lambda (r textual-output-port wr)
