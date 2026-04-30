@@ -15,6 +15,7 @@
           displayln-purple
           displayln-cyan
           displayln-grey
+          bitwise-nth-bit
           begin0
           let*/critical-defer
           let/defer
@@ -67,6 +68,17 @@
     (display x)
     (display "\x1B;[0m")
     (newline))
+
+  (define (bitwise-nth-bit bits nth)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (and (number? bits) (exact? bits) (positive? bits)) (assertion-violationf 'bitwise-nth-bit "expected bits to be exact positive number but got ~s" bits))
+                  (unless (and (number? nth) (exact? nth) (nonnegative? nth)) (assertion-violationf 'bitwise-nth-bit "expected nth to be exact nonnegative number but got ~s" nth))])
+    (let loop ([nth nth] [i (bitwise-first-bit-set bits)])
+      (if (zero? nth)
+          (and (bitwise-bit-set? bits i) i)
+          (let ([bits (bitwise-arithmetic-shift-right bits (add1 i))])
+            (and (positive? bits)
+              (loop (sub1 nth) (+ (bitwise-first-bit-set bits) 1 i)))))))
 
   (define-syntax option
     (syntax-rules ()
