@@ -8,9 +8,11 @@
           gen:one-of
           gen:elem-of
           gen:list-of
-          gen:list-of-unique)
+          gen:list-of-unique
+          gen:shuffle)
 
-  (import (chezscheme))
+  (import (chezscheme)
+          (utilities))
 
   (define gen:char
     (lambda () (integer->char (random #xFF))))
@@ -52,4 +54,15 @@
               (if (member item acc)
                   (loop acc n)
                   (loop (cons item acc) (sub1 n))))
-            acc)))))
+            acc))))
+  
+  (define (gen:shuffle item . items)
+    (let ([items (apply vector item items)])
+      (lambda ()
+        (let loop ([acc '()] [mask (sub1 (bitwise-arithmetic-shift-left #b1 (vector-length items)))])
+          (let ([n (bitwise-bit-count mask)])
+            (if (zero? n)
+                acc
+                (let ([i (assert (bitwise-nth-bit mask (random n)))] )
+                  (loop (cons (vector-ref items i) acc)
+                        (bitwise-xor mask (bitwise-arithmetic-shift-left 1 i)))))))))))
