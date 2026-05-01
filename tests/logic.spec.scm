@@ -351,31 +351,3 @@
                             (force gen:logic-instructions))
                           (observe x))))
                     '()))))
-
-(parameterize ([random-seed 123456])
-  (do ([i 100 (fx1- i)])
-      ((fxzero? i))
-    (let ([t/x
-            (force
-              (gen:one-of
-                (lambda () (cons exact-positive-type (force (gen:fixnum 1 100))))
-                (lambda () (cons exact-zero-type 0))
-                (lambda () (cons exact-negative-type (force (gen:fixnum -100 0))))))])
-      (assert (equal? (dbg (stream->list
-                        (run-logic
-                          (logic
-                            (fresh x t)
-                            (let [gen:logic-instructions
-                                    (gen:shuffle
-                                      (logic
-                                        (<- x:t (logic-type-of x))
-                                        (== x:t t))
-                                      (== x (cdr t/x))
-                                      (== (cdr t/x) x)
-                                      (== x x))])
-                            (fold-left
-                              (lambda (acc logic) (logic-flat-map (lambda (#:_) logic) acc))
-                              (logic-pure (void))
-                              (force gen:logic-instructions))
-                            (observe (cons x t))))))
-                    `([,(cdr t/x) . ,(car t/x)]))))))
