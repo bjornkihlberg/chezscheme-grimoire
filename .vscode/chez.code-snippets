@@ -73,4 +73,13 @@
     ],
     "description": "Code contracts on optimize-level = 0",
   },
+  "Debug contract": {
+    "scope": "scheme",
+    "prefix": "meta-cond-debug-level-3",
+    "body": [
+      "(meta-cond [(fx= (debug-level) 3)",
+      "              $1])",
+    ],
+    "description": "Debug contracts on debug-level = 3",
+  },
 }
