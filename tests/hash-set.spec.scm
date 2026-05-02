@@ -54,25 +54,25 @@
   (hash-set-union (hash-set) 44)
   (assert #f))
 
-(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-filter))
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-fold))
             (assert (equal? (condition-message e) "expected (hash-set? hs) but got ~s"))
             (assert (equal? (condition-irritants e) '(5)))]
           [else (raise e)])
-  (hash-set-filter 5 eq?)
+  (hash-set-fold 5 7 eq?)
   (assert #f))
 
-(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-filter))
-            (assert (equal? (condition-message e) "expected (procedure? pred) but got ~s"))
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-fold))
+            (assert (equal? (condition-message e) "expected (procedure? f) but got ~s"))
             (assert (equal? (condition-irritants e) '("procedure")))]
           [else (raise e)])
-  (hash-set-filter (hash-set) "procedure")
+  (hash-set-fold (hash-set) #f "procedure")
   (assert #f))
 
-(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-filter))
-            (assert (equal? (condition-message e) "expected procedure arity 1 but got ~s"))
-            (assert (equal? (condition-irritants e) (list eq?)))]
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-fold))
+            (assert (equal? (condition-message e) "expected procedure arity 2 but got ~s"))
+            (assert (equal? (condition-irritants e) (list number?)))]
           [else (raise e)])
-  (hash-set-filter (hash-set) eq?)
+  (hash-set-fold (hash-set) (hash-set) number?)
   (assert #f))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-set-exists))
@@ -303,7 +303,7 @@
     (let*  ([items (force (gen:list-of-unique (random 100) gen:value))]
             [numbers (filter number? items)])
       (assert (=  (equal-hash (apply hash-set numbers))
-                  (equal-hash (hash-set-filter (apply hash-set items) number?)))))))
+                  (equal-hash (hash-set-fold (apply hash-set items) (hash-set) (lambda (acc x) (if (number? x) (hash-set-insert acc x) acc)))))))))
 
 (parameterize ([random-seed (+ 1000 (random 1000000))])
   (do ([i 100 (fx1- i)])

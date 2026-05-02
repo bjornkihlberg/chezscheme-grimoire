@@ -10,7 +10,7 @@
           hash-set-delete
           hash-set-contains?
           hash-set-hash
-          hash-set-filter
+          hash-set-fold
           hash-set-for-each
           hash-set-for-all
           hash-set-exists
@@ -52,16 +52,16 @@
                 [(branch? content) (vector-for-each loop (branch-items content))]))
         #f)))
 
-  (define (hash-set-filter hs pred)
+  (define (hash-set-fold hs acc f)
     (meta-cond [(zero? (optimize-level))
-                  (unless (hash-set? hs) (assertion-violationf 'hash-set-filter "expected (hash-set? hs) but got ~s" hs))
-                  (unless (procedure? pred) (assertion-violationf 'hash-set-filter "expected (procedure? pred) but got ~s" pred))
-                  (unless (logbit? 1 (procedure-arity-mask pred)) (assertion-violationf 'hash-set-filter "expected procedure arity 1 but got ~s" pred))])
-    (let loop ([content (hash-set-content hs)] [acc (make-hash-set)])
+                  (unless (hash-set? hs) (assertion-violationf 'hash-set-fold "expected (hash-set? hs) but got ~s" hs))
+                  (unless (procedure? f) (assertion-violationf 'hash-set-fold "expected (procedure? f) but got ~s" f))
+                  (unless (logbit? 2 (procedure-arity-mask f)) (assertion-violationf 'hash-set-fold "expected procedure arity 2 but got ~s" f))])
+    (let loop ([content (hash-set-content hs)] [acc acc])
       (cond [(branch? content)
               (do ([i 0 (fx1+ i)] [acc acc (loop (vector-ref (branch-items content) i) acc)])
                   ((fx= i branch-factor) acc))]
-            [(leaf? content) (apply hash-set-insert acc (filter pred (leaf-value content)))]
+            [(leaf? content) (fold-left f acc (leaf-value content))]
             [else acc])))
 
   (define (hash-set-union hs . hss)
