@@ -162,6 +162,9 @@
         (assert (hash-set-contains? hs item-a))
         (assert (not (hash-set-contains? hs item-b)))))))
 
+(let ([hs (hash-set)])
+  (assert (eq? (hash-set-insert hs) hs)))
+
 (parameterize ([random-seed (+ 1000 (random 1000000))])
   (do ([i 100 (fx1- i)])
       ((fxzero? i))
