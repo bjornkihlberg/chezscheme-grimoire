@@ -86,3 +86,46 @@
         (assert (not (equal? new-state old-state)))
         (assert (eq? v (walk x new-state)))
         (assert (eq? v (walk y new-state)))))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set0)]
+        [y (force gen:var-y-set1)]
+        [z (force gen:var-z-set2)]
+        [v0 (force gen:atomic-value)]
+        [v1 (force gen:atomic-value)])
+    (let ([program
+            (force
+              (gen:one-of
+                (lambda () (lambda (state) (unify (cons x y) (cons v0 v1) state)))
+                (lambda () (lambda (state) (unify (cons v0 v1) (cons x y) state)))
+                (lambda () (lambda (state) (unify (cons v0 y) (cons x v1) state)))
+                (lambda () (lambda (state) (unify (cons x v1) (cons v0 y) state)))
+                (lambda () (lambda (state) (unify (vector x v1) (vector v0 y) state)))
+                (gen:program
+                  (list (lambda (state) (unify (cons x (cons v1 y)) (cons v0 z) state))
+                        (lambda (state) (unify z (cons y v1) state))))))])
+      (let* ([old-state (make-state)] [new-state (program old-state)])
+        (assert (not (equal? new-state old-state)))
+        (assert (eq? v0 (walk x new-state)))
+        (assert (eq? v1 (walk y new-state)))))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set0)]
+        [y (force gen:var-y-set1)]
+        [z (force gen:var-z-set2)])
+    (let-values ([(v0 v1) (apply values (force (gen:list-of-unique 2 gen:atomic-value)))])
+      (let ([program
+              (force
+                (gen:one-of
+                  (gen:program
+                    (list (lambda (state) (unify x (cons y v0) state))
+                          (lambda (state) (unify (cons v0 v1) x state))))
+                  (gen:program
+                    (list (lambda (state) (unify x (cons v0 y) state))
+                          (lambda (state) (unify (cons v1 v0) x state))))
+                  (gen:program
+                    (list (lambda (state) (unify x (vector y v0) state))
+                          (lambda (state) (unify (vector v0 v1) x state))))))])
+        (assert (not (program (make-state))))))))
