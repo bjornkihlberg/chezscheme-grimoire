@@ -1,34 +1,52 @@
 #!chezscheme
 
 (library (unification)
-  (export)
+  (export make-var
+          var?
+          var-identifier)
 
   (import (chezscheme)
+          (hash-map)
+          (hash-set)
           (dbg))
 
-  (export make-var var? var-name)
-  (define-record-type var
-    [fields name]
-    [protocol (lambda (new)
-                (case-lambda
-                  [() (new #f)]
-                  [(name) (new name)]))])
+  (module ()
+    (export make-var var? var-identifier)
+
+    (define-record-type var
+      [fields identifier]
+      [protocol (lambda (new)
+                  (lambda (identifier)
+                    (force method-initialization)
+                    (new identifier)))])
+
+    (define method-initialization
+      (delay (begin (record-type-equal-procedure (record-type-descriptor var)
+                      (lambda (a b e?) (e? (var-identifier a) (var-identifier b))))
+
+                    (record-type-hash-procedure (record-type-descriptor var)
+                      (lambda (r hash) (hash (var-identifier r))))
+
+                    (record-writer (record-type-descriptor var)
+                      (lambda (r textual-output-port wr)
+                        (put-string textual-output-port "#[var ")
+                        (wr (var-identifier r) textual-output-port)
+                        (put-char textual-output-port #\])))))))
 
   (export make-state state? state-substitutions state-delayed-goals)
   (define-record-type state
     [fields substitutions delayed-goals]
     [protocol (lambda (new)
                 (case-lambda
-                  [() (new '() '())]
+                  [() (new (hash-map) '())]
                   [(substitutions delayed-goals)
                     (meta-cond [(zero? (optimize-level))
-                                  (assert (list? substitutions))
-                                  (for-each
-                                    (lambda (x/y)
-                                      (assert (pair? x/y))
-                                      (assert (var? (car x/y)))
-                                      (assert (not (equal? (car x/y) (cdr x/y)))))
-                                    substitutions)
+                                  (assert (hash-map? substitutions))
+                                  (hash-map-for-each
+                                    substitutions
+                                    (lambda (x y)
+                                      (assert (var? x))
+                                      (assert (not (equal? x y)))))
                                   (assert (list? delayed-goals))
                                   (for-each
                                     (lambda (delayed-goal)
@@ -69,14 +87,14 @@
                   (assert (var? variable))
                   (assert (not (equal? variable binding)))
                   (assert (state? state))
-                  (when (var? binding) (assert (not (assq binding (state-substitutions state)))))])
+                  (when (var? binding) (assert (not (hash-map-lookup (state-substitutions state) binding))))])
     (if (var? binding)
-        (make-state `([,variable . ,binding] ,@(state-substitutions state))
+        (make-state (hash-map-insert (state-substitutions state) (cons variable binding))
                     (subst binding variable (state-delayed-goals state)))
         (let-values ([(vars/goals delayed-goals) (partition (lambda (vars/goal) (memq variable (car vars/goal))) (state-delayed-goals state))])
           (if (null? vars/goals)
-              (make-state `([,variable . ,binding] ,@(state-substitutions state)) (state-delayed-goals state))
-              (do ([vars/goals vars/goals (cdr vars/goals)] [state (make-state `([,variable . ,binding] ,@(state-substitutions state)) delayed-goals) ((cdar vars/goals) state)])
+              (make-state (hash-map-insert (state-substitutions state) (cons variable binding)) (state-delayed-goals state))
+              (do ([vars/goals vars/goals (cdr vars/goals)] [state (make-state (hash-map-insert (state-substitutions state) (cons variable binding)) delayed-goals) ((cdar vars/goals) state)])
                   ((or (not state) (null? vars/goals)) state))))))
 
   (export walk)
@@ -85,7 +103,7 @@
     (let loop ([e e])
       (cond [(pair? e) (cons (loop (car e)) (loop (cdr e)))]
             [(vector? e) (vector-map loop e)]
-            [(and (var? e) (assq e (state-substitutions state))) => (lambda (x/y) (loop (cdr x/y)))]
+            [(and (var? e) (hash-map-lookup (state-substitutions state) e)) => (lambda (x/y) (loop (cdr x/y)))]
             [else e])))
 
   (export unify)
@@ -106,14 +124,4 @@
                           (cond [(unify (vector-ref x i) (vector-ref y i) state) => (lambda (state) (loop (sub1 i) state))]
                                 [else #f])
                           state)))]
-                [else (and (equal? x y) state)])))))
-
-  (record-type-equal-procedure (record-type-descriptor var)
-    (lambda (a b #:e?) (eq? a b)))
-
-  (record-writer (record-type-descriptor var)
-    (lambda (r textual-output-port wr)
-      (cond [(var-name r) => (lambda (name) (put-string textual-output-port "#[var ")
-                                            (wr name textual-output-port)
-                                            (put-char textual-output-port #\]))]
-            [else (put-string textual-output-port "#<var>")]))))
+                [else (and (equal? x y) state)]))))))
