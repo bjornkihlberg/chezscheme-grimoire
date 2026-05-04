@@ -4,10 +4,11 @@
   (export make-var
           var?
           var-identifier
-          make-state
+          initial-state
           state?
           walk
-          unify)
+          unify
+          imply)
 
   (import (chezscheme)
           (hash-map)
@@ -35,72 +36,66 @@
                         (wr (var-identifier r) textual-output-port)
                         (put-char textual-output-port #\])))))))
 
-  (module (make-state state? state-substitutions state-delayed-goals)
+  (module (make-state state? state-substitutions state-implications)
     (define-record-type state
-      [fields substitutions delayed-goals]
+      [fields substitutions implications]
       [protocol (lambda (new)
-                  (case-lambda
-                    [() (new (hash-map) '())]
-                    [(substitutions delayed-goals)
-                      (meta-cond [(zero? (optimize-level))
-                                    (assert (hash-map? substitutions))
-                                    (hash-map-for-each
-                                      substitutions
-                                      (lambda (x y)
-                                        (assert (var? x))
-                                        (assert (not (equal? x y)))))
-                                    (assert (list? delayed-goals))
-                                    (for-each
-                                      (lambda (delayed-goal)
-                                        (assert (pair? delayed-goal))
-                                        (assert (list? (car delayed-goal)))
-                                        (assert (pair? (car delayed-goal)))
-                                        (assert (procedure? (cdr delayed-goal)))
-                                        (assert (logbit? 1 (procedure-arity-mask (cdr delayed-goal))))
-                                        (for-each
-                                          (lambda (var) (assert (var? var)))
-                                          (car delayed-goal)))
-                                      delayed-goals)])
-                      (force method-initialization)
-                      (new substitutions delayed-goals)]))]
-      [opaque #t])
+                  (rec make
+                    (case-lambda
+                      [() (make (hash-map) '())]
+                      [(substitutions implications)
+                        (force method-initialization)
+                        (meta-cond [(fx= (debug-level) 3)
+                                      (assert (hash-map? substitutions))
+                                      (hash-map-for-each
+                                        substitutions
+                                        (lambda (x y)
+                                          (assert (var? x))
+                                          (assert (not (equal? x y)))))
+                                      (assert (list? implications))
+                                      (for-each
+                                        (lambda (implication)
+                                          (assert (vector? implication))
+                                          (assert (fx= (vector-length implication) 3))
+                                          (let ([vars (vector-ref implication 0)]
+                                                [antecedent (vector-ref implication 1)]
+                                                [consequent (vector-ref implication 2)])
+                                            (assert (hash-set? vars))
+                                            (assert (fxpositive? (hash-set-size vars)))
+                                            (hash-set-for-each vars (lambda (var) (assert (var? var))))
+                                            (assert (procedure? antecedent))
+                                            (assert (logbit? 1 (procedure-arity-mask antecedent)))
+                                            (assert (procedure? consequent))
+                                            (assert (logbit? 1 (procedure-arity-mask consequent)))))
+                                        implications)])
+                        (new substitutions implications)])))]
+        [opaque #t])
 
     (define method-initialization
       (delay (begin (record-type-equal-procedure (record-type-descriptor state)
                       (lambda (a b #:e?) (eq? a b)))))))
 
-  (define (extend-delayed-goals variables delayed-goal state)
-    (meta-cond [(zero? (optimize-level))
-                  (assert (list? variables))
-                  (assert (pair? variables))
-                  (let loop ([variables variables])
-                    (when (pair? variables)
-                      (assert (var? (car variables)))
-                      (assert (not (member (car variables) (cdr variables))))
-                      (loop (cdr variables))))
-                  (assert (state? state))
-                  (assert (procedure? delayed-goal))
-                  (assert (logbit? 1 (procedure-arity-mask delayed-goal)))])
-    (let ([variables (walk variables state)])
-      (if (for-all var? variables)
-          (make-state (state-substitutions state)
-                      (cons (cons variables delayed-goal) (state-delayed-goals state)))
-          (delayed-goal state))))
+  (define initial-state (make-state))
 
   (define (extend-substitutions variable binding state)
-    (meta-cond [(zero? (optimize-level))
+    (meta-cond [(fx= (debug-level) 3)
                   (assert (var? variable))
                   (assert (not (equal? variable binding)))
                   (assert (state? state))
                   (when (var? binding) (assert (not (hash-map-lookup (state-substitutions state) binding))))])
     (if (var? binding)
         (make-state (hash-map-insert (state-substitutions state) (cons variable binding))
-                    (subst binding variable (state-delayed-goals state)))
-        (let-values ([(vars/goals delayed-goals) (partition (lambda (vars/goal) (memq variable (car vars/goal))) (state-delayed-goals state))])
-          (if (null? vars/goals)
-              (make-state (hash-map-insert (state-substitutions state) (cons variable binding)) (state-delayed-goals state))
-              (do ([vars/goals vars/goals (cdr vars/goals)] [state (make-state (hash-map-insert (state-substitutions state) (cons variable binding)) delayed-goals) ((cdar vars/goals) state)])
-                  ((or (not state) (null? vars/goals)) state))))))
+                    ; TODO update implication variable watch-sets
+                    (state-implications state))
+        (let-values ([(triggered-implications untriggered-implications)
+                        (partition
+                          (lambda (implication) (hash-set-contains? (vector-ref implication 0) variable))
+                          (state-implications state))])
+          (let loop  ([triggered-implications triggered-implications]
+                      [state (make-state (hash-map-insert (state-substitutions state) (cons variable binding)) (state-implications state))])
+            (if (null? triggered-implications)
+                state
+                todo)))))
 
   (define (walk e state)
     (meta-cond [(zero? (optimize-level)) (assert (state? state))])
@@ -127,4 +122,50 @@
                           (cond [(unify (vector-ref x i) (vector-ref y i) state) => (lambda (state) (loop (sub1 i) state))]
                                 [else #f])
                           state)))]
-                [else (and (equal? x y) state)]))))))
+                [else (and (equal? x y) state)])))))
+
+  (define (imply vars antecedent consequent state)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (hash-set? vars)
+                    (assertion-violationf
+                      'imply
+                      "expected (hash-set? vars) but got ~s"
+                      vars))
+                  (unless (fxpositive? (hash-set-size vars))
+                    (assertion-violationf
+                      'imply
+                      "expected (fxpositive? (hash-set-size vars)) but got ~s"
+                      (hash-set-size vars)))
+                  (hash-set-for-each vars
+                    (lambda (var)
+                      (unless (var? var)
+                        (assertion-violationf
+                          'imply
+                          "expected (var? var) but got ~s"
+                          var))))
+                  (unless (procedure? antecedent)
+                    (assertion-violationf
+                      'imply
+                      "expected (procedure? antecedent) but got ~s"
+                      antecedent))
+                  (unless (logbit? 1 (procedure-arity-mask antecedent))
+                    (assertion-violation
+                      'imply
+                      "expected (logbit? 1 (procedure-arity-mask antecedent))"))
+                  (unless (procedure? consequent)
+                    (assertion-violationf
+                      'imply
+                      "expected (procedure? consequent) but got ~s"
+                      consequent))
+                  (unless (logbit? 1 (procedure-arity-mask consequent))
+                    (assertion-violation
+                      'imply
+                      "expected (logbit? 1 (procedure-arity-mask consequent))"))
+                  (when state
+                    (unless (state? state)
+                      (assertion-violationf
+                        'imply
+                        "expected (state? state) but got ~s"
+                        state)))])
+    (and state
+      todo)))
