@@ -2,6 +2,7 @@
 
 (import (chezscheme)
         (unification)
+        (hash-set)
         (tests generator)
         (only (utilities) ~~>)
         (dbg))
@@ -128,3 +129,36 @@
                     (list (lambda (state) (unify x (vector y v0) state))
                           (lambda (state) (unify (vector v0 v1) x state))))))])
         (assert (not (program initial-state)))))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set0)]
+        [y (force gen:var-y-set1)]
+        [z (force gen:var-z-set2)]
+        [v0 (force gen:atomic-value)])
+    (let-values ([(v1 v2) (apply values (force (gen:list-of-unique 2 gen:atomic-value)))])
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state) (imply (hash-set x) (~~> (unify x v1 <>)) (~~> (unify y v2 <>)) state))
+                        (lambda (state) (unify x v2 state))
+                        (lambda (state) (unify y v0 state)))))])
+        (let ([state (program initial-state)])
+          (assert (eq? (walk x state) v2))
+          (assert (eq? (walk y state) v0))))
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state) (imply (hash-set x) (~~> (unify x v1 <>)) (~~> (unify y v2 <>)) state))
+                        (lambda (state) (unify x v1 state)))))])
+        (let ([state (program initial-state)])
+          (assert (eq? (walk x state) v1))
+          (assert (eq? (walk y state) v2))))
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state) (imply (hash-set x) (~~> (unify x v1 <>)) (~~> (unify y v2 <>)) state))
+                        (lambda (state) (unify y v1 state)))))])
+        (let ([state (program initial-state)])
+          (assert (eq? (walk x state) x))
+          (assert (eq? (walk y state) v1)))))))

@@ -13,6 +13,7 @@
   (import (chezscheme)
           (hash-map)
           (hash-set)
+          (only (utilities) option)
           (dbg))
 
   (module (make-var var? var-identifier)
@@ -73,7 +74,8 @@
 
     (define method-initialization
       (delay (begin (record-type-equal-procedure (record-type-descriptor state)
-                      (lambda (a b #:e?) (eq? a b)))))))
+                      (lambda (a b e?) (and (e? (state-substitutions a) (state-substitutions b))
+                                            (e? (state-implications a) (state-implications b)))))))))
 
   (define initial-state (make-state))
 
@@ -85,17 +87,29 @@
                   (when (var? binding) (assert (not (hash-map-lookup (state-substitutions state) binding))))])
     (if (var? binding)
         (make-state (hash-map-insert (state-substitutions state) (cons variable binding))
-                    ; TODO update implication variable watch-sets
-                    (state-implications state))
+                    (map
+                      (lambda (implication)
+                        (if (hash-set-contains? (vector-ref implication 0) variable)
+                            todo
+                            implication))
+                      (state-implications state)))
         (let-values ([(triggered-implications untriggered-implications)
                         (partition
                           (lambda (implication) (hash-set-contains? (vector-ref implication 0) variable))
                           (state-implications state))])
           (let loop  ([triggered-implications triggered-implications]
-                      [state (make-state (hash-map-insert (state-substitutions state) (cons variable binding)) (state-implications state))])
+                      [state (make-state (hash-map-insert (state-substitutions state) (cons variable binding)) untriggered-implications)])
+            (meta-cond [(fx= (debug-level) 3) (when state (assert (state? state)))])
             (if (null? triggered-implications)
                 state
-                todo)))))
+                (if state
+                    (let ([antecedent (vector-ref (car triggered-implications) 1)]
+                          [consequent (vector-ref (car triggered-implications) 2)])
+                      (let ([new-state (antecedent state)])
+                        (cond [(not new-state) (loop (cdr triggered-implications) state)]
+                              [(equal? new-state state) (loop (cdr triggered-implications) (consequent state))]
+                              [else todo])))
+                    todo))))))
 
   (define (walk e state)
     (meta-cond [(zero? (optimize-level)) (assert (state? state))])
@@ -168,4 +182,17 @@
                         "expected (state? state) but got ~s"
                         state)))])
     (and state
-      todo)))
+      (let ([vars (option ? (hash-set-fold vars (hash-set)
+                              (lambda (acc var)
+                                (let ([var (walk var state)])
+                                  (? (var? var))
+                                  (hash-set-insert acc var)))))])
+        (if vars
+            (make-state (state-substitutions state)
+                        (cons (vector vars antecedent consequent) (state-implications state)))
+            (let ([new-state (antecedent state)])
+              (cond [(not new-state) state]
+                    [(equal? new-state state) (consequent state)]
+                    [else
+                      (meta-cond [(fx= (debug-level) 3) (assert (state? new-state))])
+                      todo])))))))
