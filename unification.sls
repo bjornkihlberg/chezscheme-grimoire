@@ -6,6 +6,7 @@
           var-identifier
           make-state
           state?
+          walk
           unify)
 
   (import (chezscheme)
@@ -68,7 +69,6 @@
       (delay (begin (record-type-equal-procedure (record-type-descriptor state)
                       (lambda (a b #:e?) (eq? a b)))))))
 
-  (export extend-delayed-goals)
   (define (extend-delayed-goals variables delayed-goal state)
     (meta-cond [(zero? (optimize-level))
                   (assert (list? variables))
@@ -87,7 +87,6 @@
                       (cons (cons variables delayed-goal) (state-delayed-goals state)))
           (delayed-goal state))))
 
-  (export extend-substitutions)
   (define (extend-substitutions variable binding state)
     (meta-cond [(zero? (optimize-level))
                   (assert (var? variable))
@@ -103,7 +102,6 @@
               (do ([vars/goals vars/goals (cdr vars/goals)] [state (make-state (hash-map-insert (state-substitutions state) (cons variable binding)) delayed-goals) ((cdar vars/goals) state)])
                   ((or (not state) (null? vars/goals)) state))))))
 
-  (export walk)
   (define (walk e state)
     (meta-cond [(zero? (optimize-level)) (assert (state? state))])
     (let loop ([e e])
