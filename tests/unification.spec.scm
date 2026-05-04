@@ -13,13 +13,15 @@
 
 (assert (string=? (format "~s" (make-var 'a)) "#[var a]"))
 
-(define gen:var-identifier-set0 (gen:elem-of (map (~~> (gensym "x")) (iota 20))))
-(define gen:var-identifier-set1 (gen:elem-of (map (~~> (gensym "y")) (iota 20))))
-(define gen:var-identifier-set2 (gen:elem-of (map (~~> (gensym "z")) (iota 20))))
+(define gen:var-identifier-set0 (apply gen:elem-of (map (~~> (gensym "x")) (iota 20))))
+(define gen:var-identifier-set1 (apply gen:elem-of (map (~~> (gensym "y")) (iota 20))))
+(define gen:var-identifier-set2 (apply gen:elem-of (map (~~> (gensym "z")) (iota 20))))
+(define gen:var-identifier-set3 (apply gen:elem-of (map (~~> (gensym "w")) (iota 20))))
 
 (define (gen:var-x-set0) (make-var (force gen:var-identifier-set0)))
 (define (gen:var-y-set1) (make-var (force gen:var-identifier-set1)))
 (define (gen:var-z-set2) (make-var (force gen:var-identifier-set2)))
+(define (gen:var-w-set3) (make-var (force gen:var-identifier-set3)))
 
 (define gen:atomic-value
   (gen:one-of
@@ -162,3 +164,59 @@
         (let ([state (program initial-state)])
           (assert (eq? (walk x state) x))
           (assert (eq? (walk y state) v1)))))))
+
+(pretty-print "yo")
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set0)]
+        [y (force gen:var-y-set1)]
+        [z (force gen:var-z-set2)]
+        [v0 (force gen:atomic-value)])
+    (let-values ([(v1 v2) (apply values (force (gen:list-of-unique 2 gen:atomic-value)))])
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state) (imply (hash-set x y) (~~> (unify x y <>)) (~~> (unify y v2 <>)) state))
+                        (lambda (state) (unify x v2 state)))))])
+        (let ([state (program initial-state)])
+          (assert (eq? (walk x state) v2))
+          (assert (eq? (walk y state) y)))))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set0)]
+        [y (force gen:var-y-set1)]
+        [z (force gen:var-z-set2)]
+        [v0 (force gen:atomic-value)])
+    (let-values ([(v1 v2) (apply values (force (gen:list-of-unique 2 gen:atomic-value)))])
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state) (imply (hash-set x y) (~~> (unify x y <>)) (~~> (unify y v2 <>)) state))
+                        (lambda (state) (unify x v2 state))
+                        (lambda (state) (unify y v2 state)))))])
+        (let ([state (program initial-state)])
+          (assert (eq? (walk x state) v2))
+          (assert (eq? (walk y state) v2)))))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set0)]
+        [y (force gen:var-y-set1)]
+        [z (force gen:var-z-set2)]
+        [w (force gen:var-w-set3)]
+        [v0 (force gen:atomic-value)])
+    (let-values ([(v1 v2) (apply values (force (gen:list-of-unique 2 gen:atomic-value)))])
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state) (imply (hash-set x y) (~~> (unify x (cons y v2) <>)) (~~> (unify w v0 <>)) state))
+                        (lambda (state) (unify x (cons z v2) state))
+                        (lambda (state) (unify z v1 state))
+                        (lambda (state) (unify y z state)))))])
+        (let ([state (program initial-state)])
+          (assert (equal? (walk x state) (cons v1 v2)))
+          (assert (eq? (walk y state) v1))
+          (assert (eq? (walk z state) v1))
+          (assert (eq? (walk w state) v0)))))))

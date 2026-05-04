@@ -90,7 +90,12 @@
                     (map
                       (lambda (implication)
                         (if (hash-set-contains? (vector-ref implication 0) variable)
-                            todo
+                            (vector-set/copy implication 0
+                              (hash-set-fold (vector-ref implication 0) (hash-set)
+                                (lambda (acc var)
+                                  (if (equal? var variable)
+                                      (hash-set-insert acc binding)
+                                      (hash-set-insert acc var)))))
                             implication))
                       (state-implications state)))
         (let-values ([(triggered-implications untriggered-implications)
@@ -108,10 +113,14 @@
                       (let ([new-state (antecedent state)])
                         (cond [(not new-state) (loop (cdr triggered-implications) state)]
                               [(equal? new-state state) (loop (cdr triggered-implications) (consequent state))]
-                              [else todo])))
+                              [else (loop (cdr triggered-implications)
+                                          (make-state (state-substitutions state)
+                                                      (cons (car triggered-implications)
+                                                            (state-implications state))))])))
                     todo))))))
 
   (define (walk e state)
+    ; TODO better contract checks messages
     (meta-cond [(zero? (optimize-level)) (assert (state? state))])
     (let loop ([e e])
       (cond [(pair? e) (cons (loop (car e)) (loop (cdr e)))]
@@ -120,6 +129,7 @@
             [else e])))
 
   (define (unify x y state)
+    ; TODO better contract checks messages
     (and state
       (begin
         (meta-cond [(zero? (optimize-level)) (assert (state? state))])
@@ -182,17 +192,28 @@
                         "expected (state? state) but got ~s"
                         state)))])
     (and state
-      (let ([vars (option ? (hash-set-fold vars (hash-set)
-                              (lambda (acc var)
-                                (let ([var (walk var state)])
-                                  (? (var? var))
-                                  (hash-set-insert acc var)))))])
-        (if vars
+      (let ([xs (hash-set-fold vars (hash-set)
+                    (lambda (acc var)
+                      (let ([var (walk var state)])
+                        (if (var? var)
+                            (hash-set-insert acc var)
+                            acc))))])
+        (if (fx= (hash-set-size xs) (hash-set-size vars))
             (make-state (state-substitutions state)
-                        (cons (vector vars antecedent consequent) (state-implications state)))
-            (let ([new-state (antecedent state)])
-              (cond [(not new-state) state]
-                    [(equal? new-state state) (consequent state)]
-                    [else
-                      (meta-cond [(fx= (debug-level) 3) (assert (state? new-state))])
-                      todo])))))))
+                        (cons (vector xs antecedent consequent) (state-implications state)))
+            (begin
+              (meta-cond [(fx= (debug-level) 3) (assert (fx< (hash-set-size xs) (hash-set-size vars)))])
+              (let ([new-state (antecedent state)])
+                (cond [(not new-state) state]
+                      [(equal? new-state state) (consequent state)]
+                      [else
+                        (meta-cond [(fx= (debug-level) 3) (assert (state? new-state))])
+                        (meta-cond [(zero? (optimize-level))
+                                      (unless (fxpositive? (hash-set-size xs))
+                                        (assertion-violationf
+                                          'imply
+                                          "probably issue with missing variables to watch, only got ~s"
+                                          (hash-set->list vars)))])
+                        (make-state (state-substitutions state)
+                                    (cons (vector xs antecedent consequent)
+                                          (state-implications state)))]))))))))
