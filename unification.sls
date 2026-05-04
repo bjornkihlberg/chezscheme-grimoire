@@ -3,16 +3,17 @@
 (library (unification)
   (export make-var
           var?
-          var-identifier)
+          var-identifier
+          make-state
+          state?
+          unify)
 
   (import (chezscheme)
           (hash-map)
           (hash-set)
           (dbg))
 
-  (module ()
-    (export make-var var? var-identifier)
-
+  (module (make-var var? var-identifier)
     (define-record-type var
       [fields identifier]
       [protocol (lambda (new)
@@ -33,34 +34,39 @@
                         (wr (var-identifier r) textual-output-port)
                         (put-char textual-output-port #\])))))))
 
-  (export make-state state? state-substitutions state-delayed-goals)
-  (define-record-type state
-    [fields substitutions delayed-goals]
-    [protocol (lambda (new)
-                (case-lambda
-                  [() (new (hash-map) '())]
-                  [(substitutions delayed-goals)
-                    (meta-cond [(zero? (optimize-level))
-                                  (assert (hash-map? substitutions))
-                                  (hash-map-for-each
-                                    substitutions
-                                    (lambda (x y)
-                                      (assert (var? x))
-                                      (assert (not (equal? x y)))))
-                                  (assert (list? delayed-goals))
-                                  (for-each
-                                    (lambda (delayed-goal)
-                                      (assert (pair? delayed-goal))
-                                      (assert (list? (car delayed-goal)))
-                                      (assert (pair? (car delayed-goal)))
-                                      (assert (procedure? (cdr delayed-goal)))
-                                      (assert (logbit? 1 (procedure-arity-mask (cdr delayed-goal))))
-                                      (for-each
-                                        (lambda (var) (assert (var? var)))
-                                        (car delayed-goal)))
-                                    delayed-goals)])
-                    (new substitutions delayed-goals)]))]
-    [opaque #t])
+  (module (make-state state? state-substitutions state-delayed-goals)
+    (define-record-type state
+      [fields substitutions delayed-goals]
+      [protocol (lambda (new)
+                  (case-lambda
+                    [() (new (hash-map) '())]
+                    [(substitutions delayed-goals)
+                      (meta-cond [(zero? (optimize-level))
+                                    (assert (hash-map? substitutions))
+                                    (hash-map-for-each
+                                      substitutions
+                                      (lambda (x y)
+                                        (assert (var? x))
+                                        (assert (not (equal? x y)))))
+                                    (assert (list? delayed-goals))
+                                    (for-each
+                                      (lambda (delayed-goal)
+                                        (assert (pair? delayed-goal))
+                                        (assert (list? (car delayed-goal)))
+                                        (assert (pair? (car delayed-goal)))
+                                        (assert (procedure? (cdr delayed-goal)))
+                                        (assert (logbit? 1 (procedure-arity-mask (cdr delayed-goal))))
+                                        (for-each
+                                          (lambda (var) (assert (var? var)))
+                                          (car delayed-goal)))
+                                      delayed-goals)])
+                      (force method-initialization)
+                      (new substitutions delayed-goals)]))]
+      [opaque #t])
+
+    (define method-initialization
+      (delay (begin (record-type-equal-procedure (record-type-descriptor state)
+                      (lambda (a b #:e?) (eq? a b)))))))
 
   (export extend-delayed-goals)
   (define (extend-delayed-goals variables delayed-goal state)
@@ -106,7 +112,6 @@
             [(and (var? e) (hash-map-lookup (state-substitutions state) e)) => (lambda (x/y) (loop (cdr x/y)))]
             [else e])))
 
-  (export unify)
   (define (unify x y state)
     (and state
       (begin
