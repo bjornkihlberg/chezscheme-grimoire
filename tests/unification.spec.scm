@@ -240,3 +240,35 @@
           (assert (state? state))
           (assert (state? (unify w v1 state)))
           (assert (not (unify w v2 state))))))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set0)]
+        [y (force gen:var-y-set1)]
+        [z (force gen:var-z-set2)]
+        [w (force gen:var-w-set3)]
+        [v0 (force gen:atomic-value)])
+    (let-values ([(v1 v2) (apply values (force (gen:list-of-unique 2 gen:atomic-value)))])
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state)
+                          (imply
+                            (hash-set x z)
+                            (~~> (imply (hash-set x y) (~~> (unify x y <>)) (~~> (unify z v1 <>)) <>))
+                            (~~> (unify w v2 <>))
+                            state))
+                        (lambda (state) (unify x v0 state))
+                        (lambda (state) (unify y v0 state)))))])
+        (let ([state (program initial-state)])
+          (assert (state? state))
+          (assert (equal? (walk x state) v0))
+          (assert (equal? (walk y state) v0))
+          (assert (equal? (walk z state) z))
+          (assert (equal? (walk w state) w))
+          (let ([state (unify z v2 state)])
+            (assert (equal? (walk z state) v2))
+            (assert (equal? (walk w state) w)))
+          (let ([state (unify z v1 state)])
+            (assert (equal? (walk z state) v1))
+            (assert (equal? (walk w state) v2))))))))
