@@ -13,8 +13,13 @@
   (import (chezscheme)
           (hash-map)
           (hash-set)
-          (only (utilities) option)
           (dbg))
+
+  ; TODO finite domains
+  ; TODO lookup-table in state?
+  ; TODO walk and unify method for records
+  ; TODO implication record and hash-set for implications?
+  ; TODO state normalization?
 
   (module (make-var var? var-identifier)
     (define-record-type var
@@ -118,8 +123,12 @@
                                                           (state-implications state))))])))))))))
 
   (define (walk e state)
-    ; TODO better contract checks messages
-    (meta-cond [(zero? (optimize-level)) (assert (state? state))])
+    (meta-cond [(zero? (optimize-level))
+                  (unless (state? state)
+                    (assertion-violationf
+                      'walk
+                      "expected (state? state) but got ~s"
+                      state))])
     (let loop ([e e])
       (cond [(pair? e) (cons (loop (car e)) (loop (cdr e)))]
             [(vector? e) (vector-map loop e)]
@@ -127,24 +136,28 @@
             [else e])))
 
   (define (unify x y state)
-    ; TODO better contract checks messages
+    (meta-cond [(zero? (optimize-level))
+                  (when state
+                    (unless (state? state)
+                      (assertion-violationf
+                        'unify
+                        "expected (state? state) or #f but got ~s"
+                        state)))])
     (and state
-      (begin
-        (meta-cond [(zero? (optimize-level)) (assert (state? state))])
-        (let ([x (walk x state)] [y (walk y state)])
-          (cond [(var? x) (if (equal? x y) state (extend-substitutions x y state))]
-                [(var? y) (extend-substitutions y x state)]
-                [(and (pair? x) (pair? y))
-                  (cond [(unify (car x) (car y) state) => (lambda (state) (unify (cdr x) (cdr y) state))]
-                        [else #f])]
-                [(and (vector? x) (vector? y))
-                  (and (= (vector-length x) (vector-length y))
-                    (let loop ([i (sub1 (vector-length x))] [state state])
-                      (if (nonnegative? i)
-                          (cond [(unify (vector-ref x i) (vector-ref y i) state) => (lambda (state) (loop (sub1 i) state))]
-                                [else #f])
-                          state)))]
-                [else (and (equal? x y) state)])))))
+      (let ([x (walk x state)] [y (walk y state)])
+        (cond [(var? x) (if (equal? x y) state (extend-substitutions x y state))]
+              [(var? y) (extend-substitutions y x state)]
+              [(and (pair? x) (pair? y))
+                (cond [(unify (car x) (car y) state) => (lambda (state) (unify (cdr x) (cdr y) state))]
+                      [else #f])]
+              [(and (vector? x) (vector? y))
+                (and (= (vector-length x) (vector-length y))
+                  (let loop ([i (sub1 (vector-length x))] [state state])
+                    (if (nonnegative? i)
+                        (cond [(unify (vector-ref x i) (vector-ref y i) state) => (lambda (state) (loop (sub1 i) state))]
+                              [else #f])
+                        state)))]
+              [else (and (equal? x y) state)]))))
 
   (define (imply vars antecedent consequent state)
     (meta-cond [(zero? (optimize-level))
@@ -187,7 +200,7 @@
                     (unless (state? state)
                       (assertion-violationf
                         'imply
-                        "expected (state? state) but got ~s"
+                        "expected (state? state) or #f but got ~s"
                         state)))])
     (and state
       (let ([xs (hash-set-fold vars (hash-set)

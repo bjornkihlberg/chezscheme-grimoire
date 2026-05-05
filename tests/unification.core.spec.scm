@@ -7,6 +7,13 @@
         (only (utilities) ~> ~~>)
         (dbg))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'walk))
+            (assert (equal? (condition-message e) "expected (state? state) but got ~s"))
+            (assert (equal? (condition-irritants e) '(99)))]
+          [else (raise e)])
+  (walk "hello" 99)
+  (assert #f))
+
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'imply))
             (assert (equal? (condition-message e) "expected (hash-set? vars) but got ~s"))
             (assert (equal? (condition-irritants e) '((x y z))))]
@@ -55,7 +62,7 @@
   (assert #f))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'imply))
-            (assert (equal? (condition-message e) "expected (state? state) but got ~s"))
+            (assert (equal? (condition-message e) "expected (state? state) or #f but got ~s"))
             (assert (equal? (condition-irritants e) '(#t)))]
           [else (raise e)])
   (imply (hash-set (make-var 'x)) (lambda (#:state) #f) (lambda (#:state) #f) #t)
@@ -328,10 +335,10 @@
 (let ([x (make-var 'x)]
       [y (make-var 'y)])
   (guard (e [(and (who-condition? e) (eq? (condition-who e) 'imply))
-            (assert (equal? (condition-message e) "probably issue with missing variables in watch set, only got ~s"))
-            (assert (equal? (condition-irritants e) (list (list x))))]
-          [else (raise e)])
-  (~> initial-state
-      (unify x 5 <>)
-      (imply (hash-set x) (~~> (unify x y <>)) (~~> <>) <>))
-  (assert #f)))
+              (assert (equal? (condition-message e) "probably issue with missing variables in watch set, only got ~s"))
+              (assert (equal? (condition-irritants e) (list (list x))))]
+            [else (raise e)])
+    (~> initial-state
+        (unify x 5 <>)
+        (imply (hash-set x) (~~> (unify x y <>)) (~~> <>) <>))
+    (assert #f)))
