@@ -48,8 +48,7 @@
                         (force method-initialization)
                         (meta-cond [(fx= (debug-level) 3)
                                       (assert (hash-map? substitutions))
-                                      (hash-map-for-each
-                                        substitutions
+                                      (hash-map-for-each substitutions
                                         (lambda (x y)
                                           (assert (var? x))
                                           (assert (not (equal? x y)))))
@@ -70,7 +69,7 @@
                                             (assert (logbit? 1 (procedure-arity-mask consequent)))))
                                         implications)])
                         (new substitutions implications)])))]
-        [opaque #t])
+      [opaque #t])
 
     (define method-initialization
       (delay (begin (record-type-equal-procedure (record-type-descriptor state)
@@ -107,17 +106,16 @@
             (meta-cond [(fx= (debug-level) 3) (when state (assert (state? state)))])
             (if (null? triggered-implications)
                 state
-                (if state
-                    (let ([antecedent (vector-ref (car triggered-implications) 1)]
-                          [consequent (vector-ref (car triggered-implications) 2)])
-                      (let ([new-state (antecedent state)])
-                        (cond [(not new-state) (loop (cdr triggered-implications) state)]
-                              [(equal? new-state state) (loop (cdr triggered-implications) (consequent state))]
-                              [else (loop (cdr triggered-implications)
-                                          (make-state (state-substitutions state)
-                                                      (cons (car triggered-implications)
-                                                            (state-implications state))))])))
-                    todo))))))
+                (and state
+                  (let ([antecedent (vector-ref (car triggered-implications) 1)]
+                        [consequent (vector-ref (car triggered-implications) 2)])
+                    (let ([new-state (antecedent state)])
+                      (cond [(not new-state) (loop (cdr triggered-implications) state)]
+                            [(equal? new-state state) (loop (cdr triggered-implications) (consequent state))]
+                            [else (loop (cdr triggered-implications)
+                                        (make-state (state-substitutions state)
+                                                    (cons (car triggered-implications)
+                                                          (state-implications state))))])))))))))
 
   (define (walk e state)
     ; TODO better contract checks messages
@@ -193,11 +191,11 @@
                         state)))])
     (and state
       (let ([xs (hash-set-fold vars (hash-set)
-                    (lambda (acc var)
-                      (let ([var (walk var state)])
-                        (if (var? var)
-                            (hash-set-insert acc var)
-                            acc))))])
+                  (lambda (acc var)
+                    (let ([var (walk var state)])
+                      (if (var? var)
+                          (hash-set-insert acc var)
+                          acc))))])
         (if (fx= (hash-set-size xs) (hash-set-size vars))
             (make-state (state-substitutions state)
                         (cons (vector xs antecedent consequent) (state-implications state)))
