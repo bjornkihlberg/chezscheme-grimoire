@@ -14,6 +14,13 @@
   (walk "hello" 99)
   (assert #f))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'unify))
+            (assert (equal? (condition-message e) "expected (state? state) or #f but got ~s"))
+            (assert (equal? (condition-irritants e) '(louie)))]
+          [else (raise e)])
+  (unify 'huey 'dewey 'louie)
+  (assert #f))
+
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'imply))
             (assert (equal? (condition-message e) "expected (hash-set? vars) but got ~s"))
             (assert (equal? (condition-irritants e) '((x y z))))]
