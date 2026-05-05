@@ -11,7 +11,7 @@
     ["amb.spec.scm" "amb.sls"]
     ["propagator.spec.scm" "propagator.sls"]
     #; ["proofs.core.spec.scm" "proofs/core.sls"]
-    ["unification.spec.scm" "unification.sls"]
+    ["unification.core.spec.scm" "unification/core.sls"]
     ["logic.spec.scm" "logic.sls"]
     ["synthesis.spec.scm" "synthesis.sls"]
     #; ["language.types.core.spec.scm" "language/types/core.sls"]))

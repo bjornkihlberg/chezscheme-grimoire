@@ -1,7 +1,7 @@
 #!chezscheme
 
 (import (chezscheme)
-        (unification)
+        (unification core)
         (hash-set)
         (tests generator)
         (only (utilities) ~~>)
