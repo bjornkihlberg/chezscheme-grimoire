@@ -210,7 +210,7 @@
                                       (unless (fxpositive? (hash-set-size xs))
                                         (assertion-violationf
                                           'imply
-                                          "probably issue with missing variables to watch, only got ~s"
+                                          "probably issue with missing variables in watch set, only got ~s"
                                           (hash-set->list vars)))])
                         (make-state (state-substitutions state)
                                     (cons (vector xs antecedent consequent)

@@ -4,8 +4,62 @@
         (unification core)
         (hash-set)
         (tests generator)
-        (only (utilities) ~~>)
+        (only (utilities) ~> ~~>)
         (dbg))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'imply))
+            (assert (equal? (condition-message e) "expected (hash-set? vars) but got ~s"))
+            (assert (equal? (condition-irritants e) '((x y z))))]
+          [else (raise e)])
+  (imply '(x y z) #f #f #f)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'imply))
+            (assert (equal? (condition-message e) "expected (fxpositive? (hash-set-size vars)) but got ~s"))
+            (assert (equal? (condition-irritants e) '(0)))]
+          [else (raise e)])
+  (imply (hash-set) #f #f #f)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'imply))
+            (assert (equal? (condition-message e) "expected (var? var) but got ~s"))
+            (assert (equal? (condition-irritants e) '(5)))]
+          [else (raise e)])
+  (imply (hash-set 5) #f #f #f)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'imply))
+            (assert (equal? (condition-message e) "expected (procedure? antecedent) but got ~s"))
+            (assert (equal? (condition-irritants e) '(55)))]
+          [else (raise e)])
+  (imply (hash-set (make-var 'x)) 55 #f #f)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'imply))
+            (assert (equal? (condition-message e) "expected (logbit? 1 (procedure-arity-mask antecedent))"))]
+          [else (raise e)])
+  (imply (hash-set (make-var 'x)) (delay 55) #f #f)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'imply))
+            (assert (equal? (condition-message e) "expected (procedure? consequent) but got ~s"))
+            (assert (equal? (condition-irritants e) '(79)))]
+          [else (raise e)])
+  (imply (hash-set (make-var 'x)) (lambda (#:state) #f) 79 #f)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'imply))
+            (assert (equal? (condition-message e) "expected (logbit? 1 (procedure-arity-mask consequent))"))]
+          [else (raise e)])
+  (imply (hash-set (make-var 'x)) (lambda (#:state) #f) (delay 79) #f)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'imply))
+            (assert (equal? (condition-message e) "expected (state? state) but got ~s"))
+            (assert (equal? (condition-irritants e) '(#t)))]
+          [else (raise e)])
+  (imply (hash-set (make-var 'x)) (lambda (#:state) #f) (lambda (#:state) #f) #t)
+  (assert #f))
 
 (assert (equal? (make-var 'a) (make-var 'a)))
 
@@ -165,8 +219,6 @@
           (assert (eq? (walk x state) x))
           (assert (eq? (walk y state) v1)))))))
 
-(pretty-print "yo")
-
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
   (let ([x (force gen:var-x-set0)]
@@ -272,3 +324,14 @@
           (let ([state (unify z v1 state)])
             (assert (equal? (walk z state) v1))
             (assert (equal? (walk w state) v2))))))))
+
+(let ([x (make-var 'x)]
+      [y (make-var 'y)])
+  (guard (e [(and (who-condition? e) (eq? (condition-who e) 'imply))
+            (assert (equal? (condition-message e) "probably issue with missing variables in watch set, only got ~s"))
+            (assert (equal? (condition-irritants e) (list (list x))))]
+          [else (raise e)])
+  (~> initial-state
+      (unify x 5 <>)
+      (imply (hash-set x) (~~> (unify x y <>)) (~~> <>) <>))
+  (assert #f)))
