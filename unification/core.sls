@@ -18,13 +18,13 @@
   (import (chezscheme)
           (hash-map)
           (hash-set)
+          (only (utilities) option)
           (dbg))
 
   ; TODO finite domains
   ; TODO lookup-table in state?
   ; TODO walk and unify method for records
   ; TODO implication record and hash-set for implications?
-  ; TODO state normalization?
 
   (module (make-var var? var-identifier)
     (define-record-type var
@@ -155,23 +155,18 @@
                     (partition
                       (lambda (implication) (hash-set-contains? (vector-ref implication 0) variable))
                       (state-implications state))])
-      ; TODO replace with fold-left?
-      (let loop  ([triggered-implications triggered-implications]
-                  [state (make-state (state-substitutions state) untriggered-implications (state-type-constraints state))])
-        (meta-cond [(fx= (debug-level) 3) (when state (assert (state? state)))])
-        (if (null? triggered-implications)
-            state
-            (and state
-              (let ([antecedent (vector-ref (car triggered-implications) 1)]
-                    [consequent (vector-ref (car triggered-implications) 2)])
-                (let ([new-state (antecedent state)])
-                  (cond [(not new-state) (loop (cdr triggered-implications) state)]
-                        [(equal? new-state state) (loop (cdr triggered-implications) (consequent state))]
-                        [else (loop (cdr triggered-implications)
-                                    (make-state (state-substitutions state)
-                                                (cons (car triggered-implications)
-                                                      (state-implications state))
-                                                (state-type-constraints state)))]))))))))
+      (option ?
+        (fold-left
+          (lambda (state implication)
+            (? (let* ([antecedent (vector-ref implication 1)]
+                      [new-state (antecedent state)])
+                (cond [(not new-state) state]
+                      [(equal? new-state state) (let ([consequent (vector-ref implication 2)]) (consequent state))]
+                      [else (make-state (state-substitutions state)
+                                        (cons implication (state-implications state))
+                                        (state-type-constraints state))]))))
+          (make-state (state-substitutions state) untriggered-implications (state-type-constraints state))
+          triggered-implications))))
 
   (define (extend-substitutions variable binding state)
     (meta-cond [(fx= (debug-level) 3)
