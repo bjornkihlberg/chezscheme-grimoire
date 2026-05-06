@@ -75,6 +75,54 @@
   (imply (hash-set (make-var 'x)) (lambda (#:state) #f) (lambda (#:state) #f) #t)
   (assert #f))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'type-of))
+            (assert (equal? (condition-message e) "expected (type? t) but got ~s"))
+            (assert (equal? (condition-irritants e) (list (make-var 'x))))]
+          [else (raise e)])
+  (type-of 5 (make-var 'x) #f)
+  (assert #f))
+
+(define-record-type char-type
+  [parent type]
+  [protocol (lambda (new)
+              (lambda ()
+                ((new))))])
+
+(define type:char (make-char-type))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'type-of))
+            (assert (equal? (condition-message e) "expected (state? state) or #f but got ~s"))
+            (assert (equal? (condition-irritants e) '(117)))]
+          [else (raise e)])
+  (type-of 5 type:char 117)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'type-unifier))
+            (assert (equal? (condition-message e) "expected (procedure? type-unifier) but got ~s"))
+            (assert (equal? (condition-irritants e) '(char)))]
+          [else (raise e)])
+  (type-unifier 'char)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'type-unifier))
+            (assert (equal? (condition-message e) "expected (logbit? 2 (procedure-arity-mask type-unifier))"))]
+          [else (raise e)])
+  (type-unifier char?)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'type-predicate))
+            (assert (equal? (condition-message e) "expected (procedure? type-predicate) but got ~s"))
+            (assert (equal? (condition-irritants e) '(char)))]
+          [else (raise e)])
+  (type-predicate 'char)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'type-predicate))
+            (assert (equal? (condition-message e) "expected (logbit? 2 (procedure-arity-mask type-predicate))"))]
+          [else (raise e)])
+  (type-predicate char?)
+  (assert #f))
+
 (assert (equal? (make-var 'a) (make-var 'a)))
 
 (let ([x (make-var 'a)]) (assert (equal? x x)))
@@ -86,10 +134,10 @@
 (define gen:var-identifier-set2 (apply gen:elem-of (map (~~> (gensym "z")) (iota 20))))
 (define gen:var-identifier-set3 (apply gen:elem-of (map (~~> (gensym "w")) (iota 20))))
 
-(define (gen:var-x-set0) (make-var (force gen:var-identifier-set0)))
-(define (gen:var-y-set1) (make-var (force gen:var-identifier-set1)))
-(define (gen:var-z-set2) (make-var (force gen:var-identifier-set2)))
-(define (gen:var-w-set3) (make-var (force gen:var-identifier-set3)))
+(define (gen:var-x-set) (make-var (force gen:var-identifier-set0)))
+(define (gen:var-y-set) (make-var (force gen:var-identifier-set1)))
+(define (gen:var-z-set) (make-var (force gen:var-identifier-set2)))
+(define (gen:var-w-set) (make-var (force gen:var-identifier-set3)))
 
 (define gen:atomic-value
   (gen:one-of
@@ -105,7 +153,7 @@
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
-  (let ([x (force gen:var-x-set0)]
+  (let ([x (force gen:var-x-set)]
         [v (force gen:atomic-value)])
     (assert (var? x))
     (assert (eq? v (walk v initial-state)))
@@ -134,8 +182,8 @@
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
-  (let ([x (force gen:var-x-set0)]
-        [y (force gen:var-y-set1)]
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
         [v (force gen:atomic-value)])
     (assert (var? x))
     (assert (var? y))
@@ -159,9 +207,9 @@
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
-  (let ([x (force gen:var-x-set0)]
-        [y (force gen:var-y-set1)]
-        [z (force gen:var-z-set2)]
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
         [v0 (force gen:atomic-value)]
         [v1 (force gen:atomic-value)])
     (let ([program
@@ -182,9 +230,9 @@
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
-  (let ([x (force gen:var-x-set0)]
-        [y (force gen:var-y-set1)]
-        [z (force gen:var-z-set2)])
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)])
     (let-values ([(v0 v1) (apply values (force (gen:list-of-unique 2 gen:atomic-value)))])
       (let ([program
               (force
@@ -202,9 +250,9 @@
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
-  (let ([x (force gen:var-x-set0)]
-        [y (force gen:var-y-set1)]
-        [z (force gen:var-z-set2)]
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
         [v0 (force gen:atomic-value)])
     (let-values ([(v1 v2) (apply values (force (gen:list-of-unique 2 gen:atomic-value)))])
       (let ([program
@@ -235,9 +283,9 @@
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
-  (let ([x (force gen:var-x-set0)]
-        [y (force gen:var-y-set1)]
-        [z (force gen:var-z-set2)]
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
         [v0 (force gen:atomic-value)])
     (let-values ([(v1 v2) (apply values (force (gen:list-of-unique 2 gen:atomic-value)))])
       (let ([program
@@ -251,9 +299,9 @@
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
-  (let ([x (force gen:var-x-set0)]
-        [y (force gen:var-y-set1)]
-        [z (force gen:var-z-set2)]
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
         [v0 (force gen:atomic-value)])
     (let-values ([(v1 v2) (apply values (force (gen:list-of-unique 2 gen:atomic-value)))])
       (let ([program
@@ -268,10 +316,10 @@
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
-  (let ([x (force gen:var-x-set0)]
-        [y (force gen:var-y-set1)]
-        [z (force gen:var-z-set2)]
-        [w (force gen:var-w-set3)]
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
+        [w (force gen:var-w-set)]
         [v0 (force gen:atomic-value)])
     (let-values ([(v1 v2) (apply values (force (gen:list-of-unique 2 gen:atomic-value)))])
       (let ([program
@@ -289,10 +337,10 @@
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
-  (let ([x (force gen:var-x-set0)]
-        [y (force gen:var-y-set1)]
-        [z (force gen:var-z-set2)]
-        [w (force gen:var-w-set3)]
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
+        [w (force gen:var-w-set)]
         [v0 (force gen:atomic-value)])
     (let-values ([(v1 v2) (apply values (force (gen:list-of-unique 2 gen:atomic-value)))])
       (let ([program
@@ -309,10 +357,10 @@
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
-  (let ([x (force gen:var-x-set0)]
-        [y (force gen:var-y-set1)]
-        [z (force gen:var-z-set2)]
-        [w (force gen:var-w-set3)]
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
+        [w (force gen:var-w-set)]
         [v0 (force gen:atomic-value)])
     (let-values ([(v1 v2) (apply values (force (gen:list-of-unique 2 gen:atomic-value)))])
       (let ([program
@@ -349,3 +397,274 @@
         (unify x 5 <>)
         (imply (hash-set x) (~~> (unify x y <>)) (~~> <>) <>))
     (assert #f)))
+
+(define-record-type string-type
+  [parent type]
+  [protocol (lambda (new)
+              (lambda ()
+                ((new))))])
+
+(define type:string (make-string-type))
+
+(let ([f (type-unifier)])
+  (type-unifier
+    (lambda (t0 t1)
+      (if (and (string-type? t0) (string-type? t1))
+          type:string
+          (f t0 t1)))))
+
+(let ([f (type-unifier)])
+  (type-unifier
+    (lambda (t0 t1)
+      (if (and (char-type? t0) (char-type? t1))
+          type:char
+          (f t0 t1)))))
+
+(let ([f (type-predicate)])
+  (type-predicate
+    (lambda (t x)
+      (if (char-type? t)
+          (char? x)
+          (f t x)))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
+        [w (force gen:var-w-set)]
+        [v (force (gen:fixnum -1000 1000))])
+    (let ([program
+            (force
+              (gen:program
+                (list (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify x y state)))
+                          (lambda () (lambda (state) (unify y x state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify y z state)))
+                          (lambda () (lambda (state) (unify z y state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify z w state)))
+                          (lambda () (lambda (state) (unify w z state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify x v state)))
+                          (lambda () (lambda (state) (unify y v state)))
+                          (lambda () (lambda (state) (unify z v state)))
+                          (lambda () (lambda (state) (unify w v state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (type-of x type:string state)))
+                          (lambda () (lambda (state) (type-of y type:string state)))
+                          (lambda () (lambda (state) (type-of z type:string state)))
+                          (lambda () (lambda (state) (type-of w type:string state))))))))])
+      (assert (not (program initial-state))))))
+
+(let ([f (type-predicate)])
+  (type-predicate
+    (lambda (t x)
+      (if (string-type? t)
+          (string? x)
+          (f t x)))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
+        [w (force gen:var-w-set)]
+        [v (force (gen:string 5))])
+    (let ([program
+            (force
+              (gen:program
+                (list (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify x v state)))
+                          (lambda () (lambda (state) (unify v x state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify x y state)))
+                          (lambda () (lambda (state) (unify y x state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify z y state)))
+                          (lambda () (lambda (state) (unify y z state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify z w state)))
+                          (lambda () (lambda (state) (unify w z state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (type-of x type:char state)))
+                          (lambda () (lambda (state) (type-of y type:char state)))
+                          (lambda () (lambda (state) (type-of z type:char state)))
+                          (lambda () (lambda (state) (type-of w type:char state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (type-of x type:char state)))
+                          (lambda () (lambda (state) (type-of y type:char state)))
+                          (lambda () (lambda (state) (type-of z type:char state)))
+                          (lambda () (lambda (state) (type-of w type:char state)))
+                          (lambda () (lambda (state) (type-of x type:string state)))
+                          (lambda () (lambda (state) (type-of y type:string state)))
+                          (lambda () (lambda (state) (type-of z type:string state)))
+                          (lambda () (lambda (state) (type-of w type:string state))))))))])
+      (assert (not (program initial-state))))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
+        [w (force gen:var-w-set)]
+        [v (force gen:char)])
+    (let ([program
+            (force
+              (gen:program
+                (list (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify x v state)))
+                          (lambda () (lambda (state) (unify v x state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify x y state)))
+                          (lambda () (lambda (state) (unify y x state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify z y state)))
+                          (lambda () (lambda (state) (unify y z state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify z w state)))
+                          (lambda () (lambda (state) (unify w z state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (type-of x type:char state)))
+                          (lambda () (lambda (state) (type-of y type:char state)))
+                          (lambda () (lambda (state) (type-of z type:char state)))
+                          (lambda () (lambda (state) (type-of w type:char state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (type-of x type:char state)))
+                          (lambda () (lambda (state) (type-of y type:char state)))
+                          (lambda () (lambda (state) (type-of z type:char state)))
+                          (lambda () (lambda (state) (type-of w type:char state))))))))])
+      (let ([state (program initial-state)])
+        (assert (state? state))
+        (assert (eq? (walk x state) v))
+        (assert (eq? (walk y state) v))
+        (assert (eq? (walk z state) v))
+        (assert (eq? (walk w state) v))))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
+        [w (force gen:var-w-set)]
+        [v0 (force (gen:fixnum 0 10))]
+        [v1 (force (gen:flonum 0.0 1.0))])
+    (let ([program
+            (force
+              (gen:program
+                (list (lambda (state) (imply (hash-set x) (~~> (type-of x type:char <>)) (~~> (unify w v0 <>)) state))
+                      (lambda (state) (imply (hash-set x) (~~> (type-of x type:string <>)) (~~> (unify w v1 <>)) state))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify x y state)))
+                          (lambda () (lambda (state) (unify y x state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify z y state)))
+                          (lambda () (lambda (state) (unify y z state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (type-of x type:char state)))
+                          (lambda () (lambda (state) (type-of y type:char state)))
+                          (lambda () (lambda (state) (type-of z type:char state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (type-of x type:char state)))
+                          (lambda () (lambda (state) (type-of y type:char state)))
+                          (lambda () (lambda (state) (type-of z type:char state)))
+                          (lambda () (lambda (state) state)))))))])
+      (let ([state (program initial-state)])
+        (assert (state? state))
+        (assert (var? (walk x state)))
+        (assert (var? (walk y state)))
+        (assert (var? (walk z state)))
+        (assert (eq? (walk w state) v0))))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
+        [w (force gen:var-w-set)]
+        [v0 (force gen:char)]
+        [v1 (force (gen:string 5))])
+    (let ([program
+            (force
+              (gen:program
+                (list (lambda (state)
+                        (imply (hash-set x)
+                          (lambda (state) (type-of x type:char state))
+                          (lambda (state) (unify w v1 state))
+                          state))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify x y state)))
+                          (lambda () (lambda (state) (unify y x state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify z y state)))
+                          (lambda () (lambda (state) (unify y z state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify x v0 state)))
+                          (lambda () (lambda (state) (unify y v0 state)))
+                          (lambda () (lambda (state) (unify z v0 state))))))))])
+      (let ([state (program initial-state)])
+        (assert (state? state))
+        (assert (eq? (walk x state) v0))
+        (assert (eq? (walk y state) v0))
+        (assert (eq? (walk z state) v0))
+        (assert (eq? (walk w state) v1))))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
+        [w (force gen:var-w-set)])
+    (let ([program
+            (force
+              (gen:program
+                (list (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify x y state)))
+                          (lambda () (lambda (state) (unify y x state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify y z state)))
+                          (lambda () (lambda (state) (unify z y state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (unify z w state)))
+                          (lambda () (lambda (state) (unify w z state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (type-of x type:char state)))
+                          (lambda () (lambda (state) (type-of y type:char state)))
+                          (lambda () (lambda (state) (type-of z type:char state)))
+                          (lambda () (lambda (state) (type-of w type:char state)))))
+                      (force
+                        (gen:one-of
+                          (lambda () (lambda (state) (type-of x type:string state)))
+                          (lambda () (lambda (state) (type-of y type:string state)))
+                          (lambda () (lambda (state) (type-of z type:string state)))
+                          (lambda () (lambda (state) (type-of w type:string state))))))))])
+      (assert (not (program initial-state))))))

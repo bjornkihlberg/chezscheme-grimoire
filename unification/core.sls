@@ -1,12 +1,17 @@
 #!chezscheme
 
 (library (unification core)
-  (export make-var
+  (export type
+          type?
+          type-unifier
+          type-predicate
+          make-var
           var?
           var-identifier
           initial-state
           state?
           walk
+          type-of
           unify
           imply)
 
@@ -42,14 +47,30 @@
                         (wr (var-identifier r) textual-output-port)
                         (put-char textual-output-port #\])))))))
 
-  (module (make-state state? state-substitutions state-implications)
+  (module  (type type?)
+    (define-record-type type
+      [protocol (lambda (new)
+                  (lambda ()
+                    (force method-initialization)
+                    (new)))])
+
+    (define method-initialization
+      (delay (begin (record-type-hash-procedure (record-type-descriptor type)
+                      (lambda (r #:hash) (symbol-hash (record-type-uid (record-rtd r)))))))))
+
+  (module  (make-state
+            state?
+            state-substitutions
+            state-implications
+            state-type-constraints)
+
     (define-record-type state
-      [fields substitutions implications]
+      [fields substitutions implications type-constraints]
       [protocol (lambda (new)
                   (rec make
                     (case-lambda
-                      [() (make (hash-map) '())]
-                      [(substitutions implications)
+                      [() (make (hash-map) '() (hash-map))]
+                      [(substitutions implications type-constraints)
                         (force method-initialization)
                         (meta-cond [(fx= (debug-level) 3)
                                       (assert (hash-map? substitutions))
@@ -72,16 +93,85 @@
                                             (assert (logbit? 1 (procedure-arity-mask antecedent)))
                                             (assert (procedure? consequent))
                                             (assert (logbit? 1 (procedure-arity-mask consequent)))))
-                                        implications)])
-                        (new substitutions implications)])))]
+                                        implications)
+                                      (assert (hash-map? type-constraints))
+                                      (hash-map-for-each type-constraints
+                                        (lambda (var type-constraint)
+                                          (assert (var? var))
+                                          (assert (type? type-constraint))
+                                          (assert (not (hash-map-lookup substitutions var)))))])
+                        (new substitutions implications type-constraints)])))]
       [opaque #t])
 
     (define method-initialization
       (delay (begin (record-type-equal-procedure (record-type-descriptor state)
                       (lambda (a b e?) (and (e? (state-substitutions a) (state-substitutions b))
-                                            (e? (state-implications a) (state-implications b)))))))))
+                                            (e? (state-implications a) (state-implications b))
+                                            (e? (state-type-constraints a) (state-type-constraints b)))))))))
 
   (define initial-state (make-state))
+
+  (define type-unifier
+    (make-parameter (lambda (t0 t1) #f)
+      (lambda (type-unifier)
+        (meta-cond [(zero? (optimize-level))
+                      (unless (procedure? type-unifier)
+                        (assertion-violationf
+                          'type-unifier
+                          "expected (procedure? type-unifier) but got ~s"
+                          type-unifier))
+                      (unless (logbit? 2 (procedure-arity-mask type-unifier))
+                        (assertion-violation
+                          'type-unifier
+                          "expected (logbit? 2 (procedure-arity-mask type-unifier))"))])
+        type-unifier)))
+
+  (define type-predicate
+    (make-parameter (lambda (t x) #f)
+      (lambda (type-predicate)
+        (meta-cond [(zero? (optimize-level))
+                      (unless (procedure? type-predicate)
+                        (assertion-violationf
+                          'type-predicate
+                          "expected (procedure? type-predicate) but got ~s"
+                          type-predicate))
+                      (unless (logbit? 2 (procedure-arity-mask type-predicate))
+                        (assertion-violation
+                          'type-predicate
+                          "expected (logbit? 2 (procedure-arity-mask type-predicate))"))])
+        type-predicate)))
+
+  (define (unify-types t0 t1)
+    (meta-cond [(fx= (debug-level) 3)
+                  (assert (type? t0))
+                  (assert (type? t1))])
+    ((type-unifier) t0 t1))
+
+  (define (trigger-implications variable state)
+    (meta-cond [(fx= (debug-level) 3)
+                  (assert (var? variable))
+                  (assert (state? state))])
+    (let-values ([(triggered-implications untriggered-implications)
+                    (partition
+                      (lambda (implication) (hash-set-contains? (vector-ref implication 0) variable))
+                      (state-implications state))])
+      ; TODO replace with fold-left?
+      (let loop  ([triggered-implications triggered-implications]
+                  [state (make-state (state-substitutions state) untriggered-implications (state-type-constraints state))])
+        (meta-cond [(fx= (debug-level) 3) (when state (assert (state? state)))])
+        (if (null? triggered-implications)
+            state
+            (and state
+              (let ([antecedent (vector-ref (car triggered-implications) 1)]
+                    [consequent (vector-ref (car triggered-implications) 2)])
+                (let ([new-state (antecedent state)])
+                  (cond [(not new-state) (loop (cdr triggered-implications) state)]
+                        [(equal? new-state state) (loop (cdr triggered-implications) (consequent state))]
+                        [else (loop (cdr triggered-implications)
+                                    (make-state (state-substitutions state)
+                                                (cons (car triggered-implications)
+                                                      (state-implications state))
+                                                (state-type-constraints state)))]))))))))
 
   (define (extend-substitutions variable binding state)
     (meta-cond [(fx= (debug-level) 3)
@@ -90,37 +180,47 @@
                   (assert (state? state))
                   (when (var? binding) (assert (not (hash-map-lookup (state-substitutions state) binding))))])
     (if (var? binding)
-        (make-state (hash-map-insert (state-substitutions state) (cons variable binding))
-                    (map
-                      (lambda (implication)
-                        (if (hash-set-contains? (vector-ref implication 0) variable)
-                            (vector-set/copy implication 0
-                              (hash-set-fold (vector-ref implication 0) (hash-set)
-                                (lambda (acc var)
-                                  (if (equal? var variable)
-                                      (hash-set-insert acc binding)
-                                      (hash-set-insert acc var)))))
-                            implication))
-                      (state-implications state)))
-        (let-values ([(triggered-implications untriggered-implications)
-                        (partition
-                          (lambda (implication) (hash-set-contains? (vector-ref implication 0) variable))
-                          (state-implications state))])
-          (let loop  ([triggered-implications triggered-implications]
-                      [state (make-state (hash-map-insert (state-substitutions state) (cons variable binding)) untriggered-implications)])
-            (meta-cond [(fx= (debug-level) 3) (when state (assert (state? state)))])
-            (if (null? triggered-implications)
-                state
-                (and state
-                  (let ([antecedent (vector-ref (car triggered-implications) 1)]
-                        [consequent (vector-ref (car triggered-implications) 2)])
-                    (let ([new-state (antecedent state)])
-                      (cond [(not new-state) (loop (cdr triggered-implications) state)]
-                            [(equal? new-state state) (loop (cdr triggered-implications) (consequent state))]
-                            [else (loop (cdr triggered-implications)
-                                        (make-state (state-substitutions state)
-                                                    (cons (car triggered-implications)
-                                                          (state-implications state))))])))))))))
+        (let ([type-constraints
+                (let ([variable/type (hash-map-lookup (state-type-constraints state) variable)]
+                      [binding/type (hash-map-lookup (state-type-constraints state) binding)])
+                  (cond [(and variable/type binding/type)
+                          (let ([type (unify-types (cdr variable/type) (cdr binding/type))])
+                            (and type
+                              (hash-map-insert
+                                (hash-map-delete (state-type-constraints state) variable)
+                                (cons binding type))))]
+                        [variable/type
+                          (hash-map-insert
+                            (hash-map-delete (state-type-constraints state) variable)
+                            (cons binding (cdr variable/type)))]
+                        [binding/type (state-type-constraints state)]
+                        [else (state-type-constraints state)]))])
+          (and type-constraints
+            (trigger-implications binding
+              (make-state (hash-map-insert (state-substitutions state) (cons variable binding))
+                          (map
+                            (lambda (implication)
+                              (if (hash-set-contains? (vector-ref implication 0) variable)
+                                  (vector-set/copy implication 0
+                                    (hash-set-fold (vector-ref implication 0) (hash-set)
+                                      (lambda (acc var)
+                                        (if (equal? var variable)
+                                            (hash-set-insert acc binding)
+                                            (hash-set-insert acc var)))))
+                                  implication))
+                            (state-implications state))
+                          type-constraints))))
+        (let ([type-constraints
+                (cond [(hash-map-lookup (state-type-constraints state) variable) =>
+                        (lambda (variable/type)
+                          (and ((type-predicate) (cdr variable/type) binding)
+                            (hash-map-delete (state-type-constraints state) variable)))]
+                      [else (state-type-constraints state)])])
+          (and type-constraints
+            (trigger-implications variable
+              (make-state (hash-map-insert (state-substitutions state) (cons variable binding))
+                          (state-implications state)
+                          type-constraints))))))
 
   (define (walk e state)
     (meta-cond [(zero? (optimize-level))
@@ -134,6 +234,30 @@
             [(vector? e) (vector-map loop e)]
             [(and (var? e) (hash-map-lookup (state-substitutions state) e)) => (lambda (x/y) (loop (cdr x/y)))]
             [else e])))
+
+  (define (type-of x t state)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (type? t)
+                    (assertion-violationf
+                      'type-of
+                      "expected (type? t) but got ~s"
+                      t))
+                  (when state
+                    (unless (state? state)
+                      (assertion-violationf
+                        'type-of
+                        "expected (state? state) or #f but got ~s"
+                        state)))])
+    (and state
+      (let ([x (walk x state)])
+        (if (var? x)
+            (cond [(hash-map-lookup (state-type-constraints state) x) =>
+                    (lambda (x/type) (and (unify-types (cdr x/type) t) state))]
+                  [else (trigger-implications x
+                          (make-state (state-substitutions state)
+                                      (state-implications state)
+                                      (hash-map-insert (state-type-constraints state) (cons x t))))])
+            (and ((type-predicate) t x) state)))))
 
   (define (unify x y state)
     (meta-cond [(zero? (optimize-level))
@@ -206,12 +330,13 @@
       (let ([xs (hash-set-fold vars (hash-set)
                   (lambda (acc var)
                     (let ([var (walk var state)])
-                      (if (var? var)
+                      (if (and (var? var) (not (hash-map-lookup (state-type-constraints state) var)))
                           (hash-set-insert acc var)
                           acc))))])
         (if (fx= (hash-set-size xs) (hash-set-size vars))
             (make-state (state-substitutions state)
-                        (cons (vector xs antecedent consequent) (state-implications state)))
+                        (cons (vector xs antecedent consequent) (state-implications state))
+                        (state-type-constraints state))
             (begin
               (meta-cond [(fx= (debug-level) 3) (assert (fx< (hash-set-size xs) (hash-set-size vars)))])
               (let ([new-state (antecedent state)])
@@ -227,4 +352,5 @@
                                           (hash-set->list vars)))])
                         (make-state (state-substitutions state)
                                     (cons (vector xs antecedent consequent)
-                                          (state-implications state)))]))))))))
+                                          (state-implications state))
+                                    (state-type-constraints state))]))))))))
