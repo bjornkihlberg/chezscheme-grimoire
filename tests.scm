@@ -61,34 +61,37 @@
     (lambda (test-file/tested-files)
       (profile-clear)
       (profile-release-counters)
-      (load-program (format #f "./tests/~a" (car test-file/tested-files)))
-      (let ([dump (profile-dump-list)])
-        (for-each
-          (lambda (n/file/bfp/efp/line/char)
-            (let ([file (list-ref n/file/bfp/efp/line/char 1)])
-              (when (member file (cdr test-file/tested-files))
-                (when (zero? (list-ref n/file/bfp/efp/line/char 0))
-                  (let ([bfp (list-ref n/file/bfp/efp/line/char 2)]
-                        [efp (list-ref n/file/bfp/efp/line/char 3)])
-                    (unless (exists (lambda (dump)
-                                      (and
-                                        (zero? (list-ref dump 0))
-                                        (equal? file (list-ref dump 1))
-                                        (< (list-ref dump 2) bfp)
-                                        (> (list-ref dump 3) efp)))
-                                    dump)
-                      (let ([sfd (call-with-port
-                                  (open-file-input-port file)
-                                  (lambda (bip) (make-source-file-descriptor file bip)))])
-                        (let-values ([(#:file eline echar) (locate-source sfd efp #f)])
-                          (format #t "\x1b;[30mmissing test coverage in ./~a at ~s,~s,~s,~s\x1b;[0m\n"
-                            file
-                            (list-ref n/file/bfp/efp/line/char 4)
-                            (list-ref n/file/bfp/efp/line/char 5)
-                            eline
-                            echar)))))))))
-          dump))
-      (display (format #f " \x1b;[32m✓\x1b;[0m ~a\n" (car test-file/tested-files))))
+      (let ([t0 (current-time 'time-process)])
+        (load-program (format #f "./tests/~a" (car test-file/tested-files)))
+        (let*  ([dt (time-difference (current-time 'time-process) t0)]
+                [dt (+ (time-second dt) (/ (time-nanosecond dt) 1.0e9))])
+          (let ([dump (profile-dump-list)])
+            (for-each
+              (lambda (n/file/bfp/efp/line/char)
+                (let ([file (list-ref n/file/bfp/efp/line/char 1)])
+                  (when (member file (cdr test-file/tested-files))
+                    (when (zero? (list-ref n/file/bfp/efp/line/char 0))
+                      (let ([bfp (list-ref n/file/bfp/efp/line/char 2)]
+                            [efp (list-ref n/file/bfp/efp/line/char 3)])
+                        (unless (exists (lambda (dump)
+                                          (and
+                                            (zero? (list-ref dump 0))
+                                            (equal? file (list-ref dump 1))
+                                            (< (list-ref dump 2) bfp)
+                                            (> (list-ref dump 3) efp)))
+                                        dump)
+                          (let ([sfd (call-with-port
+                                      (open-file-input-port file)
+                                      (lambda (bip) (make-source-file-descriptor file bip)))])
+                            (let-values ([(#:file eline echar) (locate-source sfd efp #f)])
+                              (format #t "\x1b;[30mmissing test coverage in ./~a at ~s,~s,~s,~s\x1b;[0m\n"
+                                file
+                                (list-ref n/file/bfp/efp/line/char 4)
+                                (list-ref n/file/bfp/efp/line/char 5)
+                                eline
+                                echar)))))))))
+              dump))
+          (display (format #f " \x1b;[32m✓\x1b;[0m ~,3fs - ~a\n" dt (car test-file/tested-files))))))
     test-suite)
 
   (display "\n\x1b;[32mAll tests passed!\x1b;[0m\n"))
