@@ -23,8 +23,6 @@
           (only (utilities) option)
           (dbg))
 
-  ; TODO lookup-table in state?
-
   (module (make-var var? var-identifier)
     (define-record-type var
       [fields identifier]
