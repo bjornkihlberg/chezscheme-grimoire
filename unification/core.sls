@@ -10,8 +10,10 @@
           var-identifier
           initial-state
           state?
+          set-record-type-walk-method!
           walk
           type-of
+          set-record-type-unify-method!
           unify
           imply)
 
@@ -21,10 +23,7 @@
           (only (utilities) option)
           (dbg))
 
-  ; TODO finite domains
   ; TODO lookup-table in state?
-  ; TODO walk and unify method for records
-  ; TODO implication record and hash-set for implications?
 
   (module (make-var var? var-identifier)
     (define-record-type var
@@ -217,6 +216,34 @@
                           (state-implications state)
                           type-constraints))))))
 
+  (define record-type-walk-method-table
+    (make-hashtable symbol-hash symbol=?))
+
+  (define (set-record-type-walk-method! rtd walk-method)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (record-type-descriptor? rtd)
+                    (assertion-violationf
+                      'set-record-type-walk-method!
+                      "expected (record-type-descriptor? rtd) but got ~s"
+                      rtd))
+                  (unless (procedure? walk-method)
+                    (assertion-violationf
+                      'set-record-type-walk-method!
+                      "expected (procedure? walk-method) but got ~s"
+                      walk-method))
+                  (unless (logbit? 2 (procedure-arity-mask walk-method))
+                    (assertion-violation
+                      'set-record-type-walk-method!
+                      "expected (logbit? 2 (procedure-arity-mask walk-method))"))])
+    (let ([rtd-uid/walk-method (symbol-hashtable-cell record-type-walk-method-table (record-type-uid rtd) #f)])
+      (meta-cond [(zero? (optimize-level))
+                    (when (cdr rtd-uid/walk-method)
+                      (assertion-violationf
+                        'set-record-type-walk-method!
+                        "walk method for rtd ~s is already set"
+                        rtd))])
+      (set-cdr! rtd-uid/walk-method walk-method)))
+
   (define (walk e state)
     (meta-cond [(zero? (optimize-level))
                   (unless (state? state)
@@ -228,6 +255,8 @@
       (cond [(pair? e) (cons (loop (car e)) (loop (cdr e)))]
             [(vector? e) (vector-map loop e)]
             [(and (var? e) (hash-map-lookup (state-substitutions state) e)) => (lambda (x/y) (loop (cdr x/y)))]
+            [(and (record? e) (symbol-hashtable-ref-cell record-type-walk-method-table (record-type-uid (record-rtd e)))) =>
+              (lambda (rtd-uid/walk-method) ((cdr rtd-uid/walk-method) e loop))]
             [else e])))
 
   (define (type-of x t state)
@@ -254,6 +283,34 @@
                                       (hash-map-insert (state-type-constraints state) (cons x t))))])
             (and ((type-predicate) t x) state)))))
 
+  (define record-type-unify-method-table
+    (make-hashtable symbol-hash symbol=?))
+
+  (define (set-record-type-unify-method! rtd unify-method)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (record-type-descriptor? rtd)
+                    (assertion-violationf
+                      'set-record-type-unify-method!
+                      "expected (record-type-descriptor? rtd) but got ~s"
+                      rtd))
+                  (unless (procedure? unify-method)
+                    (assertion-violationf
+                      'set-record-type-unify-method!
+                      "expected (procedure? unify-method) but got ~s"
+                      unify-method))
+                  (unless (logbit? 4 (procedure-arity-mask unify-method))
+                    (assertion-violation
+                      'set-record-type-unify-method!
+                      "expected (logbit? 4 (procedure-arity-mask unify-method))"))])
+    (let ([rtd-uid/unify-method (symbol-hashtable-cell record-type-unify-method-table (record-type-uid rtd) #f)])
+      (meta-cond [(zero? (optimize-level))
+                    (when (cdr rtd-uid/unify-method)
+                      (assertion-violationf
+                        'set-record-type-unify-method!
+                        "unify method for rtd ~s is already set"
+                        rtd))])
+      (set-cdr! rtd-uid/unify-method unify-method)))
+
   (define (unify x y state)
     (meta-cond [(zero? (optimize-level))
                   (when state
@@ -276,6 +333,9 @@
                         (cond [(unify (vector-ref x i) (vector-ref y i) state) => (lambda (state) (loop (sub1 i) state))]
                               [else #f])
                         state)))]
+              [(and (record? x) (record? y) (eq? (record-rtd x) (record-rtd y))
+                (symbol-hashtable-ref-cell record-type-unify-method-table (record-type-uid (record-rtd x)))) =>
+                  (lambda (rtd-uid/unify-method) ((cdr rtd-uid/unify-method) x y state unify))]
               [else (and (equal? x y) state)]))))
 
   (define (imply vars antecedent consequent state)

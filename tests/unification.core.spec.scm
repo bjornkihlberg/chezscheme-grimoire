@@ -668,3 +668,86 @@
                           (lambda () (lambda (state) (type-of z type:string state)))
                           (lambda () (lambda (state) (type-of w type:string state))))))))])
       (assert (not (program initial-state))))))
+
+(define-record-type my-record
+  [fields x y])
+
+(set-record-type-walk-method! (record-type-descriptor my-record)
+  (lambda (r walk)
+    (make-my-record
+      (walk (my-record-x r))
+      (walk (my-record-y r)))))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-walk-method!))
+            (assert (equal? (condition-message e) "expected (record-type-descriptor? rtd) but got ~s"))
+            (assert (equal? (condition-irritants e) '(char)))]
+          [else (raise e)])
+  (set-record-type-walk-method! 'char "hello")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-walk-method!))
+            (assert (equal? (condition-message e) "expected (procedure? walk-method) but got ~s"))
+            (assert (equal? (condition-irritants e) '("hello")))]
+          [else (raise e)])
+  (set-record-type-walk-method! (record-type-descriptor my-record) "hello")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-walk-method!))
+            (assert (equal? (condition-message e) "expected (logbit? 2 (procedure-arity-mask walk-method))"))]
+          [else (raise e)])
+  (set-record-type-walk-method! (record-type-descriptor my-record) char?)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-walk-method!))
+            (assert (equal? (condition-message e) "walk method for rtd ~s is already set"))
+            (assert (equal? (condition-irritants e) (list (record-type-descriptor my-record))))]
+          [else (raise e)])
+  (set-record-type-walk-method! (record-type-descriptor my-record) equal?)
+  (assert #f))
+
+(set-record-type-unify-method! (record-type-descriptor my-record)
+  (lambda (a b state unify)
+    (~> state
+        (unify (my-record-x a) (my-record-x b) <>)
+        (unify (my-record-y a) (my-record-y b) <>))))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-unify-method!))
+            (assert (equal? (condition-message e) "expected (record-type-descriptor? rtd) but got ~s"))
+            (assert (equal? (condition-irritants e) '(char)))]
+          [else (raise e)])
+  (set-record-type-unify-method! 'char "hello")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-unify-method!))
+            (assert (equal? (condition-message e) "expected (procedure? unify-method) but got ~s"))
+            (assert (equal? (condition-irritants e) '("hello")))]
+          [else (raise e)])
+  (set-record-type-unify-method! (record-type-descriptor my-record) "hello")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-unify-method!))
+            (assert (equal? (condition-message e) "expected (logbit? 4 (procedure-arity-mask unify-method))"))]
+          [else (raise e)])
+  (set-record-type-unify-method! (record-type-descriptor my-record) char?)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-unify-method!))
+            (assert (equal? (condition-message e) "unify method for rtd ~s is already set"))
+            (assert (equal? (condition-irritants e) (list (record-type-descriptor my-record))))]
+          [else (raise e)])
+  (set-record-type-unify-method! (record-type-descriptor my-record) (lambda (#:_ #:_ #:_ #:_) #f))
+  (assert #f))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 10))
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [v0 (force gen:char)]
+        [v1 (force (gen:string 5))])
+    (let ([state
+            (unify
+              (make-my-record x v1)
+              (make-my-record v0 y)
+              initial-state)])
+      (assert (eq? (walk x state) v0))
+      (assert (eq? (walk y state) v1)))))
