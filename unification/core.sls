@@ -107,6 +107,38 @@
 
   (define initial-state (make-state))
 
+  (define (state-variable-diff s0 s1)
+    (meta-cond [(fx= (debug-level) 3)
+                  (assert (state? s0))
+                  (assert (state? s1))])
+    (~> (fold-left
+          (lambda (vars x/y)
+            (~> vars
+                (if (hash-map-lookup (state-substitutions s0) (car x/y))
+                    <>
+                    (hash-set-insert <> (car x/y)))
+                (if (and (var? (cdr x/y)) (not (hash-map-lookup (state-substitutions s0) (cdr x/y))))
+                    (hash-set-insert <> (cdr x/y))
+                    <>)))
+          (hash-set)
+          (hash-map->alist (state-substitutions s1)))
+        (fold-left
+          (lambda (vars x/t0)
+            (cond [(hash-set-contains? vars (car x/t0)) vars]
+                  [(hash-map-lookup (state-type-constraints s0) (car x/t0)) =>
+                    (lambda (x/t1)
+                      (if (equal? (cdr x/t0) (cdr x/t1))
+                          vars
+                          (hash-set-insert vars (car x/t0))))]
+                  [else (hash-set-insert vars (car x/t0))]))
+          <>
+          (hash-map->alist (state-type-constraints s1)))
+        (hash-set-fold (state-implications s1) <>
+          (lambda (vars implication)
+            (if (hash-set-contains? (state-implications s0) implication)
+                vars
+                (hash-set-union vars (vector-ref implication 0)))))))
+
   (define type-unifier
     (make-parameter (lambda (t0 t1) #f)
       (lambda (type-unifier)
@@ -164,9 +196,10 @@
                         [new-state (antecedent state)])
                   (cond [(not new-state) state]
                         [(equal? new-state state) (let ([consequent (vector-ref implication 2)]) (consequent state))]
-                        [else (make-state (state-substitutions state)
-                                          (hash-set-insert (state-implications state) implication)
-                                          (state-type-constraints state))]))))
+                        [else (let ([vars (state-variable-diff state new-state)])
+                                (make-state (state-substitutions state)
+                                            (hash-set-insert (state-implications state) (vector-set/copy implication 0 vars))
+                                            (state-type-constraints state)))]))))
             (make-state (state-substitutions state) untriggered-implications (state-type-constraints state))
             triggered-implications)))))
 
@@ -279,7 +312,13 @@
       (let ([x (walk x state)])
         (if (var? x)
             (cond [(hash-map-lookup (state-type-constraints state) x) =>
-                    (lambda (x/type) (and (unify-types (cdr x/type) t) state))]
+                    (lambda (x/type)
+                      (let ([new-type (unify-types (cdr x/type) t)])
+                        (cond [(not new-type) #f]
+                              [(equal? new-type (cdr x/type)) state]
+                              [else (make-state (state-substitutions state)
+                                                (state-implications state)
+                                                (hash-map-insert (state-type-constraints state) (cons x new-type)))])))]
                   [else (trigger-implications x
                           (make-state (state-substitutions state)
                                       (state-implications state)
@@ -341,25 +380,8 @@
                   (lambda (rtd-uid/unify-method) ((cdr rtd-uid/unify-method) x y state unify))]
               [else (and (equal? x y) state)]))))
 
-  (define (imply vars antecedent consequent state)
+  (define (imply antecedent consequent state)
     (meta-cond [(zero? (optimize-level))
-                  (unless (hash-set? vars)
-                    (assertion-violationf
-                      'imply
-                      "expected (hash-set? vars) but got ~s"
-                      vars))
-                  (unless (fxpositive? (hash-set-size vars))
-                    (assertion-violationf
-                      'imply
-                      "expected (fxpositive? (hash-set-size vars)) but got ~s"
-                      (hash-set-size vars)))
-                  (hash-set-for-each vars
-                    (lambda (var)
-                      (unless (var? var)
-                        (assertion-violationf
-                          'imply
-                          "expected (var? var) but got ~s"
-                          var))))
                   (unless (procedure? antecedent)
                     (assertion-violationf
                       'imply
@@ -385,29 +407,11 @@
                         "expected (state? state) or #f but got ~s"
                         state)))])
     (and state
-      (let ([xs (hash-set-fold vars (hash-set)
-                  (lambda (acc var)
-                    (let ([var (walk var state)])
-                      (if (and (var? var) (not (hash-map-lookup (state-type-constraints state) var)))
-                          (hash-set-insert acc var)
-                          acc))))])
-        (if (fx= (hash-set-size xs) (hash-set-size vars))
-            (make-state (state-substitutions state)
-                        (hash-set-insert (state-implications state) (vector xs antecedent consequent))
-                        (state-type-constraints state))
-            (begin
-              (meta-cond [(fx= (debug-level) 3) (assert (fx< (hash-set-size xs) (hash-set-size vars)))])
-              (let ([new-state (antecedent state)])
-                (cond [(not new-state) state]
-                      [(equal? new-state state) (consequent state)]
-                      [else
-                        (meta-cond [(fx= (debug-level) 3) (assert (state? new-state))])
-                        (meta-cond [(zero? (optimize-level))
-                                      (unless (fxpositive? (hash-set-size xs))
-                                        (assertion-violationf
-                                          'imply
-                                          "probably issue with missing variables in watch set, only got ~s"
-                                          (hash-set->list vars)))])
-                        (make-state (state-substitutions state)
-                                    (hash-set-insert (state-implications state) (vector xs antecedent consequent))
-                                    (state-type-constraints state))]))))))))
+      (let ([new-state (antecedent state)])
+        (cond [(not new-state) state]
+              [(equal? new-state state) (consequent state)]
+              [else (let ([vars (state-variable-diff state new-state)])
+                      (meta-cond [(fx= (debug-level) 3) (assert (fxpositive? (hash-set-size vars)))])
+                      (make-state (state-substitutions state)
+                                  (hash-set-insert (state-implications state) (vector vars antecedent consequent))
+                                  (state-type-constraints state)))])))))
