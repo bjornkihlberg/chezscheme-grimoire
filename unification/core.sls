@@ -20,7 +20,7 @@
   (import (chezscheme)
           (hash-map)
           (hash-set)
-          (only (utilities) option)
+          (only (utilities) option ~>)
           (dbg))
 
   (module (make-var var? var-identifier)
@@ -66,7 +66,7 @@
       [protocol (lambda (new)
                   (rec make
                     (case-lambda
-                      [() (make (hash-map) '() (hash-map))]
+                      [() (make (hash-map) (hash-set) (hash-map))]
                       [(substitutions implications type-constraints)
                         (force method-initialization)
                         (meta-cond [(fx= (debug-level) 3)
@@ -75,8 +75,8 @@
                                         (lambda (x y)
                                           (assert (var? x))
                                           (assert (not (equal? x y)))))
-                                      (assert (list? implications))
-                                      (for-each
+                                      (assert (hash-set? implications))
+                                      (hash-set-for-each implications
                                         (lambda (implication)
                                           (assert (vector? implication))
                                           (assert (fx= (vector-length implication) 3))
@@ -89,8 +89,7 @@
                                             (assert (procedure? antecedent))
                                             (assert (logbit? 1 (procedure-arity-mask antecedent)))
                                             (assert (procedure? consequent))
-                                            (assert (logbit? 1 (procedure-arity-mask consequent)))))
-                                        implications)
+                                            (assert (logbit? 1 (procedure-arity-mask consequent))))))
                                       (assert (hash-map? type-constraints))
                                       (hash-map-for-each type-constraints
                                         (lambda (var type-constraint)
@@ -148,22 +147,28 @@
     (meta-cond [(fx= (debug-level) 3)
                   (assert (var? variable))
                   (assert (state? state))])
-    (let-values ([(triggered-implications untriggered-implications)
-                    (partition
-                      (lambda (implication) (hash-set-contains? (vector-ref implication 0) variable))
-                      (state-implications state))])
-      (option ?
-        (fold-left
-          (lambda (state implication)
-            (? (let* ([antecedent (vector-ref implication 1)]
-                      [new-state (antecedent state)])
-                (cond [(not new-state) state]
-                      [(equal? new-state state) (let ([consequent (vector-ref implication 2)]) (consequent state))]
-                      [else (make-state (state-substitutions state)
-                                        (cons implication (state-implications state))
-                                        (state-type-constraints state))]))))
-          (make-state (state-substitutions state) untriggered-implications (state-type-constraints state))
-          triggered-implications))))
+    (let ([partitioned-implications
+            (hash-set-fold (state-implications state) (cons '() (hash-set))
+              (lambda (acc implication)
+                (if (hash-set-contains? (vector-ref implication 0) variable)
+                    (cons (cons implication (car acc))
+                          (cdr acc))
+                    (cons (car acc)
+                          (hash-set-insert (cdr acc) implication)))))])
+      (let ([triggered-implications (car partitioned-implications)]
+            [untriggered-implications (cdr partitioned-implications)])
+        (option ?
+          (fold-left
+            (lambda (state implication)
+              (? (let* ([antecedent (vector-ref implication 1)]
+                        [new-state (antecedent state)])
+                  (cond [(not new-state) state]
+                        [(equal? new-state state) (let ([consequent (vector-ref implication 2)]) (consequent state))]
+                        [else (make-state (state-substitutions state)
+                                          (hash-set-insert (state-implications state) implication)
+                                          (state-type-constraints state))]))))
+            (make-state (state-substitutions state) untriggered-implications (state-type-constraints state))
+            triggered-implications)))))
 
   (define (extend-substitutions variable binding state)
     (meta-cond [(fx= (debug-level) 3)
@@ -190,17 +195,17 @@
           (and type-constraints
             (trigger-implications binding
               (make-state (hash-map-insert (state-substitutions state) (cons variable binding))
-                          (map
-                            (lambda (implication)
-                              (if (hash-set-contains? (vector-ref implication 0) variable)
-                                  (vector-set/copy implication 0
-                                    (hash-set-fold (vector-ref implication 0) (hash-set)
-                                      (lambda (acc var)
-                                        (if (equal? var variable)
-                                            (hash-set-insert acc binding)
-                                            (hash-set-insert acc var)))))
-                                  implication))
-                            (state-implications state))
+                          (hash-set-fold (state-implications state) (hash-set)
+                            (lambda (acc implication)
+                              (hash-set-insert acc
+                                (if (hash-set-contains? (vector-ref implication 0) variable)
+                                    (vector-set/copy implication 0
+                                      (hash-set-fold (vector-ref implication 0) (hash-set)
+                                        (lambda (acc var)
+                                          (if (equal? var variable)
+                                              (hash-set-insert acc binding)
+                                              (hash-set-insert acc var)))))
+                                    implication))))
                           type-constraints))))
         (let ([type-constraints
                 (cond [(hash-map-lookup (state-type-constraints state) variable) =>
@@ -388,7 +393,7 @@
                           acc))))])
         (if (fx= (hash-set-size xs) (hash-set-size vars))
             (make-state (state-substitutions state)
-                        (cons (vector xs antecedent consequent) (state-implications state))
+                        (hash-set-insert (state-implications state) (vector xs antecedent consequent))
                         (state-type-constraints state))
             (begin
               (meta-cond [(fx= (debug-level) 3) (assert (fx< (hash-set-size xs) (hash-set-size vars)))])
@@ -404,6 +409,5 @@
                                           "probably issue with missing variables in watch set, only got ~s"
                                           (hash-set->list vars)))])
                         (make-state (state-substitutions state)
-                                    (cons (vector xs antecedent consequent)
-                                          (state-implications state))
+                                    (hash-set-insert (state-implications state) (vector xs antecedent consequent))
                                     (state-type-constraints state))]))))))))
