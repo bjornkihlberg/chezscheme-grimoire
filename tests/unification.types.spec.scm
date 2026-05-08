@@ -51,7 +51,8 @@
     (lambda () (values nonpositive-float-type (force (gen:flonum -1000.0 0.0))))
     (lambda () (values nonnegative-float-type (force (gen:flonum 0.0 1000.0))))
     (lambda () (values char-type (force gen:char)))
-    (lambda () (values string-type (force (gen:string 5))))))
+    (lambda () (values string-type (force (gen:string 5))))
+    (lambda () (values boolean-type (force gen:boolean)))))
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
@@ -112,6 +113,16 @@
                   gen:char
                   gen:boolean
                   gen:symbol-not-gensym
+                  gen:symbol-gensym))))
+    (lambda ()
+      (values boolean-type
+              (force
+                (gen:one-of
+                  (gen:fixnum -1000 1000)
+                  (gen:flonum -1000.0 1000.0)
+                  (gen:string 3)
+                  gen:char
+                  gen:symbol-not-gensym
                   gen:symbol-gensym))))))
 
 (do ([i 0 (fx1+ i)])
@@ -134,7 +145,8 @@
     nonpositive-float-type
     nonnegative-float-type
     char-type
-    string-type))
+    string-type
+    boolean-type))
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
@@ -192,7 +204,9 @@
           (gen:elem-of
             nonnegative-integer-type
             positive-integer-type))))
-    (lambda () (values char-type char-type))))
+    (lambda () (values char-type char-type))
+    (lambda () (values string-type string-type))
+    (lambda () (values boolean-type boolean-type))))
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
@@ -226,7 +240,8 @@
             nonpositive-float-type
             nonnegative-float-type
             char-type
-            string-type))))
+            string-type
+            boolean-type))))
     (lambda ()
       (values
         gensym-symbol-type
@@ -243,7 +258,8 @@
             nonpositive-float-type
             nonnegative-float-type
             char-type
-            string-type))))
+            string-type
+            boolean-type))))
     (lambda ()
       (values
         integer-type
@@ -254,7 +270,8 @@
             nonpositive-float-type
             nonnegative-float-type
             char-type
-            string-type))))
+            string-type
+            boolean-type))))
     (lambda ()
       (values
         float-type
@@ -265,7 +282,8 @@
             nonpositive-integer-type
             nonnegative-integer-type
             char-type
-            string-type))))
+            string-type
+            boolean-type))))
     (lambda ()
       (values
         negative-integer-type
@@ -274,7 +292,8 @@
             positive-integer-type
             nonnegative-integer-type
             char-type
-            string-type))))
+            string-type
+            boolean-type))))
     (lambda ()
       (values
         positive-integer-type
@@ -283,7 +302,15 @@
             nonpositive-float-type
             nonnegative-float-type
             char-type
-            string-type))))))
+            string-type
+            boolean-type))))
+    (lambda ()
+      (values
+        char-type
+        (force
+          (gen:elem-of
+            string-type
+            boolean-type))))))
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 1000))

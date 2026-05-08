@@ -5,7 +5,7 @@
 ; DONE - number type
 ; DONE - char type
 ; DONE - string type
-; TODO - boolean type
+; DONE - boolean type
 ; TODO - list type?
 ; TODO - vector type
 ; TODO - fxvector type
@@ -34,7 +34,8 @@
           nonpositive-float-type
           nonnegative-float-type
           char-type
-          string-type)
+          string-type
+          boolean-type)
 
   (import (chezscheme)
           (unification core)
@@ -140,6 +141,13 @@
 
   (define string-type (make-string-type))
 
+  (module (make-boolean-type boolean-type?)
+    (define-record-type boolean-type
+      [parent type]
+      [protocol (lambda (new) (new))]))
+
+  (define boolean-type (make-boolean-type))
+
   (define (default-type-unifier t0 t1)
     (cond [(equal? t0 t1) t0]
           [(and (symbol-type? t0) (symbol-type? t1))
@@ -170,7 +178,8 @@
 
   (define (default-type-predicate t x)
     (meta-cond [(fx= (debug-level) 3) (assert (type? t))])
-    (cond [(symbol-type? t)
+    (cond [(boolean-type? t) (boolean? x)]
+          [(symbol-type? t)
             (and (symbol? x)
               (or (unbound? (symbol-type-gensym? t))
                   (if (symbol-type-gensym? t)
