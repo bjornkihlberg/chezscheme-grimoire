@@ -32,7 +32,8 @@
           nonpositive-integer-type
           nonnegative-integer-type
           nonpositive-float-type
-          nonnegative-float-type)
+          nonnegative-float-type
+          char-type)
 
   (import (chezscheme)
           (unification core)
@@ -124,6 +125,14 @@
   (define nonpositive-float-type (make-number-type #f unbound 0.0))
   (define nonnegative-float-type (make-number-type #f 0.0 unbound))
 
+  (module (make-char-type char-type?)
+    (define-record-type char-type
+      [parent type]
+      [protocol (lambda (new)
+                  (lambda () ((new))))]))
+
+  (define char-type (make-char-type))
+
   (define (default-type-unifier t0 t1)
     (cond [(equal? t0 t1) t0]
           [(and (symbol-type? t0) (symbol-type? t1))
@@ -169,4 +178,5 @@
                         (>= x (number-type-lower-bound t)))
                     (or (unbound? (number-type-upper-bound t))
                         (>= (number-type-upper-bound t) x)))))]
+          [(char-type? t) (char? x)]
           [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))
