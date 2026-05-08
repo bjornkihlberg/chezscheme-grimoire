@@ -1,8 +1,6 @@
 #!chezscheme
 
-; TODO disequality
-; TODO base types
-; TODO union type
+; TODO bi-imply
 
 (library (unification)
   (export unify
