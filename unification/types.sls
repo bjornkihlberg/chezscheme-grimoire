@@ -3,8 +3,8 @@
 ; TODO base types
 ; DONE - symbol type
 ; DONE - number type
-; TODO - char type
-; TODO - string type
+; DONE - char type
+; DONE - string type
 ; TODO - boolean type
 ; TODO - list type?
 ; TODO - vector type
@@ -33,7 +33,8 @@
           nonnegative-integer-type
           nonpositive-float-type
           nonnegative-float-type
-          char-type)
+          char-type
+          string-type)
 
   (import (chezscheme)
           (unification core)
@@ -128,10 +129,16 @@
   (module (make-char-type char-type?)
     (define-record-type char-type
       [parent type]
-      [protocol (lambda (new)
-                  (lambda () ((new))))]))
+      [protocol (lambda (new) (new))]))
 
   (define char-type (make-char-type))
+
+  (module (make-string-type string-type?)
+    (define-record-type string-type
+      [parent type]
+      [protocol (lambda (new) (new))]))
+
+  (define string-type (make-string-type))
 
   (define (default-type-unifier t0 t1)
     (cond [(equal? t0 t1) t0]
@@ -179,4 +186,5 @@
                     (or (unbound? (number-type-upper-bound t))
                         (>= (number-type-upper-bound t) x)))))]
           [(char-type? t) (char? x)]
+          [(string-type? t) (string? x)]
           [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))
