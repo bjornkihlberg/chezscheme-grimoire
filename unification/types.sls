@@ -2,7 +2,7 @@
 
 ; TODO base types
 ; DONE - symbol type
-; TODO - number type
+; DONE - number type
 ; TODO - char type
 ; TODO - string type
 ; TODO - boolean type
@@ -22,7 +22,17 @@
           default-type-predicate
           symbol-type
           gensym-symbol-type
-          nongensym-symbol-type)
+          nongensym-symbol-type
+          make-number-type
+          number-type
+          integer-type
+          float-type
+          negative-integer-type
+          positive-integer-type
+          nonpositive-integer-type
+          nonnegative-integer-type
+          nonpositive-float-type
+          nonnegative-float-type)
 
   (import (chezscheme)
           (unification core)
@@ -31,6 +41,7 @@
   (define-syntax unbound (identifier-syntax '#:unbound))
 
   (define (unbound? x) (eq? x unbound))
+  (define (bound? x) (not (eq? x unbound)))
 
   (module (make-symbol-type symbol-type? symbol-type-gensym?)
     (define-record-type symbol-type
@@ -55,14 +66,90 @@
   (define gensym-symbol-type (make-symbol-type #t))
   (define nongensym-symbol-type (make-symbol-type #f))
 
+  (module  (make-number-type
+            number-type?
+            number-type-exact?
+            number-type-lower-bound
+            number-type-upper-bound)
+
+    (define-record-type number-type
+      [parent type]
+      [fields exact? lower-bound upper-bound]
+      [protocol (lambda (new)
+                  (rec make-number-type
+                    (case-lambda
+                      [() (make-number-type unbound)]
+                      [(exct?) (make-number-type exct? unbound unbound)]
+                      [(exct? lower-bound upper-bound)
+                        (meta-cond [(fx= (debug-level) 3)
+                                      (unless (unbound? exct?)
+                                        (assert (boolean? exct?)))
+                                      (cond [(unbound? exct?)
+                                              (assert (unbound? lower-bound))
+                                              (assert (unbound? upper-bound))]
+                                            [exct?
+                                              (unless (unbound? lower-bound)
+                                                (assert (real? lower-bound))
+                                                (assert (exact? lower-bound))
+                                                (assert (integer? lower-bound)))
+                                              (unless (unbound? upper-bound)
+                                                (assert (real? upper-bound))
+                                                (assert (exact? upper-bound))
+                                                (assert (integer? upper-bound)))]
+                                            [else
+                                              (unless (unbound? lower-bound)
+                                                (assert (real? lower-bound))
+                                                (assert (inexact? lower-bound)))
+                                              (unless (unbound? upper-bound)
+                                                (assert (real? upper-bound))
+                                                (assert (inexact? upper-bound)))])
+                                      (when (and (not (unbound? lower-bound)) (not (unbound? upper-bound)))
+                                        (assert (<= lower-bound upper-bound)))])
+                        (force method-initialization)
+                        ((new) exct? lower-bound upper-bound)])))])
+
+    (define method-initialization
+      (delay (begin (record-type-equal-procedure (record-type-descriptor number-type)
+                      (lambda (a b e?) (and (e? (number-type-exact? a) (number-type-exact? b))
+                                            (e? (number-type-lower-bound a) (number-type-lower-bound b))
+                                            (e? (number-type-upper-bound a) (number-type-upper-bound b)))))))))
+
+  (define number-type (make-number-type))
+  (define integer-type (make-number-type #t))
+  (define float-type (make-number-type #f))
+  (define negative-integer-type (make-number-type #t unbound -1))
+  (define positive-integer-type (make-number-type #t 1 unbound))
+  (define nonpositive-integer-type (make-number-type #t unbound 0))
+  (define nonnegative-integer-type (make-number-type #t 0 unbound))
+  (define nonpositive-float-type (make-number-type #f unbound 0.0))
+  (define nonnegative-float-type (make-number-type #f 0.0 unbound))
+
   (define (default-type-unifier t0 t1)
-    (cond [(and (symbol-type? t0) (symbol-type? t1))
+    (cond [(equal? t0 t1) t0]
+          [(and (symbol-type? t0) (symbol-type? t1))
             (cond [(unbound? (symbol-type-gensym? t0)) t1]
                   [(unbound? (symbol-type-gensym? t1)) t0]
-                  [else (meta-cond [(fx= (debug-level) 3)
-                                      (assert (boolean? (symbol-type-gensym? t0)))
-                                      (assert (boolean? (symbol-type-gensym? t1)))])
-                        (and (equal? t0 t1) t0)])]
+                  [else #f])]
+          [(and (number-type? t0) (number-type? t1))
+            (cond [(unbound? (number-type-exact? t0)) t1]
+                  [(unbound? (number-type-exact? t1)) t0]
+                  [else
+                    (and (boolean=? (number-type-exact? t0) (number-type-exact? t1))
+                      (let ([new-lower-bound
+                              (cond [(unbound? (number-type-lower-bound t0)) (number-type-lower-bound t1)]
+                                    [(unbound? (number-type-lower-bound t1)) (number-type-lower-bound t0)]
+                                    [else (max (number-type-lower-bound t0) (number-type-lower-bound t1))])]
+                            [new-upper-bound
+                              (cond [(unbound? (number-type-upper-bound t0)) (number-type-upper-bound t1)]
+                                    [(unbound? (number-type-upper-bound t1)) (number-type-upper-bound t0)]
+                                    [else (min (number-type-upper-bound t0) (number-type-upper-bound t1))])])
+                        (and
+                          (if (and (bound? new-lower-bound) (bound? new-upper-bound))
+                              (>= new-upper-bound new-lower-bound))
+                          (make-number-type
+                            (number-type-exact? t0)
+                            new-lower-bound
+                            new-upper-bound))))])]
           [else #f]))
 
   (define (default-type-predicate t x)
@@ -73,4 +160,13 @@
                   (if (symbol-type-gensym? t)
                       (gensym? x)
                       (not (gensym? x)))))]
+          [(number-type? t)
+            (and (real? x)
+              (or (unbound? (number-type-exact? t))
+                  (and
+                    (boolean=? (number-type-exact? t) (exact? x))
+                    (or (unbound? (number-type-lower-bound t))
+                        (>= x (number-type-lower-bound t)))
+                    (or (unbound? (number-type-upper-bound t))
+                        (>= (number-type-upper-bound t) x)))))]
           [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))
