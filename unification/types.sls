@@ -6,7 +6,7 @@
 ; DONE - char type
 ; DONE - string type
 ; DONE - boolean type
-; TODO - list type?
+; DONE - list type?
 ; TODO - vector type
 ; TODO - fxvector type
 ; TODO - flvector type
@@ -35,7 +35,8 @@
           nonnegative-float-type
           char-type
           string-type
-          boolean-type)
+          boolean-type
+          make-list-type)
 
   (import (chezscheme)
           (unification core)
@@ -148,6 +149,18 @@
 
   (define boolean-type (make-boolean-type))
 
+  (module (make-list-type list-type? list-type-of)
+    (define-record-type list-type
+      [parent type]
+      [fields of]
+      [protocol (lambda (new)
+                  (rec make-list-type
+                    (case-lambda
+                      [() (make-list-type #f)]
+                      [(of)
+                        (meta-cond [(fx= (debug-level) 3) (when of (assert (type? of)))])
+                        ((new) of)])))]))
+
   (define (default-type-unifier t0 t1)
     (cond [(equal? t0 t1) t0]
           [(and (symbol-type? t0) (symbol-type? t1))
@@ -198,6 +211,13 @@
                     (or (unbound? (number-type-upper-bound t))
                         (>= (number-type-upper-bound t) x))))
               state)]
+          [(list-type? t)
+            (cond [(null? x) state]
+                  [(pair? x)
+                    (if (list-type-of t)
+                        (type-of (car x) (list-type-of t) (type-of (cdr x) t state))
+                        (type-of (cdr x) t state))]
+                  [else #f])]
           [(char-type? t) (and (char? x) state)]
           [(string-type? t) (and (string? x) state)]
           [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))

@@ -9,6 +9,14 @@
 
 (random-seed 1234567)
 
+(define (gen:program instructions)
+  (let ([gen:instructions (apply gen:shuffle instructions)])
+    (lambda ()
+      (fold-left
+        (lambda (program instruction) (lambda (state) (instruction (program state))))
+        (lambda (state) state)
+        (force gen:instructions)))))
+
 (define-record-type my-type
   [parent core:type]
   [protocol (lambda (new)
@@ -32,6 +40,16 @@
 (define gen:symbol-gensym (apply gen:elem-of (map (~~> (gensym "sym")) (iota 20))))
 
 (define gen:symbol (gen:one-of gen:symbol-not-gensym gen:symbol-gensym))
+
+(define gen:atomic-value
+  (gen:one-of
+    (lambda () '())
+    gen:boolean
+    gen:symbol
+    gen:char
+    (gen:string 5)
+    (gen:fixnum -1000 1000)
+    (gen:flonum -1000.0 1000.0)))
 
 (define gen:type>
   (gen:one-of
@@ -315,3 +333,105 @@
   (let-values ([(t0 t1) (gen:type/>=)])
     (assert (not (default-type-unifier t0 t1)))
     (assert (not (default-type-unifier t1 t0)))))
+
+(parameterize ([core:type-predicate default-type-predicate])
+  (do ([i 0 (fx1+ i)])
+      ((fx>= i 100))
+    (let ([x (core:make-var 'x)]
+          [y (core:make-var 'y)]
+          [z (core:make-var 'z)]
+          [w (core:make-var 'w)]
+          [v0 (force gen:atomic-value)]
+          [v1 (force gen:atomic-value)])
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state) (core:unify x (cons y z) state))
+                        (lambda (state) (core:type-of x (make-list-type) state))
+                        (lambda (state) (core:unify z (cons v0 w) state))
+                        (lambda (state) (core:unify w '() state))
+                        (lambda (state) (core:unify y v1 state)))))])
+        (let ([state (program core:initial-state)])
+          (assert (core:state? state))
+          (assert (equal? (core:walk x state)
+                          (list v1 v0))))))))
+
+(parameterize ([core:type-predicate default-type-predicate])
+  (do ([i 0 (fx1+ i)])
+      ((fx>= i 100))
+    (let ([x (core:make-var 'x)]
+            [y (core:make-var 'y)]
+            [z (core:make-var 'z)]
+            [w (core:make-var 'w)]
+          [v0 (force gen:atomic-value)]
+          [v1 (force gen:atomic-value)])
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state) (core:unify x (cons y z) state))
+                        (lambda (state) (core:type-of x (make-list-type) state))
+                        (lambda (state) (core:unify z (cons v0 w) state))
+                        (lambda (state) (core:unify y v1 state)))))])
+        (let ([state (program core:initial-state)])
+          (assert (core:state? state))
+          (assert (equal? (core:walk x state)
+                          (cons* v1 v0 w))))))))
+
+(parameterize ([core:type-predicate default-type-predicate])
+  (do ([i 0 (fx1+ i)])
+      ((fx>= i 100))
+    (let ([x (core:make-var 'x)]
+            [y (core:make-var 'y)]
+            [z (core:make-var 'z)]
+            [w (core:make-var 'w)]
+          [v0 (force (gen:fixnum -1000 1000))]
+          [v1 (force (gen:fixnum -1000 1000))])
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state) (core:unify x (cons y z) state))
+                        (lambda (state) (core:type-of x (make-list-type integer-type) state))
+                        (lambda (state) (core:unify z (cons v0 w) state))
+                        (lambda (state) (core:unify w '() state))
+                        (lambda (state) (core:unify y v1 state)))))])
+        (let ([state (program core:initial-state)])
+          (assert (core:state? state))
+          (assert (equal? (core:walk x state)
+                          (list v1 v0))))))))
+
+(parameterize ([core:type-predicate default-type-predicate])
+  (do ([i 0 (fx1+ i)])
+      ((fx>= i 100))
+    (let ([x (core:make-var 'x)]
+          [y (core:make-var 'y)]
+          [z (core:make-var 'z)]
+          [w (core:make-var 'w)])
+      (let-values ([(v0 v1 v2)
+                      ((gen:one-of
+                        (lambda ()
+                          (values (force (gen:fixnum -1000 1000))
+                                  (force (gen:flonum -1000.0 1000.0))
+                                  '()))
+                        (lambda ()
+                          (values (force (gen:flonum -1000.0 1000.0))
+                                  (force (gen:fixnum -1000 1000))
+                                  '()))
+                        (lambda ()
+                          (values (force (gen:flonum -1000.0 1000.0))
+                                  (force (gen:flonum -1000.0 1000.0))
+                                  (append (force (gen:list-of (random 5) (gen:flonum -1000.0 1000.0)))
+                                          (list (force (gen:fixnum -1000 1000)))
+                                          (force (gen:list-of (random 5) (gen:flonum -1000.0 1000.0))))))
+                        (lambda ()
+                          (values (force (gen:flonum -1000.0 1000.0))
+                                  (force (gen:flonum -1000.0 1000.0))
+                                  (force (gen:flonum -1000.0 1000.0))))))])
+        (let ([program
+                (force
+                  (gen:program
+                    (list (lambda (state) (core:unify x (cons y z) state))
+                          (lambda (state) (core:type-of x (make-list-type float-type) state))
+                          (lambda (state) (core:unify z (cons v0 w) state))
+                          (lambda (state) (if v2 (core:unify w v2 state) state))
+                          (lambda (state) (core:unify y v1 state)))))])
+          (assert (not (program core:initial-state))))))))
