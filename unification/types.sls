@@ -187,6 +187,11 @@
                             (number-type-exact? t0)
                             new-lower-bound
                             new-upper-bound))))])]
+          [(and (list-type? t0) (list-type? t1))
+            (cond [(not (list-type-of t0)) t1]
+                  [(not (list-type-of t1)) t0]
+                  [else (cond [((type-unifier) (list-type-of t0) (list-type-of t1)) => make-list-type]
+                              [else #f])])]
           [else #f]))
 
   (define (default-type-predicate t x state)
