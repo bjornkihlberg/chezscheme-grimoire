@@ -33,8 +33,6 @@
 
 (define gen:symbol (gen:one-of gen:symbol-not-gensym gen:symbol-gensym))
 
-(define gen:boolean (gen:elem-of #t #f))
-
 (define gen:type>
   (gen:one-of
     (lambda () (values symbol-type (force gen:symbol)))

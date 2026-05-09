@@ -5,6 +5,7 @@
           gen:string
           gen:fixnum
           gen:flonum
+          gen:boolean
           gen:one-of
           gen:elem-of
           gen:list-of
@@ -38,6 +39,8 @@
   (define (gen:elem-of item . items)
     (let ([items (apply vector item items)])
       (lambda () (vector-ref items (random (vector-length items))))))
+
+  (define gen:boolean (gen:elem-of #t #f))
 
   (define (gen:list-of n gen)
     (lambda ()

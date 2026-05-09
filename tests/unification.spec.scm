@@ -83,7 +83,7 @@
           [else #f])))
 
 (core:type-predicate
-  (lambda (t x)
+  (lambda (t x state)
     (cond [(string-type? t) (string? x)]
           [(char-type? t) (char? x)]
           [(number-type? t)

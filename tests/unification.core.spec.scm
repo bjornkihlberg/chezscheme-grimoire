@@ -96,7 +96,7 @@
   (assert #f))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'type-predicate))
-            (assert (equal? (condition-message e) "expected (logbit? 2 (procedure-arity-mask type-predicate))"))]
+            (assert (equal? (condition-message e) "expected (logbit? 3 (procedure-arity-mask type-predicate))"))]
           [else (raise e)])
   (type-predicate char?)
   (assert #f))
@@ -388,10 +388,10 @@
 
 (let ([f (type-predicate)])
   (type-predicate
-    (lambda (t x)
+    (lambda (t x state)
       (if (char-type? t)
-          (char? x)
-          (f t x)))))
+          (and (char? x) state)
+          (f t x state)))))
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
@@ -431,10 +431,10 @@
 
 (let ([f (type-predicate)])
   (type-predicate
-    (lambda (t x)
+    (lambda (t x state)
       (if (string-type? t)
-          (string? x)
-          (f t x)))))
+          (and (string? x) state)
+          (f t x state)))))
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
@@ -753,15 +753,15 @@
 
 (let ([f (type-predicate)])
   (type-predicate
-    (lambda (t x)
+    (lambda (t x state)
       (if (number-type? t)
           (and (number? x)
             (case (number-type-exactness t)
-              [#f #t]
-              [exact (exact? x)]
-              [inexact (inexact? x)]
+              [#f state]
+              [exact (and (exact? x) state)]
+              [inexact (and (inexact? x) state)]
               [else (assert #f)]))
-          (f t x)))))
+          (f t x state)))))
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
@@ -972,3 +972,128 @@
           (assert (eq? (walk y state) v0))
           (assert (eq? (walk z state) v0))
           (assert (eq? (walk w state) v1)))))))
+
+(define-record-type list-type
+  [parent type]
+  [fields of]
+  [protocol (lambda (new)
+              (rec make
+                (case-lambda
+                  [() (make #f)]
+                  [(of)
+                    (meta-cond [(fx= (debug-level) 3) (when of (assert (type? of)))])
+                    ((new) of)])))])
+
+(let ([f (type-unifier)])
+  (type-unifier
+    (lambda (t0 t1)
+      (if (and (list-type? t0) (list-type? t1))
+          (cond [(not (list-type-of t0)) t1]
+                [(not (list-type-of t1)) t0]
+                [else (make-list-type (f (list-type-of t0) (list-type-of t1)))])
+          (f t0 t1)))))
+
+(let ([f (type-predicate)])
+  (type-predicate
+    (lambda (t x state)
+      (if (list-type? t)
+          (cond [(null? x) state]
+                [(pair? x)
+                  (if (list-type-of t)
+                      (type-of (cdr x) t (type-of (car x) (list-type-of t) state))
+                      (type-of (cdr x) t state))])
+          (f t x state)))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
+        [w (force gen:var-w-set)]
+        [v0 (force gen:atomic-value)]
+        [v1 (force gen:atomic-value)])
+    (let ([program
+            (force
+              (gen:program
+                (list (lambda (state) (unify x (cons y z) state))
+                      (lambda (state) (type-of x (make-list-type) state))
+                      (lambda (state) (unify z (cons v0 w) state))
+                      (lambda (state) (unify w '() state))
+                      (lambda (state) (unify y v1 state)))))])
+      (let ([state (program initial-state)])
+        (assert (state? state))
+        (assert (equal? (walk x state)
+                        (list v1 v0)))))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
+        [w (force gen:var-w-set)]
+        [v0 (force gen:atomic-value)]
+        [v1 (force gen:atomic-value)])
+    (let ([program
+            (force
+              (gen:program
+                (list (lambda (state) (unify x (cons y z) state))
+                      (lambda (state) (type-of x (make-list-type) state))
+                      (lambda (state) (unify z (cons v0 w) state))
+                      (lambda (state) (unify y v1 state)))))])
+      (let ([state (program initial-state)])
+        (assert (state? state))
+        (assert (equal? (walk x state)
+                        (cons* v1 v0 w)))))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
+        [w (force gen:var-w-set)]
+        [v0 (force (gen:fixnum -1000 1000))]
+        [v1 (force (gen:fixnum -1000 1000))])
+    (let ([program
+            (force
+              (gen:program
+                (list (lambda (state) (unify x (cons y z) state))
+                      (lambda (state) (type-of x (make-list-type type:integer) state))
+                      (lambda (state) (unify z (cons v0 w) state))
+                      (lambda (state) (unify w '() state))
+                      (lambda (state) (unify y v1 state)))))])
+      (let ([state (program initial-state)])
+        (assert (state? state))
+        (assert (equal? (walk x state)
+                        (list v1 v0)))))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let ([x (force gen:var-x-set)]
+        [y (force gen:var-y-set)]
+        [z (force gen:var-z-set)]
+        [w (force gen:var-w-set)])
+    (let-values ([(v0 v1 v2)
+                    ((gen:one-of
+                      (lambda ()
+                        (values (force (gen:fixnum -1000 1000))
+                                (force (gen:flonum -1000.0 1000.0))
+                                '()))
+                      (lambda ()
+                        (values (force (gen:flonum -1000.0 1000.0))
+                                (force (gen:fixnum -1000 1000))
+                                '()))
+                      (lambda ()
+                        (values (force (gen:flonum -1000.0 1000.0))
+                                (force (gen:flonum -1000.0 1000.0))
+                                (append (force (gen:list-of (random 5) (gen:flonum -1000.0 1000.0)))
+                                        (list (force (gen:fixnum -1000 1000)))
+                                        (force (gen:list-of (random 5) (gen:flonum -1000.0 1000.0))))))))])
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state) (unify x (cons y z) state))
+                        (lambda (state) (type-of x (make-list-type type:float) state))
+                        (lambda (state) (unify z (cons v0 w) state))
+                        (lambda (state) (if v2 (unify w v2 state) state))
+                        (lambda (state) (unify y v1 state)))))])
+        (assert (not (program initial-state)))))))

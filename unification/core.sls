@@ -155,19 +155,26 @@
         type-unifier)))
 
   (define type-predicate
-    (make-parameter (lambda (t x) #f)
+    (make-parameter (lambda (#:type #:object #:state) #f)
       (lambda (type-predicate)
-        (meta-cond [(zero? (optimize-level))
-                      (unless (procedure? type-predicate)
-                        (assertion-violationf
-                          'type-predicate
-                          "expected (procedure? type-predicate) but got ~s"
-                          type-predicate))
-                      (unless (logbit? 2 (procedure-arity-mask type-predicate))
-                        (assertion-violation
-                          'type-predicate
-                          "expected (logbit? 2 (procedure-arity-mask type-predicate))"))])
-        type-predicate)))
+        (meta-cond
+          [(zero? (optimize-level))
+            (unless (procedure? type-predicate)
+              (assertion-violationf
+                'type-predicate
+                "expected (procedure? type-predicate) but got ~s"
+                type-predicate))
+            (unless (logbit? 3 (procedure-arity-mask type-predicate))
+              (assertion-violation
+                'type-predicate
+                "expected (logbit? 3 (procedure-arity-mask type-predicate))"))
+            (lambda (type object state)
+              (assert (type? type))
+              (assert (state? state))
+              (let ([state (type-predicate type object state)])
+                (when state (assert (state? state)))
+                state))]
+          [else type-predicate]))))
 
   (define (unify-types t0 t1)
     (meta-cond [(fx= (debug-level) 3)
@@ -243,8 +250,9 @@
         (let ([type-constraints
                 (cond [(hash-map-lookup (state-type-constraints state) variable) =>
                         (lambda (variable/type)
-                          (and ((type-predicate) (cdr variable/type) binding)
-                            (hash-map-delete (state-type-constraints state) variable)))]
+                          (cond [((type-predicate) (cdr variable/type) binding state) =>
+                                  (lambda (state) (hash-map-delete (state-type-constraints state) variable))]
+                                [else #f]))]
                       [else (state-type-constraints state)])])
           (and type-constraints
             (trigger-implications variable
@@ -323,7 +331,7 @@
                           (make-state (state-substitutions state)
                                       (state-implications state)
                                       (hash-map-insert (state-type-constraints state) (cons x t))))])
-            (and ((type-predicate) t x) state)))))
+            ((type-predicate) t x state)))))
 
   (define (unify-method-case-hash x)
     (meta-cond [(fx= (debug-level) 3)
