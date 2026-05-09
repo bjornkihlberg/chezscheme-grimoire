@@ -176,15 +176,18 @@
                             new-upper-bound))))])]
           [else #f]))
 
-  (define (default-type-predicate t x)
-    (meta-cond [(fx= (debug-level) 3) (assert (type? t))])
-    (cond [(boolean-type? t) (boolean? x)]
+  (define (default-type-predicate t x state)
+    (meta-cond [(fx= (debug-level) 3)
+                  (assert (type? t))
+                  (assert (state? state))])
+    (cond [(boolean-type? t) (and (boolean? x) state)]
           [(symbol-type? t)
             (and (symbol? x)
               (or (unbound? (symbol-type-gensym? t))
                   (if (symbol-type-gensym? t)
                       (gensym? x)
-                      (not (gensym? x)))))]
+                      (not (gensym? x))))
+              state)]
           [(number-type? t)
             (and (real? x)
               (or (unbound? (number-type-exact? t))
@@ -193,7 +196,8 @@
                     (or (unbound? (number-type-lower-bound t))
                         (>= x (number-type-lower-bound t)))
                     (or (unbound? (number-type-upper-bound t))
-                        (>= (number-type-upper-bound t) x)))))]
-          [(char-type? t) (char? x)]
-          [(string-type? t) (string? x)]
+                        (>= (number-type-upper-bound t) x))))
+              state)]
+          [(char-type? t) (and (char? x) state)]
+          [(string-type? t) (and (string? x) state)]
           [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))

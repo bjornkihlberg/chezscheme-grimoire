@@ -21,7 +21,7 @@
             (assert (equal? (condition-message e) "unknown type ~s"))
             (assert (equal? (condition-irritants e) (list test-type)))]
           [else (raise e)])
-  (default-type-predicate test-type 55)
+  (default-type-predicate test-type 55 core:initial-state)
   (assert #f))
 
 (define gen:symbol-not-gensym
@@ -55,7 +55,7 @@
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
   (let-values ([(t x) (gen:type>)])
-    (assert (default-type-predicate t x))))
+    (assert (core:state? (default-type-predicate t x core:initial-state)))))
 
 (define gen:type/>
   (gen:one-of
@@ -126,7 +126,7 @@
 (do ([i 0 (fx1+ i)])
     ((fx>= i 100))
   (let-values ([(t x) (gen:type/>)])
-    (assert (not (default-type-predicate t x)))))
+    (assert (not (default-type-predicate t x core:initial-state)))))
 
 (define gen:type
   (gen:elem-of
