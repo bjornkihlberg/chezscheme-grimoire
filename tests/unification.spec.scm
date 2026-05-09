@@ -19,7 +19,7 @@
       (walk (test-record1-b r))
       (walk (test-record1-c r)))))
 
-(core:set-record-type-unify-method! (record-type-descriptor test-record1)
+(core:set-record-type-unify-method! (record-type-descriptor test-record1) (record-type-descriptor test-record1)
   (lambda (x y state unify)
     (~> state
         (unify (test-record1-a x) (test-record1-a y) <>)
@@ -35,7 +35,7 @@
       (walk (test-record2-x r))
       (walk (test-record2-y r)))))
 
-(core:set-record-type-unify-method! (record-type-descriptor test-record2)
+(core:set-record-type-unify-method! (record-type-descriptor test-record2) (record-type-descriptor test-record2)
   (lambda (a b state unify)
     (~> state
         (unify (test-record2-x a) (test-record2-x b) <>)

@@ -671,37 +671,46 @@
   (set-record-type-walk-method! (record-type-descriptor my-record) equal?)
   (assert #f))
 
-(set-record-type-unify-method! (record-type-descriptor my-record)
+(set-record-type-unify-method!
+  (record-type-descriptor my-record)
+  (record-type-descriptor my-record)
   (lambda (a b state unify)
     (~> state
         (unify (my-record-x a) (my-record-x b) <>)
         (unify (my-record-y a) (my-record-y b) <>))))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-unify-method!))
-            (assert (equal? (condition-message e) "expected (record-type-descriptor? rtd) but got ~s"))
+            (assert (equal? (condition-message e) "expected (record-type-descriptor? t0-rtd) but got ~s"))
             (assert (equal? (condition-irritants e) '(char)))]
           [else (raise e)])
-  (set-record-type-unify-method! 'char "hello")
+  (set-record-type-unify-method! 'char 'string "hello")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-unify-method!))
+            (assert (equal? (condition-message e) "expected (record-type-descriptor? t1-rtd) but got ~s"))
+            (assert (equal? (condition-irritants e) '(string)))]
+          [else (raise e)])
+  (set-record-type-unify-method! (record-type-descriptor my-record) 'string "hello")
   (assert #f))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-unify-method!))
             (assert (equal? (condition-message e) "expected (procedure? unify-method) but got ~s"))
             (assert (equal? (condition-irritants e) '("hello")))]
           [else (raise e)])
-  (set-record-type-unify-method! (record-type-descriptor my-record) "hello")
+  (set-record-type-unify-method! (record-type-descriptor my-record) (record-type-descriptor my-record) "hello")
   (assert #f))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-unify-method!))
             (assert (equal? (condition-message e) "expected (logbit? 4 (procedure-arity-mask unify-method))"))]
           [else (raise e)])
-  (set-record-type-unify-method! (record-type-descriptor my-record) char?)
+  (set-record-type-unify-method! (record-type-descriptor my-record) (record-type-descriptor my-record) char?)
   (assert #f))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-unify-method!))
-            (assert (equal? (condition-message e) "unify method for rtd ~s is already set"))
-            (assert (equal? (condition-irritants e) (list (record-type-descriptor my-record))))]
+            (assert (equal? (condition-message e) "unify method for (~s ~s) is already set"))
+            (assert (equal? (condition-irritants e) (list (record-type-descriptor my-record) (record-type-descriptor my-record))))]
           [else (raise e)])
-  (set-record-type-unify-method! (record-type-descriptor my-record) (lambda (#:_ #:_ #:_ #:_) #f))
+  (set-record-type-unify-method! (record-type-descriptor my-record) (record-type-descriptor my-record) (lambda (#:_ #:_ #:_ #:_) #f))
   (assert #f))
 
 (do ([i 0 (fx1+ i)])
