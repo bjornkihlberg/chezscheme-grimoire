@@ -37,7 +37,8 @@
           string-type
           boolean-type
           make-list-type
-          make-vector-type)
+          make-vector-type
+          make-fxvector-type)
 
   (import (chezscheme)
           (unification core)
@@ -200,6 +201,34 @@
                                             (e? (vector-type-size-upper-bound a) (vector-type-size-upper-bound b))
                                             (e? (vector-type-of a) (vector-type-of b)))))))))
 
+  (module  (make-fxvector-type
+            fxvector-type?
+            fxvector-type-size-lower-bound
+            fxvector-type-size-upper-bound)
+
+    (define-record-type fxvector-type
+      [parent type]
+      [fields size-lower-bound size-upper-bound]
+      [protocol (lambda (new)
+                  (rec make-fxvector-type
+                    (case-lambda
+                      [() (make-fxvector-type 0)]
+                      [(size-lower-bound) (make-fxvector-type size-lower-bound unbound)]
+                      [(size-lower-bound size-upper-bound)
+                        (meta-cond [(fx= (debug-level) 3)
+                                      (assert (fixnum? size-lower-bound))
+                                      (assert (fxnonnegative? size-lower-bound))
+                                      (unless (unbound? size-upper-bound)
+                                        (assert (fixnum? size-upper-bound))
+                                        (assert (fx<= size-lower-bound size-upper-bound)))])
+                        (force method-initialization)
+                        ((new) size-lower-bound size-upper-bound)])))])
+
+    (define method-initialization
+      (delay (begin (record-type-equal-procedure (record-type-descriptor fxvector-type)
+                      (lambda (a b e?) (and (e? (fxvector-type-size-lower-bound a) (fxvector-type-size-lower-bound b))
+                                            (e? (fxvector-type-size-upper-bound a) (fxvector-type-size-upper-bound b)))))))))
+
   (define (default-type-unifier t0 t1)
     (cond [(equal? t0 t1) t0]
           [(and (symbol-type? t0) (symbol-type? t1))
@@ -240,7 +269,14 @@
                     [ub (cond [(unbound? (vector-type-size-upper-bound t0)) (vector-type-size-upper-bound t1)]
                               [(unbound? (vector-type-size-upper-bound t1)) (vector-type-size-upper-bound t0)]
                               [else (fxmin (vector-type-size-upper-bound t0) (vector-type-size-upper-bound t1))])])
-              (make-vector-type of lb ub)))]
+              (and (or (unbound? ub) (fx<= lb ub)) (make-vector-type of lb ub))))]
+          [(and (fxvector-type? t0) (fxvector-type? t1))
+            (option ?
+              (let ([lb (fxmax (fxvector-type-size-lower-bound t0) (fxvector-type-size-lower-bound t1))]
+                    [ub (cond [(unbound? (fxvector-type-size-upper-bound t0)) (fxvector-type-size-upper-bound t1)]
+                              [(unbound? (fxvector-type-size-upper-bound t1)) (fxvector-type-size-upper-bound t0)]
+                              [else (fxmin (fxvector-type-size-upper-bound t0) (fxvector-type-size-upper-bound t1))])])
+              (and (or (unbound? ub) (fx<= lb ub)) (make-fxvector-type lb ub))))]
           [else #f]))
 
   (define (default-type-predicate t x state)
@@ -284,4 +320,11 @@
                   state))]
           [(char-type? t) (and (char? x) state)]
           [(string-type? t) (and (string? x) state)]
+          [(fxvector-type? t)
+            (and
+              (fxvector? x)
+              (fx<= (fxvector-type-size-lower-bound t) (fxvector-length x))
+              (or (unbound? (fxvector-type-size-upper-bound t))
+                  (fx<= (fxvector-length x) (fxvector-type-size-upper-bound t)))
+              state)]
           [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))

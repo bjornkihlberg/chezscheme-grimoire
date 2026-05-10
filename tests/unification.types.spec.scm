@@ -585,6 +585,7 @@
                         (list (lambda (state) (core:unify x (vector y z v0 w) state))
                               (force
                                 (gen:one-of
+                                  (lambda () (lambda (state) (core:type-of x (make-vector-type #f 10 11) state)))
                                   (lambda () (lambda (state) (core:type-of x (make-vector-type #f 1 7) state)))
                                   (lambda () (lambda (state) (core:type-of x (make-vector-type positive-integer-type 1 7) state)))
                                   (lambda () (lambda (state) (core:type-of x (make-vector-type negative-integer-type 1 7) state)))
@@ -595,4 +596,49 @@
                                   (lambda () (lambda (state) (core:type-of x (make-vector-type negative-integer-type 2 9) state)))))
                               (lambda (state) (core:unify z v1 state))
                               (lambda (state) (core:unify w v2 state))))))))])
+        (assert (not (program core:initial-state)))))))
+
+(parameterize  ([core:type-predicate default-type-predicate]
+                [core:type-unifier default-type-unifier])
+  (do ([i 0 (fx1+ i)])
+      ((fx>= i 100))
+    (let ([x (core:make-var 'x)]
+          [v (list->fxvector (force (gen:list-of 4 (gen:fixnum -1000 1000))))])
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state) (core:unify x v state))
+                        (force
+                          (gen:one-of
+                            (lambda () (lambda (state) (core:type-of x (make-fxvector-type) state)))
+                            (lambda () (lambda (state) (core:type-of x (make-fxvector-type 3) state)))
+                            (lambda () (lambda (state) (core:type-of x (make-fxvector-type 1 5) state)))))
+                        (force
+                          (gen:one-of
+                            (lambda () (lambda (state) (core:type-of x (make-fxvector-type) state)))
+                            (lambda () (lambda (state) (core:type-of x (make-fxvector-type 1) state)))
+                            (lambda () (lambda (state) (core:type-of x (make-fxvector-type 0 4) state))))))))])
+        (let ([state (program core:initial-state)])
+          (assert (core:state? state))
+          (assert (equal? (core:walk x state) v)))))))
+
+(parameterize  ([core:type-predicate default-type-predicate]
+                [core:type-unifier default-type-unifier])
+  (do ([i 0 (fx1+ i)])
+      ((fx>= i 100))
+    (let ([x (core:make-var 'x)]
+          [v (list->fxvector (force (gen:list-of 4 (gen:fixnum -1000 1000))))])
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state) (core:unify x v state))
+                        (force
+                          (gen:one-of
+                            (lambda () (lambda (state) (core:type-of x (make-fxvector-type 5) state)))
+                            (lambda () (lambda (state) (core:type-of x (make-fxvector-type 1 3) state)))))
+                        (force
+                          (gen:one-of
+                            (lambda () (lambda (state) (core:type-of x (make-fxvector-type) state)))
+                            (lambda () (lambda (state) (core:type-of x (make-fxvector-type 1) state)))
+                            (lambda () (lambda (state) (core:type-of x (make-fxvector-type 0 4) state))))))))])
         (assert (not (program core:initial-state)))))))
