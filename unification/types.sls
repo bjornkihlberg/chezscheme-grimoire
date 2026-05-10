@@ -7,7 +7,7 @@
 ; DONE - string type
 ; DONE - boolean type
 ; DONE - list type?
-; TODO - vector type
+; DONE - vector type
 ; TODO - fxvector type
 ; TODO - flvector type
 ; TODO - bytevector type
@@ -36,10 +36,12 @@
           char-type
           string-type
           boolean-type
-          make-list-type)
+          make-list-type
+          make-vector-type)
 
   (import (chezscheme)
           (unification core)
+          (only (utilities) option)
           (dbg))
 
   (define-syntax unbound (identifier-syntax '#:unbound))
@@ -159,7 +161,44 @@
                       [() (make-list-type #f)]
                       [(of)
                         (meta-cond [(fx= (debug-level) 3) (when of (assert (type? of)))])
-                        ((new) of)])))]))
+                        (force method-initialization)
+                        ((new) of)])))])
+
+    (define method-initialization
+      (delay (begin (record-type-equal-procedure (record-type-descriptor list-type)
+                      (lambda (a b e?) (e? (list-type-of a) (list-type-of b))))))))
+
+  (module  (make-vector-type
+            vector-type?
+            vector-type-of
+            vector-type-size-lower-bound
+            vector-type-size-upper-bound)
+
+    (define-record-type vector-type
+      [parent type]
+      [fields of size-lower-bound size-upper-bound]
+      [protocol (lambda (new)
+                  (rec make-vector-type
+                    (case-lambda
+                      [() (make-vector-type #f)]
+                      [(of) (make-vector-type of 0)]
+                      [(of size-lower-bound) (make-vector-type of size-lower-bound unbound)]
+                      [(of size-lower-bound size-upper-bound)
+                        (meta-cond [(fx= (debug-level) 3)
+                                      (when of (assert (type? of)))
+                                      (assert (fixnum? size-lower-bound))
+                                      (assert (fxnonnegative? size-lower-bound))
+                                      (unless (unbound? size-upper-bound)
+                                        (assert (fixnum? size-upper-bound))
+                                        (assert (fx<= size-lower-bound size-upper-bound)))])
+                        (force method-initialization)
+                        ((new) of size-lower-bound size-upper-bound)])))])
+
+    (define method-initialization
+      (delay (begin (record-type-equal-procedure (record-type-descriptor vector-type)
+                      (lambda (a b e?) (and (e? (vector-type-size-lower-bound a) (vector-type-size-lower-bound b))
+                                            (e? (vector-type-size-upper-bound a) (vector-type-size-upper-bound b))
+                                            (e? (vector-type-of a) (vector-type-of b)))))))))
 
   (define (default-type-unifier t0 t1)
     (cond [(equal? t0 t1) t0]
@@ -192,6 +231,16 @@
                   [(not (list-type-of t1)) t0]
                   [else (cond [((type-unifier) (list-type-of t0) (list-type-of t1)) => make-list-type]
                               [else #f])])]
+          [(and (vector-type? t0) (vector-type? t1))
+            (option ?
+              (let ([of (if (and (vector-type-of t0) (vector-type-of t1))
+                            (? ((type-unifier) (vector-type-of t0) (vector-type-of t1)))
+                            (or (vector-type-of t0) (vector-type-of t1)))]
+                    [lb (fxmax (vector-type-size-lower-bound t0) (vector-type-size-lower-bound t1))]
+                    [ub (cond [(unbound? (vector-type-size-upper-bound t0)) (vector-type-size-upper-bound t1)]
+                              [(unbound? (vector-type-size-upper-bound t1)) (vector-type-size-upper-bound t0)]
+                              [else (fxmin (vector-type-size-upper-bound t0) (vector-type-size-upper-bound t1))])])
+              (make-vector-type of lb ub)))]
           [else #f]))
 
   (define (default-type-predicate t x state)
@@ -223,6 +272,16 @@
                         (type-of (car x) (list-type-of t) (type-of (cdr x) t state))
                         (type-of (cdr x) t state))]
                   [else #f])]
+          [(vector-type? t)
+            (and
+              (vector? x)
+              (fx<= (vector-type-size-lower-bound t) (vector-length x))
+              (or (unbound? (vector-type-size-upper-bound t))
+                  (fx<= (vector-length x) (vector-type-size-upper-bound t)))
+              (if (vector-type-of t)
+                  (do ([i 0 (fx1+ i)] [state state (type-of (vector-ref x i) (vector-type-of t) state)])
+                      ((or (not state) (fx>= i (vector-length x))) state))
+                  state))]
           [(char-type? t) (and (char? x) state)]
           [(string-type? t) (and (string? x) state)]
           [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))
