@@ -642,3 +642,48 @@
                             (lambda () (lambda (state) (core:type-of x (make-fxvector-type 1) state)))
                             (lambda () (lambda (state) (core:type-of x (make-fxvector-type 0 4) state))))))))])
         (assert (not (program core:initial-state)))))))
+
+(parameterize  ([core:type-predicate default-type-predicate]
+                [core:type-unifier default-type-unifier])
+  (do ([i 0 (fx1+ i)])
+      ((fx>= i 100))
+    (let ([x (core:make-var 'x)]
+          [v (list->flvector (force (gen:list-of 4 (gen:flonum -1000.0 1000.0))))])
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state) (core:unify x v state))
+                        (force
+                          (gen:one-of
+                            (lambda () (lambda (state) (core:type-of x (make-flvector-type) state)))
+                            (lambda () (lambda (state) (core:type-of x (make-flvector-type 3) state)))
+                            (lambda () (lambda (state) (core:type-of x (make-flvector-type 1 5) state)))))
+                        (force
+                          (gen:one-of
+                            (lambda () (lambda (state) (core:type-of x (make-flvector-type) state)))
+                            (lambda () (lambda (state) (core:type-of x (make-flvector-type 1) state)))
+                            (lambda () (lambda (state) (core:type-of x (make-flvector-type 0 4) state))))))))])
+        (let ([state (program core:initial-state)])
+          (assert (core:state? state))
+          (assert (equal? (core:walk x state) v)))))))
+
+(parameterize  ([core:type-predicate default-type-predicate]
+                [core:type-unifier default-type-unifier])
+  (do ([i 0 (fx1+ i)])
+      ((fx>= i 100))
+    (let ([x (core:make-var 'x)]
+          [v (list->flvector (force (gen:list-of 4 (gen:flonum -1000.0 1000.0))))])
+      (let ([program
+              (force
+                (gen:program
+                  (list (lambda (state) (core:unify x v state))
+                        (force
+                          (gen:one-of
+                            (lambda () (lambda (state) (core:type-of x (make-flvector-type 5) state)))
+                            (lambda () (lambda (state) (core:type-of x (make-flvector-type 1 3) state)))))
+                        (force
+                          (gen:one-of
+                            (lambda () (lambda (state) (core:type-of x (make-flvector-type) state)))
+                            (lambda () (lambda (state) (core:type-of x (make-flvector-type 1) state)))
+                            (lambda () (lambda (state) (core:type-of x (make-flvector-type 0 4) state))))))))])
+        (assert (not (program core:initial-state)))))))
