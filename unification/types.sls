@@ -1,6 +1,6 @@
 #!chezscheme
 
-; TODO base types
+; DONE base types
 ; DONE - symbol type
 ; DONE - number type
 ; DONE - char type
@@ -10,7 +10,7 @@
 ; DONE - vector type
 ; DONE - fxvector type
 ; DONE - flvector type
-; TODO - bytevector type
+; DONE - bytevector type
 ; TODO not type
 ;       use imply to negate or a more complicated type?
 ;       imply will always work with everything but the type can't be inspected directly
@@ -39,7 +39,8 @@
           make-list-type
           make-vector-type
           make-fxvector-type
-          make-flvector-type)
+          make-flvector-type
+          make-bytevector-type)
 
   (import (chezscheme)
           (unification core)
@@ -258,6 +259,34 @@
                       (lambda (a b e?) (and (e? (flvector-type-size-lower-bound a) (flvector-type-size-lower-bound b))
                                             (e? (flvector-type-size-upper-bound a) (flvector-type-size-upper-bound b)))))))))
 
+  (module  (make-bytevector-type
+            bytevector-type?
+            bytevector-type-size-lower-bound
+            bytevector-type-size-upper-bound)
+
+    (define-record-type bytevector-type
+      [parent type]
+      [fields size-lower-bound size-upper-bound]
+      [protocol (lambda (new)
+                  (rec make-bytevector-type
+                    (case-lambda
+                      [() (make-bytevector-type 0)]
+                      [(size-lower-bound) (make-bytevector-type size-lower-bound unbound)]
+                      [(size-lower-bound size-upper-bound)
+                        (meta-cond [(fx= (debug-level) 3)
+                                      (assert (fixnum? size-lower-bound))
+                                      (assert (fxnonnegative? size-lower-bound))
+                                      (unless (unbound? size-upper-bound)
+                                        (assert (fixnum? size-upper-bound))
+                                        (assert (fx<= size-lower-bound size-upper-bound)))])
+                        (force method-initialization)
+                        ((new) size-lower-bound size-upper-bound)])))])
+
+    (define method-initialization
+      (delay (begin (record-type-equal-procedure (record-type-descriptor bytevector-type)
+                      (lambda (a b e?) (and (e? (bytevector-type-size-lower-bound a) (bytevector-type-size-lower-bound b))
+                                            (e? (bytevector-type-size-upper-bound a) (bytevector-type-size-upper-bound b)))))))))
+
   (define (default-type-unifier t0 t1)
     (cond [(equal? t0 t1) t0]
           [(and (symbol-type? t0) (symbol-type? t1))
@@ -313,6 +342,13 @@
                               [(unbound? (flvector-type-size-upper-bound t1)) (flvector-type-size-upper-bound t0)]
                               [else (fxmin (flvector-type-size-upper-bound t0) (flvector-type-size-upper-bound t1))])])
               (and (or (unbound? ub) (fx<= lb ub)) (make-flvector-type lb ub))))]
+          [(and (bytevector-type? t0) (bytevector-type? t1))
+            (option ?
+              (let ([lb (fxmax (bytevector-type-size-lower-bound t0) (bytevector-type-size-lower-bound t1))]
+                    [ub (cond [(unbound? (bytevector-type-size-upper-bound t0)) (bytevector-type-size-upper-bound t1)]
+                              [(unbound? (bytevector-type-size-upper-bound t1)) (bytevector-type-size-upper-bound t0)]
+                              [else (fxmin (bytevector-type-size-upper-bound t0) (bytevector-type-size-upper-bound t1))])])
+              (and (or (unbound? ub) (fx<= lb ub)) (make-bytevector-type lb ub))))]
           [else #f]))
 
   (define (default-type-predicate t x state)
@@ -369,5 +405,12 @@
               (fx<= (flvector-type-size-lower-bound t) (flvector-length x))
               (or (unbound? (flvector-type-size-upper-bound t))
                   (fx<= (flvector-length x) (flvector-type-size-upper-bound t)))
+              state)]
+          [(bytevector-type? t)
+            (and
+              (bytevector? x)
+              (fx<= (bytevector-type-size-lower-bound t) (bytevector-length x))
+              (or (unbound? (bytevector-type-size-upper-bound t))
+                  (fx<= (bytevector-length x) (bytevector-type-size-upper-bound t)))
               state)]
           [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))
