@@ -48,6 +48,12 @@
                   (syntax-case code ()
                     [id (identifier? #'id) #'(lambda args (apply method-dispatcher #'id args))]
                     [(id arg arg* (... ...)) #'(method-dispatcher #'id arg arg* (... ...))]))))
+            (define-property name method-table #'table))]
+      [(_ (name arg arg* ...) body body* ...) (for-all identifier? #'(name arg arg* ...))
+        #'(begin
+            (define table (make-hashtable equal-hash equal?))
+            (define (default-implementation arg arg* ...) body body* ...)
+            (define (name arg . args) (apply (hashtable-ref table (map object->uid (cons arg args)) default-implementation) arg args))
             (define-property name method-table #'table))]))
 
   (define-syntax (define-method! code)
@@ -56,10 +62,11 @@
         (lambda (lookup)
           (let ([table (lookup #'name #'method-table)])
             (unless table (syntax-violation 'define-method! "methods can only be defined for generic procedures but got" #'name))
-            #`(let ([uids/stx (list (cons arg-uid #'arg-uid) (cons arg*-uid #'arg*-uid) ...)])
-                (for-each (lambda (uid/stx) (unless (symbol? (car uid/stx)) (syntax-violation 'define-method! "expected type identifier symbol but got" (cdr uid/stx))))
-                          uids/stx)
-                (let* ([uids (map car uids/stx)] [uid/method (hashtable-cell #,table uids #f)])
-                  (if (cdr uid/method)
-                      (syntax-violation 'define-method! (format "method case ~s is already defined for generic procedure" uids) #'name)
-                      (set-cdr! uid/method (lambda (arg arg* ...) body body* ...)))))))])))
+            #`(define _
+                (let ([uids/stx (list (cons arg-uid #'arg-uid) (cons arg*-uid #'arg*-uid) ...)])
+                  (for-each (lambda (uid/stx) (unless (symbol? (car uid/stx)) (syntax-violation 'define-method! "expected type identifier symbol but got" (cdr uid/stx))))
+                            uids/stx)
+                  (let* ([uids (map car uids/stx)] [uid/method (hashtable-cell #,table uids #f)])
+                    (if (cdr uid/method)
+                        (syntax-violation 'define-method! (format "method case ~s is already defined for generic procedure" uids) #'name)
+                        (set-cdr! uid/method (lambda (arg arg* ...) body body* ...))))))))])))
