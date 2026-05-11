@@ -1,22 +1,5 @@
 #!chezscheme
 
-; DONE base types
-; DONE - symbol type
-; DONE - number type
-; DONE - char type
-; DONE - string type
-; DONE - boolean type
-; DONE - list type?
-; DONE - vector type
-; DONE - fxvector type
-; DONE - flvector type
-; DONE - bytevector type
-; TODO not type
-;       use imply to negate or a more complicated type?
-;       imply will always work with everything but the type can't be inspected directly
-;       an imply with a type negation can't be triggered except when another type has been determined
-; TODO union type
-
 (library (unification types)
   (export default-type-unifier
           default-type-predicate
@@ -40,11 +23,12 @@
           make-vector-type
           make-fxvector-type
           make-flvector-type
-          make-bytevector-type)
+          make-bytevector-type
+          make-union-type)
 
   (import (chezscheme)
           (unification core)
-          (only (utilities) option)
+          (only (utilities) option ~>)
           (dbg))
 
   (define-syntax unbound (identifier-syntax '#:unbound))
@@ -287,6 +271,48 @@
                       (lambda (a b e?) (and (e? (bytevector-type-size-lower-bound a) (bytevector-type-size-lower-bound b))
                                             (e? (bytevector-type-size-upper-bound a) (bytevector-type-size-upper-bound b)))))))))
 
+  (module  (make-union-type
+            union-type?
+            union-type-alternatives
+            union-type-items)
+
+    (define-record-type union-type
+      [parent type]
+      [fields alternatives items]
+      [protocol (lambda (new)
+                  (rec make-union-type
+                    (case-lambda
+                      [(alternatives items)
+                        (meta-cond [(fx= (debug-level) 3)
+                                      (assert (list? alternatives))
+                                      (assert (list? items))
+                                      (when (null? alternatives) (assert (pair? items)))
+                                      (when (null? items) (assert (pair? alternatives)))
+                                      (for-each (lambda (alternative)
+                                                  (assert (type? alternative))
+                                                  (assert (not (union-type? alternative))))
+                                                alternatives)
+                                      (for-each (lambda (item)
+                                                  (assert (not (type? item)))
+                                                  (assert (not (exists (lambda (alternative) (default-type-predicate alternative item initial-state)) alternatives))))
+                                                items)
+                                      (let loop ([alternatives alternatives])
+                                        (unless (null? alternatives)
+                                          (assert (for-all (lambda (alternative) (not (default-type-unifier (car alternatives) alternative))) (cdr alternatives)))
+                                          (loop (cdr alternatives))))])
+                        (force method-initialization)
+                        ((new) alternatives items)])))])
+
+    (define method-initialization
+      (delay (begin (record-type-equal-procedure (record-type-descriptor union-type)
+                      (lambda (a b e?) (and (= (length (union-type-alternatives a)) (length (union-type-alternatives b)))
+                                            (for-all (lambda (x) (exists (lambda (y) (e? x y)) (union-type-alternatives b))) (union-type-alternatives a))
+                                            (= (length (union-type-items a)) (length (union-type-items b)))
+                                            (for-all (lambda (x) (exists (lambda (y) (e? x y)) (union-type-items b))) (union-type-items a)))))))))
+
+  ; TODO Replace sub types with unions?
+  ; TODO No ranges, just use negative, positive and unions for nonnegative etc
+
   (define (default-type-unifier t0 t1)
     (cond [(equal? t0 t1) t0]
           [(and (symbol-type? t0) (symbol-type? t1))
@@ -349,6 +375,62 @@
                               [(unbound? (bytevector-type-size-upper-bound t1)) (bytevector-type-size-upper-bound t0)]
                               [else (fxmin (bytevector-type-size-upper-bound t0) (bytevector-type-size-upper-bound t1))])])
               (and (or (unbound? ub) (fx<= lb ub)) (make-bytevector-type lb ub))))]
+          [(and (union-type? t0) (union-type? t1))
+            (let ([ts
+                    (fold-left
+                      (lambda (acc t0)
+                        (fold-left
+                          (lambda (acc t1)
+                            (cond [(default-type-unifier t0 t1) => (lambda (t) (cons t acc))]
+                                  [else acc]))
+                          acc (union-type-alternatives t1)))
+                      '()
+                      (union-type-alternatives t0))])
+              (let ([xs (append (~> '()
+                                    (fold-left
+                                      (lambda (acc t)
+                                        (fold-left
+                                          (lambda (acc item) (if (default-type-predicate t item initial-state) (cons item acc) acc))
+                                          acc (union-type-items t1)))
+                                      <> (union-type-alternatives t0))
+                                    (fold-left
+                                      (lambda (acc t)
+                                        (fold-left
+                                          (lambda (acc item) (if (default-type-predicate t item initial-state) (cons item acc) acc))
+                                          acc (union-type-items t0)))
+                                      <> (union-type-alternatives t1))
+                                    (fold-left
+                                      (lambda (acc item)
+                                        (cond [(member item acc) acc]
+                                              [(member item (union-type-items t1)) (cons item acc)]
+                                              [else acc]))
+                                      <> (union-type-items t0))))])
+                (meta-cond [(fx= (debug-level) 3) (for-each (lambda (t) (assert (type? t))
+                                                                        (assert (not (union-type? t))))
+                                                            ts)])
+                (if (null? xs)
+                    (cond [(null? ts) todo]
+                          [(null? (cdr ts)) (car ts)]
+                          [else (make-union-type ts '())])
+                    (make-union-type ts xs))))]
+          [(union-type? t0) (default-type-unifier t1 t0)]
+          [(union-type? t1)
+            (let ([ts (fold-left
+                        (lambda (acc t1)
+                          (cond [(default-type-unifier t0 t1) => (lambda (t) (if (member t acc) acc (cons t acc)))]
+                                [else acc]))
+                        '() (union-type-alternatives t1))]
+                  [xs (fold-left
+                        (lambda (acc item)
+                          (if (default-type-predicate t0 item initial-state)
+                              (cons item acc)
+                              acc))
+                        '() (union-type-items t1))])
+              (if (null? xs)
+                  (cond [(null? ts) #f]
+                        [(null? (cdr ts)) (car ts)]
+                        [else (make-union-type ts '())])
+                  (make-union-type ts xs)))]
           [else #f]))
 
   (define (default-type-predicate t x state)
@@ -413,4 +495,7 @@
               (or (unbound? (bytevector-type-size-upper-bound t))
                   (fx<= (bytevector-length x) (bytevector-type-size-upper-bound t)))
               state)]
+          [(union-type? t)
+            (or (exists (lambda (t) (default-type-predicate t x state)) (union-type-alternatives t))
+                (exists (lambda (t) (and (equal? t x) state)) (union-type-items t)))]
           [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))

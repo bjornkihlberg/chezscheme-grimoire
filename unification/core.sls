@@ -172,7 +172,9 @@
               (assert (type? type))
               (assert (state? state))
               (let ([state (type-predicate type object state)])
-                (when state (assert (state? state)))
+                (when state
+                  (unless (state? state) (dbg state))
+                  (assert (state? state)))
                 state))]
           [else type-predicate]))))
 

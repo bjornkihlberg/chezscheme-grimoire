@@ -732,3 +732,81 @@
                             (lambda () (lambda (state) (core:type-of x (make-bytevector-type 1) state)))
                             (lambda () (lambda (state) (core:type-of x (make-bytevector-type 0 4) state))))))))])
         (assert (not (program core:initial-state)))))))
+
+(define (gen:disjoint-types n)
+  (gen:list-of-unique (min (max n 0) 6)
+    (gen:elem-of
+      symbol-type
+      integer-type
+      float-type
+      char-type
+      string-type
+      boolean-type)))
+
+(define (gen:value-of type)
+  (cond [(equal? type symbol-type) gen:symbol]
+        [(equal? type integer-type) (gen:fixnum -1000 1000)]
+        [(equal? type float-type) (gen:flonum -1000.0 1000.0)]
+        [(equal? type char-type) gen:char]
+        [(equal? type string-type) (gen:string 3)]
+        [(equal? type boolean-type) gen:boolean]
+        [else (assertion-violationf 'gen:value-of "unsupported type ~s" type)]))
+
+(assert (equal? (default-type-unifier
+                  (make-union-type
+                    (list (make-number-type #t 2 10)
+                          (make-number-type #t 12 20))
+                    '(55 66))
+                  (make-number-type #t 18 60))
+                (make-union-type
+                  (list (make-number-type #t 18 20))
+                  '(55))))
+
+(assert (equal? (default-type-unifier
+                  (make-union-type
+                    (list (make-number-type #t 2 10)
+                          (make-number-type #t 12 20))
+                    '(55 66))
+                  (make-number-type #t 0 50))
+                (make-union-type
+                  (list (make-number-type #t 2 10)
+                        (make-number-type #t 12 20))
+                  '())))
+
+(assert (equal? (default-type-unifier
+                  (make-union-type (list symbol-type integer-type float-type char-type) '())
+                  (make-union-type (list float-type char-type string-type boolean-type) '()))
+                (make-union-type (list float-type char-type) '())))
+
+(assert (equal? (default-type-unifier
+                  (make-union-type
+                    (list (make-number-type #t 2 10)
+                          (make-number-type #t 12 20))
+                    '(55 66))
+                  (make-union-type
+                    (list (make-number-type #t 5 16)
+                          (make-number-type #t 18 60))
+                    '(66)))
+                (make-union-type
+                  (list (make-number-type #t 5 10)
+                        (make-number-type #t 12 16)
+                        (make-number-type #t 18 20))
+                  '(55 66))))
+
+(do ([i 0 (fx1+ i)])
+    ((fx>= i 100))
+  (let*  ([ts0 (force (gen:disjoint-types (fx+ (random 4) 4)))]
+          [t0 (make-union-type ts0 '())])
+    (let* ([t1 (car ts0)] [v (force (gen:value-of t1))])
+      (assert (eq? (default-type-predicate t0 v core:initial-state) core:initial-state))
+      (assert (equal? (default-type-unifier t0 t1) t1))
+      (assert (equal? (default-type-unifier t1 t0) t1)))
+    (let ([t1 (make-union-type (force (gen:list-of-unique (fx+ (random 3) 2) (apply gen:elem-of ts0))) '())])
+      (assert (equal? (default-type-unifier t0 t1) t1))
+      (assert (equal? (default-type-unifier t1 t0) t1)))
+    (let ([t1 (force (apply gen:elem-of ts0))])
+      (assert (equal? (default-type-unifier t0 (make-union-type (list t1) '())) t1))
+      (assert (equal? (default-type-unifier (make-union-type (list t1) '()) t0) t1)))
+    (let ([t1 (make-union-type '() (force (gen:list-of-unique (fx1+ (random 3)) (apply gen:one-of (map gen:value-of ts0)))))])
+      (assert (equal? (default-type-unifier t0 t1) t1))
+      (assert (equal? (default-type-unifier t1 t0) t1)))))
