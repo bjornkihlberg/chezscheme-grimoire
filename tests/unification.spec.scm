@@ -3,6 +3,7 @@
 (import (chezscheme)
         (unification)
         (prefix (unification core) core:)
+        (ad-hoc)
         (tests generator)
         (only (utilities) ~> ~~>)
         (dbg))
@@ -12,12 +13,12 @@
 (define-record-type test-record1
   [fields a b c])
 
-(core:set-record-type-walk-method! (record-type-descriptor test-record1)
-  (lambda (r walk)
-    (make-test-record1
-      (walk (test-record1-a r))
-      (walk (test-record1-b r))
-      (walk (test-record1-c r)))))
+(define-method! (core:walk  [e (record-type-uid (record-type-descriptor test-record1))]
+                            [state (record-type-uid (record-type-descriptor core:state))])
+  (make-test-record1
+    (core:walk (test-record1-a e) state)
+    (core:walk (test-record1-b e) state)
+    (core:walk (test-record1-c e) state)))
 
 (core:set-record-type-unify-method! (record-type-descriptor test-record1) (record-type-descriptor test-record1)
   (lambda (x y state unify)
@@ -29,11 +30,11 @@
 (define-record-type test-record2
   [fields x y])
 
-(core:set-record-type-walk-method! (record-type-descriptor test-record2)
-  (lambda (r walk)
-    (make-test-record2
-      (walk (test-record2-x r))
-      (walk (test-record2-y r)))))
+(define-method! (core:walk  [e (record-type-uid (record-type-descriptor test-record2))]
+                            [state (record-type-uid (record-type-descriptor core:state))])
+  (make-test-record2
+    (core:walk (test-record2-x e) state)
+    (core:walk (test-record2-y e) state)))
 
 (core:set-record-type-unify-method! (record-type-descriptor test-record2) (record-type-descriptor test-record2)
   (lambda (a b state unify)

@@ -3,6 +3,7 @@
 (import (chezscheme)
         (unification core)
         (tests generator)
+        (ad-hoc)
         (only (utilities) ~> ~~>)
         (dbg))
 
@@ -638,38 +639,11 @@
 (define-record-type my-record
   [fields x y])
 
-(set-record-type-walk-method! (record-type-descriptor my-record)
-  (lambda (r walk)
-    (make-my-record
-      (walk (my-record-x r))
-      (walk (my-record-y r)))))
-
-(guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-walk-method!))
-            (assert (equal? (condition-message e) "expected (record-type-descriptor? rtd) but got ~s"))
-            (assert (equal? (condition-irritants e) '(char)))]
-          [else (raise e)])
-  (set-record-type-walk-method! 'char "hello")
-  (assert #f))
-
-(guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-walk-method!))
-            (assert (equal? (condition-message e) "expected (procedure? walk-method) but got ~s"))
-            (assert (equal? (condition-irritants e) '("hello")))]
-          [else (raise e)])
-  (set-record-type-walk-method! (record-type-descriptor my-record) "hello")
-  (assert #f))
-
-(guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-walk-method!))
-            (assert (equal? (condition-message e) "expected (logbit? 2 (procedure-arity-mask walk-method))"))]
-          [else (raise e)])
-  (set-record-type-walk-method! (record-type-descriptor my-record) char?)
-  (assert #f))
-
-(guard (e [(and (who-condition? e) (eq? (condition-who e) 'set-record-type-walk-method!))
-            (assert (equal? (condition-message e) "walk method for rtd ~s is already set"))
-            (assert (equal? (condition-irritants e) (list (record-type-descriptor my-record))))]
-          [else (raise e)])
-  (set-record-type-walk-method! (record-type-descriptor my-record) equal?)
-  (assert #f))
+(define-method! (walk [e (record-type-uid (record-type-descriptor my-record))]
+                      [state (record-type-uid (record-type-descriptor state))])
+  (make-my-record
+    (walk (my-record-x e) state)
+    (walk (my-record-y e) state)))
 
 (set-record-type-unify-method!
   (record-type-descriptor my-record)

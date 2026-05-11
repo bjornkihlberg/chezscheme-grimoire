@@ -9,8 +9,8 @@
           var?
           var-identifier
           initial-state
+          state
           state?
-          set-record-type-walk-method!
           walk
           type-of
           set-record-type-unify-method!
@@ -20,6 +20,7 @@
   (import (chezscheme)
           (hash-map)
           (hash-set)
+          (ad-hoc)
           (only (utilities) option ~>)
           (dbg))
 
@@ -55,7 +56,8 @@
       (delay (begin (record-type-hash-procedure (record-type-descriptor type)
                       (lambda (r #:hash) (symbol-hash (record-type-uid (record-rtd r)))))))))
 
-  (module  (make-state
+  (module  (state
+            make-state
             state?
             state-substitutions
             state-implications
@@ -96,8 +98,7 @@
                                           (assert (var? var))
                                           (assert (type? type-constraint))
                                           (assert (not (hash-map-lookup substitutions var)))))])
-                        (new substitutions implications type-constraints)])))]
-      [opaque #t])
+                        (new substitutions implications type-constraints)])))])
 
     (define method-initialization
       (delay (begin (record-type-equal-procedure (record-type-descriptor state)
@@ -260,35 +261,7 @@
                           (state-implications state)
                           type-constraints))))))
 
-  (define record-type-walk-method-table
-    (make-hashtable symbol-hash symbol=?))
-
-  (define (set-record-type-walk-method! rtd walk-method)
-    (meta-cond [(zero? (optimize-level))
-                  (unless (record-type-descriptor? rtd)
-                    (assertion-violationf
-                      'set-record-type-walk-method!
-                      "expected (record-type-descriptor? rtd) but got ~s"
-                      rtd))
-                  (unless (procedure? walk-method)
-                    (assertion-violationf
-                      'set-record-type-walk-method!
-                      "expected (procedure? walk-method) but got ~s"
-                      walk-method))
-                  (unless (logbit? 2 (procedure-arity-mask walk-method))
-                    (assertion-violation
-                      'set-record-type-walk-method!
-                      "expected (logbit? 2 (procedure-arity-mask walk-method))"))])
-    (let ([rtd-uid/walk-method (symbol-hashtable-cell record-type-walk-method-table (record-type-uid rtd) #f)])
-      (meta-cond [(zero? (optimize-level))
-                    (when (cdr rtd-uid/walk-method)
-                      (assertion-violationf
-                        'set-record-type-walk-method!
-                        "walk method for rtd ~s is already set"
-                        rtd))])
-      (set-cdr! rtd-uid/walk-method walk-method)))
-
-  (define (walk e state)
+  (define-generic-procedure (walk e state)
     (meta-cond [(zero? (optimize-level))
                   (unless (state? state)
                     (assertion-violationf
@@ -299,8 +272,6 @@
       (cond [(pair? e) (cons (loop (car e)) (loop (cdr e)))]
             [(vector? e) (vector-map loop e)]
             [(and (var? e) (hash-map-lookup (state-substitutions state) e)) => (lambda (x/y) (loop (cdr x/y)))]
-            [(and (record? e) (symbol-hashtable-ref-cell record-type-walk-method-table (record-type-uid (record-rtd e)))) =>
-              (lambda (rtd-uid/walk-method) ((cdr rtd-uid/walk-method) e loop))]
             [else e])))
 
   (define (type-of x t state)
