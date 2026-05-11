@@ -13,7 +13,6 @@
           state?
           walk
           type-of
-          set-record-type-unify-method!
           unify
           imply)
 
@@ -304,64 +303,7 @@
                                       (hash-map-insert (state-type-constraints state) (cons x t))))])
             ((type-predicate) t x state)))))
 
-  (define (unify-method-case-hash x)
-    (meta-cond [(fx= (debug-level) 3)
-                  (assert (pair? x))
-                  (assert (symbol? (car x)))
-                  (assert (symbol? (cdr x)))])
-    (equal-hash x))
-
-  (define (unify-method-case=? x y)
-    (meta-cond [(fx= (debug-level) 3)
-                  (assert (pair? x))
-                  (assert (pair? y))
-                  (assert (symbol? (car x)))
-                  (assert (symbol? (cdr x)))
-                  (assert (symbol? (car y)))
-                  (assert (symbol? (cdr y)))])
-    (and
-      (symbol=? (car x) (car y))
-      (symbol=? (cdr x) (cdr y))))
-
-  (define record-type-unify-method-table
-    (make-hashtable unify-method-case-hash unify-method-case=?))
-
-  (define (set-record-type-unify-method! t0-rtd t1-rtd unify-method)
-    (meta-cond [(zero? (optimize-level))
-                  (unless (record-type-descriptor? t0-rtd)
-                    (assertion-violationf
-                      'set-record-type-unify-method!
-                      "expected (record-type-descriptor? t0-rtd) but got ~s"
-                      t0-rtd))
-                  (unless (record-type-descriptor? t1-rtd)
-                    (assertion-violationf
-                      'set-record-type-unify-method!
-                      "expected (record-type-descriptor? t1-rtd) but got ~s"
-                      t1-rtd))
-                  (unless (procedure? unify-method)
-                    (assertion-violationf
-                      'set-record-type-unify-method!
-                      "expected (procedure? unify-method) but got ~s"
-                      unify-method))
-                  (unless (logbit? 4 (procedure-arity-mask unify-method))
-                    (assertion-violation
-                      'set-record-type-unify-method!
-                      "expected (logbit? 4 (procedure-arity-mask unify-method))"))])
-    (let ([rtd-uid/unify-method (hashtable-cell
-                                  record-type-unify-method-table
-                                  (cons (record-type-uid t0-rtd)
-                                        (record-type-uid t1-rtd))
-                                  #f)])
-      (meta-cond [(zero? (optimize-level))
-                    (when (cdr rtd-uid/unify-method)
-                      (assertion-violationf
-                        'set-record-type-unify-method!
-                        "unify method for (~s ~s) is already set"
-                        t0-rtd
-                        t1-rtd))])
-      (set-cdr! rtd-uid/unify-method unify-method)))
-
-  (define (unify x y state)
+  (define-generic-procedure (unify x y state)
     (meta-cond [(zero? (optimize-level))
                   (when state
                     (unless (state? state)
@@ -383,9 +325,6 @@
                         (cond [(unify (vector-ref x i) (vector-ref y i) state) => (lambda (state) (loop (sub1 i) state))]
                               [else #f])
                         state)))]
-              [(and (record? x) (record? y) (eq? (record-rtd x) (record-rtd y))
-                (hashtable-ref-cell record-type-unify-method-table (cons (record-type-uid (record-rtd x)) (record-type-uid (record-rtd y))))) =>
-                  (lambda (rtd-uid/unify-method) ((cdr rtd-uid/unify-method) x y state unify))]
               [else (and (equal? x y) state)]))))
 
   (define (imply antecedent consequent state)

@@ -20,12 +20,13 @@
     (core:walk (test-record1-b e) state)
     (core:walk (test-record1-c e) state)))
 
-(core:set-record-type-unify-method! (record-type-descriptor test-record1) (record-type-descriptor test-record1)
-  (lambda (x y state unify)
-    (~> state
-        (unify (test-record1-a x) (test-record1-a y) <>)
-        (unify (test-record1-b x) (test-record1-b y) <>)
-        (unify (test-record1-c x) (test-record1-c y) <>))))
+(define-method! (core:unify [x (record-type-uid (record-type-descriptor test-record1))]
+                            [y (record-type-uid (record-type-descriptor test-record1))]
+                            [state (record-type-uid (record-type-descriptor core:state))])
+  (~> state
+      (unify (test-record1-a x) (test-record1-a y) <>)
+      (unify (test-record1-b x) (test-record1-b y) <>)
+      (unify (test-record1-c x) (test-record1-c y) <>)))
 
 (define-record-type test-record2
   [fields x y])
@@ -36,11 +37,12 @@
     (core:walk (test-record2-x e) state)
     (core:walk (test-record2-y e) state)))
 
-(core:set-record-type-unify-method! (record-type-descriptor test-record2) (record-type-descriptor test-record2)
-  (lambda (a b state unify)
-    (~> state
-        (unify (test-record2-x a) (test-record2-x b) <>)
-        (unify (test-record2-y a) (test-record2-y b) <>))))
+(define-method! (core:unify [x (record-type-uid (record-type-descriptor test-record2))]
+                            [y (record-type-uid (record-type-descriptor test-record2))]
+                            [state (record-type-uid (record-type-descriptor core:state))])
+  (~> state
+      (unify (test-record2-x x) (test-record2-x y) <>)
+      (unify (test-record2-y x) (test-record2-y y) <>)))
 
 (define-record-type char-type
   [parent core:type]
