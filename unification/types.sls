@@ -3,499 +3,184 @@
 (library (unification types)
   (export default-type-unifier
           default-type-predicate
+          opaque-type?
+          opaque-type-label
+          pair-type
           symbol-type
-          gensym-symbol-type
-          nongensym-symbol-type
-          make-number-type
-          number-type
-          integer-type
-          float-type
-          negative-integer-type
-          positive-integer-type
-          nonpositive-integer-type
-          nonnegative-integer-type
-          nonpositive-float-type
-          nonnegative-float-type
           char-type
+          positive-float-type
+          negative-float-type
+          positive-integer-type
+          negative-integer-type
+          vector-type?
+          vector-type-label
+          vector-type-size
+          generic-vector-type
           string-type
-          boolean-type
-          make-list-type
-          make-vector-type
-          make-fxvector-type
-          make-flvector-type
-          make-bytevector-type
-          make-union-type)
+          bytevector-type
+          fxvector-type
+          flvector-type
+          make-union-type
+          union-type?)
 
   (import (chezscheme)
           (unification core)
-          (only (utilities) option ~>)
+          (hash-map)
+          (hash-set)
           (dbg))
 
-  (define-syntax unbound (identifier-syntax '#:unbound))
+  (module  (make-opaque-type
+            opaque-type?
+            opaque-type-label)
 
-  (define (unbound? x) (eq? x unbound))
-  (define (bound? x) (not (eq? x unbound)))
-
-  (module (make-symbol-type symbol-type? symbol-type-gensym?)
-    (define-record-type symbol-type
+    (define-record-type opaque-type
       [parent type]
-      [fields gensym?]
+      [fields label]
       [protocol (lambda (new)
-                  (rec make-symbol-type
-                    (case-lambda
-                      [() (make-symbol-type unbound)]
-                      [(gensym?)
-                        (meta-cond [(fx= (debug-level) 3)
-                                      (assert (or (unbound? gensym?)
-                                                  (boolean? gensym?)))])
-                        (force method-initialization)
-                        ((new) gensym?)])))])
+                  (lambda (label)
+                    (meta-cond [(fx= (debug-level) 3) (assert (symbol? label))])
+                    (force method-initialization)
+                    ((new) label)))])
 
     (define method-initialization
-      (delay (begin (record-type-equal-procedure (record-type-descriptor symbol-type)
-                      (lambda (a b e?) (e? (symbol-type-gensym? a) (symbol-type-gensym? b))))))))
+      (delay (begin (record-type-equal-procedure (record-type-descriptor opaque-type)
+                      (lambda (a b #:e?) (symbol=? (opaque-type-label a) (opaque-type-label b))))
 
-  (define symbol-type (make-symbol-type))
-  (define gensym-symbol-type (make-symbol-type #t))
-  (define nongensym-symbol-type (make-symbol-type #f))
+                    (record-type-hash-procedure (record-type-descriptor opaque-type)
+                      (lambda (r #:hash) (symbol-hash (opaque-type-label r))))
 
-  (module  (make-number-type
-            number-type?
-            number-type-exact?
-            number-type-lower-bound
-            number-type-upper-bound)
-
-    (define-record-type number-type
-      [parent type]
-      [fields exact? lower-bound upper-bound]
-      [protocol (lambda (new)
-                  (rec make-number-type
-                    (case-lambda
-                      [() (make-number-type unbound)]
-                      [(exct?) (make-number-type exct? unbound unbound)]
-                      [(exct? lower-bound upper-bound)
-                        (meta-cond [(fx= (debug-level) 3)
-                                      (unless (unbound? exct?)
-                                        (assert (boolean? exct?)))
-                                      (cond [(unbound? exct?)
-                                              (assert (unbound? lower-bound))
-                                              (assert (unbound? upper-bound))]
-                                            [exct?
-                                              (unless (unbound? lower-bound)
-                                                (assert (real? lower-bound))
-                                                (assert (exact? lower-bound))
-                                                (assert (integer? lower-bound)))
-                                              (unless (unbound? upper-bound)
-                                                (assert (real? upper-bound))
-                                                (assert (exact? upper-bound))
-                                                (assert (integer? upper-bound)))]
-                                            [else
-                                              (unless (unbound? lower-bound)
-                                                (assert (real? lower-bound))
-                                                (assert (inexact? lower-bound)))
-                                              (unless (unbound? upper-bound)
-                                                (assert (real? upper-bound))
-                                                (assert (inexact? upper-bound)))])
-                                      (when (and (not (unbound? lower-bound)) (not (unbound? upper-bound)))
-                                        (assert (<= lower-bound upper-bound)))])
-                        (force method-initialization)
-                        ((new) exct? lower-bound upper-bound)])))])
-
-    (define method-initialization
-      (delay (begin (record-type-equal-procedure (record-type-descriptor number-type)
-                      (lambda (a b e?) (and (e? (number-type-exact? a) (number-type-exact? b))
-                                            (e? (number-type-lower-bound a) (number-type-lower-bound b))
-                                            (e? (number-type-upper-bound a) (number-type-upper-bound b)))))))))
-
-  (define number-type (make-number-type))
-  (define integer-type (make-number-type #t))
-  (define float-type (make-number-type #f))
-  (define negative-integer-type (make-number-type #t unbound -1))
-  (define positive-integer-type (make-number-type #t 1 unbound))
-  (define nonpositive-integer-type (make-number-type #t unbound 0))
-  (define nonnegative-integer-type (make-number-type #t 0 unbound))
-  (define nonpositive-float-type (make-number-type #f unbound 0.0))
-  (define nonnegative-float-type (make-number-type #f 0.0 unbound))
-
-  (module (make-char-type char-type?)
-    (define-record-type char-type
-      [parent type]
-      [protocol (lambda (new) (new))]))
-
-  (define char-type (make-char-type))
-
-  (module (make-string-type string-type?)
-    (define-record-type string-type
-      [parent type]
-      [protocol (lambda (new) (new))]))
-
-  (define string-type (make-string-type))
-
-  (module (make-boolean-type boolean-type?)
-    (define-record-type boolean-type
-      [parent type]
-      [protocol (lambda (new) (new))]))
-
-  (define boolean-type (make-boolean-type))
-
-  (module (make-list-type list-type? list-type-of)
-    (define-record-type list-type
-      [parent type]
-      [fields of]
-      [protocol (lambda (new)
-                  (rec make-list-type
-                    (case-lambda
-                      [() (make-list-type #f)]
-                      [(of)
-                        (meta-cond [(fx= (debug-level) 3) (when of (assert (type? of)))])
-                        (force method-initialization)
-                        ((new) of)])))])
-
-    (define method-initialization
-      (delay (begin (record-type-equal-procedure (record-type-descriptor list-type)
-                      (lambda (a b e?) (e? (list-type-of a) (list-type-of b))))))))
+                    (record-writer (record-type-descriptor opaque-type)
+                      (lambda (r textual-output-port wr)
+                        (put-string textual-output-port "#<opaque-type ")
+                        (wr (opaque-type-label r) textual-output-port)
+                        (put-char textual-output-port #\>)))))))
 
   (module  (make-vector-type
             vector-type?
-            vector-type-of
-            vector-type-size-lower-bound
-            vector-type-size-upper-bound)
+            vector-type-label
+            vector-type-size)
 
     (define-record-type vector-type
       [parent type]
-      [fields of size-lower-bound size-upper-bound]
+      [fields label size]
       [protocol (lambda (new)
-                  (rec make-vector-type
-                    (case-lambda
-                      [() (make-vector-type #f)]
-                      [(of) (make-vector-type of 0)]
-                      [(of size-lower-bound) (make-vector-type of size-lower-bound unbound)]
-                      [(of size-lower-bound size-upper-bound)
-                        (meta-cond [(fx= (debug-level) 3)
-                                      (when of (assert (type? of)))
-                                      (assert (fixnum? size-lower-bound))
-                                      (assert (fxnonnegative? size-lower-bound))
-                                      (unless (unbound? size-upper-bound)
-                                        (assert (fixnum? size-upper-bound))
-                                        (assert (fx<= size-lower-bound size-upper-bound)))])
-                        (force method-initialization)
-                        ((new) of size-lower-bound size-upper-bound)])))])
+                  (lambda (label size)
+                    (meta-cond [(fx= (debug-level) 3)
+                                  (assert (memq label '(byte fixnum flonum generic)))
+                                  (when size
+                                    (assert (fixnum? size))
+                                    (assert (fxnonnegative? size)))])
+                    (force method-initialization)
+                    ((new) label size)))])
 
     (define method-initialization
       (delay (begin (record-type-equal-procedure (record-type-descriptor vector-type)
-                      (lambda (a b e?) (and (e? (vector-type-size-lower-bound a) (vector-type-size-lower-bound b))
-                                            (e? (vector-type-size-upper-bound a) (vector-type-size-upper-bound b))
-                                            (e? (vector-type-of a) (vector-type-of b)))))))))
+                      (lambda (a b e?) (and (symbol=? (vector-type-label a) (vector-type-label b))
+                                            (e? (vector-type-size a) (vector-type-size b)))))
 
-  (module  (make-fxvector-type
-            fxvector-type?
-            fxvector-type-size-lower-bound
-            fxvector-type-size-upper-bound)
+                    (record-type-hash-procedure (record-type-descriptor vector-type)
+                      (lambda (r hash) (hash (cons (vector-type-label r) (vector-type-size r)))))
 
-    (define-record-type fxvector-type
-      [parent type]
-      [fields size-lower-bound size-upper-bound]
-      [protocol (lambda (new)
-                  (rec make-fxvector-type
-                    (case-lambda
-                      [() (make-fxvector-type 0)]
-                      [(size-lower-bound) (make-fxvector-type size-lower-bound unbound)]
-                      [(size-lower-bound size-upper-bound)
-                        (meta-cond [(fx= (debug-level) 3)
-                                      (assert (fixnum? size-lower-bound))
-                                      (assert (fxnonnegative? size-lower-bound))
-                                      (unless (unbound? size-upper-bound)
-                                        (assert (fixnum? size-upper-bound))
-                                        (assert (fx<= size-lower-bound size-upper-bound)))])
-                        (force method-initialization)
-                        ((new) size-lower-bound size-upper-bound)])))])
-
-    (define method-initialization
-      (delay (begin (record-type-equal-procedure (record-type-descriptor fxvector-type)
-                      (lambda (a b e?) (and (e? (fxvector-type-size-lower-bound a) (fxvector-type-size-lower-bound b))
-                                            (e? (fxvector-type-size-upper-bound a) (fxvector-type-size-upper-bound b)))))))))
-
-  (module  (make-flvector-type
-            flvector-type?
-            flvector-type-size-lower-bound
-            flvector-type-size-upper-bound)
-
-    (define-record-type flvector-type
-      [parent type]
-      [fields size-lower-bound size-upper-bound]
-      [protocol (lambda (new)
-                  (rec make-flvector-type
-                    (case-lambda
-                      [() (make-flvector-type 0)]
-                      [(size-lower-bound) (make-flvector-type size-lower-bound unbound)]
-                      [(size-lower-bound size-upper-bound)
-                        (meta-cond [(fx= (debug-level) 3)
-                                      (assert (fixnum? size-lower-bound))
-                                      (assert (fxnonnegative? size-lower-bound))
-                                      (unless (unbound? size-upper-bound)
-                                        (assert (fixnum? size-upper-bound))
-                                        (assert (fx<= size-lower-bound size-upper-bound)))])
-                        (force method-initialization)
-                        ((new) size-lower-bound size-upper-bound)])))])
-
-    (define method-initialization
-      (delay (begin (record-type-equal-procedure (record-type-descriptor flvector-type)
-                      (lambda (a b e?) (and (e? (flvector-type-size-lower-bound a) (flvector-type-size-lower-bound b))
-                                            (e? (flvector-type-size-upper-bound a) (flvector-type-size-upper-bound b)))))))))
-
-  (module  (make-bytevector-type
-            bytevector-type?
-            bytevector-type-size-lower-bound
-            bytevector-type-size-upper-bound)
-
-    (define-record-type bytevector-type
-      [parent type]
-      [fields size-lower-bound size-upper-bound]
-      [protocol (lambda (new)
-                  (rec make-bytevector-type
-                    (case-lambda
-                      [() (make-bytevector-type 0)]
-                      [(size-lower-bound) (make-bytevector-type size-lower-bound unbound)]
-                      [(size-lower-bound size-upper-bound)
-                        (meta-cond [(fx= (debug-level) 3)
-                                      (assert (fixnum? size-lower-bound))
-                                      (assert (fxnonnegative? size-lower-bound))
-                                      (unless (unbound? size-upper-bound)
-                                        (assert (fixnum? size-upper-bound))
-                                        (assert (fx<= size-lower-bound size-upper-bound)))])
-                        (force method-initialization)
-                        ((new) size-lower-bound size-upper-bound)])))])
-
-    (define method-initialization
-      (delay (begin (record-type-equal-procedure (record-type-descriptor bytevector-type)
-                      (lambda (a b e?) (and (e? (bytevector-type-size-lower-bound a) (bytevector-type-size-lower-bound b))
-                                            (e? (bytevector-type-size-upper-bound a) (bytevector-type-size-upper-bound b)))))))))
+                    (record-writer (record-type-descriptor vector-type)
+                      (lambda (r textual-output-port wr)
+                        (case (vector-type-label r)
+                          [byte (put-string textual-output-port "#<type bytevector")]
+                          [fixnum (put-string textual-output-port "#<type fxvector")]
+                          [flonum (put-string textual-output-port "#<type flvector")]
+                          [generic (put-string textual-output-port "#<type generic vector")])
+                        (when (vector-type-size r)
+                          (put-char textual-output-port #\space)
+                          (wr (vector-type-size r) textual-output-port))
+                        (put-char textual-output-port #\>)))))))
 
   (module  (make-union-type
             union-type?
-            union-type-alternatives
-            union-type-items)
+            union-type-type-alternatives
+            union-type-value-alternatives)
 
     (define-record-type union-type
       [parent type]
-      [fields alternatives items]
+      [fields type-alternatives value-alternatives]
       [protocol (lambda (new)
-                  (rec make-union-type
-                    (case-lambda
-                      [(alternatives items)
-                        (meta-cond [(fx= (debug-level) 3)
-                                      (assert (list? alternatives))
-                                      (assert (list? items))
-                                      (when (null? alternatives) (assert (pair? items)))
-                                      (when (null? items) (assert (pair? alternatives)))
-                                      (for-each (lambda (alternative)
-                                                  (assert (type? alternative))
-                                                  (assert (not (union-type? alternative))))
-                                                alternatives)
-                                      (for-each (lambda (item)
-                                                  (assert (not (type? item)))
-                                                  (assert (not (exists (lambda (alternative) (default-type-predicate alternative item initial-state)) alternatives))))
-                                                items)
-                                      (let loop ([alternatives alternatives])
-                                        (unless (null? alternatives)
-                                          (assert (for-all (lambda (alternative) (not (default-type-unifier (car alternatives) alternative))) (cdr alternatives)))
-                                          (loop (cdr alternatives))))])
-                        (force method-initialization)
-                        ((new) alternatives items)])))])
+                  (lambda  (type-alternatives value-alternatives)
+                    (meta-cond [(fx= (debug-level) 3)
+                                  (assert (hash-set? type-alternatives))
+                                  (hash-set-for-each type-alternatives
+                                    (lambda (type-alternative)
+                                      (assert (type? type-alternative))
+                                      (assert (not (union-type? type-alternative)))))
+                                  (assert (hash-set? value-alternatives))
+                                  (hash-set-for-each value-alternatives
+                                    (lambda (value-alternative)
+                                      (assert (not (type? value-alternative)))
+                                      (hash-set-for-each type-alternatives
+                                        (lambda (type-alternative)
+                                          (assert (not (default-type-predicate type-alternative value-alternative initial-state)))))))
+                                  (let loop ([type-alternatives (hash-set->list type-alternatives)])
+                                    (unless (null? type-alternatives)
+                                      (for-each (lambda (type-alternative)
+                                                  (assert (not (default-type-unifier type-alternative (car type-alternatives)))))
+                                                (cdr type-alternatives))
+                                      (loop (cdr type-alternatives))))])
+                    (force method-initialization)
+                    ((new) type-alternatives value-alternatives)))])
 
     (define method-initialization
       (delay (begin (record-type-equal-procedure (record-type-descriptor union-type)
-                      (lambda (a b e?) (and (= (length (union-type-alternatives a)) (length (union-type-alternatives b)))
-                                            (for-all (lambda (x) (exists (lambda (y) (e? x y)) (union-type-alternatives b))) (union-type-alternatives a))
-                                            (= (length (union-type-items a)) (length (union-type-items b)))
-                                            (for-all (lambda (x) (exists (lambda (y) (e? x y)) (union-type-items b))) (union-type-items a)))))))))
+                      (lambda (a b e?) (and (e? (union-type-value-alternatives a) (union-type-value-alternatives b))
+                                            (e? (union-type-type-alternatives a) (union-type-type-alternatives b)))))
 
-  ; TODO Replace sub types with unions?
-  ; TODO No ranges, just use negative, positive and unions for nonnegative etc
+                    (record-type-hash-procedure (record-type-descriptor union-type)
+                      (lambda (r hash) (hash (cons* (union-type-value-alternatives r)
+                                                    (union-type-type-alternatives r)))))
+
+                    (record-writer (record-type-descriptor union-type)
+                      (lambda (r textual-output-port wr)
+                        (put-string textual-output-port "#<type union")
+                        (unless (fxzero? (hash-set-size (union-type-type-alternatives r)))
+                          (put-char textual-output-port #\space))
+                        (hash-set-for-each (union-type-type-alternatives r)
+                          (lambda (opaque-type-alternative) (wr opaque-type-alternative textual-output-port)))
+                        (unless (fxzero? (hash-set-size (union-type-value-alternatives r)))
+                          (put-char textual-output-port #\space))
+                        (hash-set-for-each (union-type-value-alternatives r)
+                          (lambda (value-alternative) (wr value-alternative textual-output-port)))
+                        (put-char textual-output-port #\>)))))))
+
+  (define pair-type (make-opaque-type 'pair))
+  (define symbol-type (make-opaque-type 'symbol))
+  (define string-type (make-opaque-type 'string))
+  (define char-type (make-opaque-type 'char))
+  (define positive-float-type (make-opaque-type 'positive-float))
+  (define negative-float-type (make-opaque-type 'negative-float))
+  (define positive-integer-type (make-opaque-type 'positive-integer))
+  (define negative-integer-type (make-opaque-type 'negative-integer))
+
+  (define generic-vector-type
+    (case-lambda
+      [() (make-vector-type 'vector #f)]
+      [(size) (make-vector-type 'vector size)]))
+
+  (define bytevector-type
+    (case-lambda
+      [() (make-vector-type 'byte #f)]
+      [(size) (make-vector-type 'byte size)]))
+
+  (define fxvector-type
+    (case-lambda
+      [() (make-vector-type 'fixnum #f)]
+      [(size) (make-vector-type 'fixnum size)]))
+
+  (define flvector-type
+    (case-lambda
+      [() (make-vector-type 'flonum #f)]
+      [(size) (make-vector-type 'flonum size)]))
 
   (define (default-type-unifier t0 t1)
-    (cond [(equal? t0 t1) t0]
-          [(and (symbol-type? t0) (symbol-type? t1))
-            (cond [(unbound? (symbol-type-gensym? t0)) t1]
-                  [(unbound? (symbol-type-gensym? t1)) t0]
-                  [else #f])]
-          [(and (number-type? t0) (number-type? t1))
-            (cond [(unbound? (number-type-exact? t0)) t1]
-                  [(unbound? (number-type-exact? t1)) t0]
-                  [else
-                    (and (boolean=? (number-type-exact? t0) (number-type-exact? t1))
-                      (let ([new-lower-bound
-                              (cond [(unbound? (number-type-lower-bound t0)) (number-type-lower-bound t1)]
-                                    [(unbound? (number-type-lower-bound t1)) (number-type-lower-bound t0)]
-                                    [else (max (number-type-lower-bound t0) (number-type-lower-bound t1))])]
-                            [new-upper-bound
-                              (cond [(unbound? (number-type-upper-bound t0)) (number-type-upper-bound t1)]
-                                    [(unbound? (number-type-upper-bound t1)) (number-type-upper-bound t0)]
-                                    [else (min (number-type-upper-bound t0) (number-type-upper-bound t1))])])
-                        (and
-                          (if (and (bound? new-lower-bound) (bound? new-upper-bound))
-                              (>= new-upper-bound new-lower-bound))
-                          (make-number-type
-                            (number-type-exact? t0)
-                            new-lower-bound
-                            new-upper-bound))))])]
-          [(and (list-type? t0) (list-type? t1))
-            (cond [(not (list-type-of t0)) t1]
-                  [(not (list-type-of t1)) t0]
-                  [else (cond [((type-unifier) (list-type-of t0) (list-type-of t1)) => make-list-type]
-                              [else #f])])]
-          [(and (vector-type? t0) (vector-type? t1))
-            (option ?
-              (let ([of (if (and (vector-type-of t0) (vector-type-of t1))
-                            (? ((type-unifier) (vector-type-of t0) (vector-type-of t1)))
-                            (or (vector-type-of t0) (vector-type-of t1)))]
-                    [lb (fxmax (vector-type-size-lower-bound t0) (vector-type-size-lower-bound t1))]
-                    [ub (cond [(unbound? (vector-type-size-upper-bound t0)) (vector-type-size-upper-bound t1)]
-                              [(unbound? (vector-type-size-upper-bound t1)) (vector-type-size-upper-bound t0)]
-                              [else (fxmin (vector-type-size-upper-bound t0) (vector-type-size-upper-bound t1))])])
-              (and (or (unbound? ub) (fx<= lb ub)) (make-vector-type of lb ub))))]
-          [(and (fxvector-type? t0) (fxvector-type? t1))
-            (option ?
-              (let ([lb (fxmax (fxvector-type-size-lower-bound t0) (fxvector-type-size-lower-bound t1))]
-                    [ub (cond [(unbound? (fxvector-type-size-upper-bound t0)) (fxvector-type-size-upper-bound t1)]
-                              [(unbound? (fxvector-type-size-upper-bound t1)) (fxvector-type-size-upper-bound t0)]
-                              [else (fxmin (fxvector-type-size-upper-bound t0) (fxvector-type-size-upper-bound t1))])])
-              (and (or (unbound? ub) (fx<= lb ub)) (make-fxvector-type lb ub))))]
-          [(and (flvector-type? t0) (flvector-type? t1))
-            (option ?
-              (let ([lb (fxmax (flvector-type-size-lower-bound t0) (flvector-type-size-lower-bound t1))]
-                    [ub (cond [(unbound? (flvector-type-size-upper-bound t0)) (flvector-type-size-upper-bound t1)]
-                              [(unbound? (flvector-type-size-upper-bound t1)) (flvector-type-size-upper-bound t0)]
-                              [else (fxmin (flvector-type-size-upper-bound t0) (flvector-type-size-upper-bound t1))])])
-              (and (or (unbound? ub) (fx<= lb ub)) (make-flvector-type lb ub))))]
-          [(and (bytevector-type? t0) (bytevector-type? t1))
-            (option ?
-              (let ([lb (fxmax (bytevector-type-size-lower-bound t0) (bytevector-type-size-lower-bound t1))]
-                    [ub (cond [(unbound? (bytevector-type-size-upper-bound t0)) (bytevector-type-size-upper-bound t1)]
-                              [(unbound? (bytevector-type-size-upper-bound t1)) (bytevector-type-size-upper-bound t0)]
-                              [else (fxmin (bytevector-type-size-upper-bound t0) (bytevector-type-size-upper-bound t1))])])
-              (and (or (unbound? ub) (fx<= lb ub)) (make-bytevector-type lb ub))))]
-          [(and (union-type? t0) (union-type? t1))
-            (let ([ts
-                    (fold-left
-                      (lambda (acc t0)
-                        (fold-left
-                          (lambda (acc t1)
-                            (cond [(default-type-unifier t0 t1) => (lambda (t) (cons t acc))]
-                                  [else acc]))
-                          acc (union-type-alternatives t1)))
-                      '()
-                      (union-type-alternatives t0))])
-              (let ([xs (append (~> '()
-                                    (fold-left
-                                      (lambda (acc t)
-                                        (fold-left
-                                          (lambda (acc item) (if (default-type-predicate t item initial-state) (cons item acc) acc))
-                                          acc (union-type-items t1)))
-                                      <> (union-type-alternatives t0))
-                                    (fold-left
-                                      (lambda (acc t)
-                                        (fold-left
-                                          (lambda (acc item) (if (default-type-predicate t item initial-state) (cons item acc) acc))
-                                          acc (union-type-items t0)))
-                                      <> (union-type-alternatives t1))
-                                    (fold-left
-                                      (lambda (acc item)
-                                        (cond [(member item acc) acc]
-                                              [(member item (union-type-items t1)) (cons item acc)]
-                                              [else acc]))
-                                      <> (union-type-items t0))))])
-                (meta-cond [(fx= (debug-level) 3) (for-each (lambda (t) (assert (type? t))
-                                                                        (assert (not (union-type? t))))
-                                                            ts)])
-                (if (null? xs)
-                    (cond [(null? ts) todo]
-                          [(null? (cdr ts)) (car ts)]
-                          [else (make-union-type ts '())])
-                    (make-union-type ts xs))))]
-          [(union-type? t0) (default-type-unifier t1 t0)]
-          [(union-type? t1)
-            (let ([ts (fold-left
-                        (lambda (acc t1)
-                          (cond [(default-type-unifier t0 t1) => (lambda (t) (if (member t acc) acc (cons t acc)))]
-                                [else acc]))
-                        '() (union-type-alternatives t1))]
-                  [xs (fold-left
-                        (lambda (acc item)
-                          (if (default-type-predicate t0 item initial-state)
-                              (cons item acc)
-                              acc))
-                        '() (union-type-items t1))])
-              (if (null? xs)
-                  (cond [(null? ts) #f]
-                        [(null? (cdr ts)) (car ts)]
-                        [else (make-union-type ts '())])
-                  (make-union-type ts xs)))]
-          [else #f]))
+    todo)
 
   (define (default-type-predicate t x state)
     (meta-cond [(fx= (debug-level) 3)
                   (assert (type? t))
                   (assert (state? state))])
-    (cond [(boolean-type? t) (and (boolean? x) state)]
-          [(symbol-type? t)
-            (and (symbol? x)
-              (or (unbound? (symbol-type-gensym? t))
-                  (if (symbol-type-gensym? t)
-                      (gensym? x)
-                      (not (gensym? x))))
-              state)]
-          [(number-type? t)
-            (and (real? x)
-              (or (unbound? (number-type-exact? t))
-                  (and
-                    (boolean=? (number-type-exact? t) (exact? x))
-                    (or (unbound? (number-type-lower-bound t))
-                        (>= x (number-type-lower-bound t)))
-                    (or (unbound? (number-type-upper-bound t))
-                        (>= (number-type-upper-bound t) x))))
-              state)]
-          [(list-type? t)
-            (cond [(null? x) state]
-                  [(pair? x)
-                    (if (list-type-of t)
-                        (type-of (car x) (list-type-of t) (type-of (cdr x) t state))
-                        (type-of (cdr x) t state))]
-                  [else #f])]
-          [(vector-type? t)
-            (and
-              (vector? x)
-              (fx<= (vector-type-size-lower-bound t) (vector-length x))
-              (or (unbound? (vector-type-size-upper-bound t))
-                  (fx<= (vector-length x) (vector-type-size-upper-bound t)))
-              (if (vector-type-of t)
-                  (do ([i 0 (fx1+ i)] [state state (type-of (vector-ref x i) (vector-type-of t) state)])
-                      ((or (not state) (fx>= i (vector-length x))) state))
-                  state))]
-          [(char-type? t) (and (char? x) state)]
-          [(string-type? t) (and (string? x) state)]
-          [(fxvector-type? t)
-            (and
-              (fxvector? x)
-              (fx<= (fxvector-type-size-lower-bound t) (fxvector-length x))
-              (or (unbound? (fxvector-type-size-upper-bound t))
-                  (fx<= (fxvector-length x) (fxvector-type-size-upper-bound t)))
-              state)]
-          [(flvector-type? t)
-            (and
-              (flvector? x)
-              (fx<= (flvector-type-size-lower-bound t) (flvector-length x))
-              (or (unbound? (flvector-type-size-upper-bound t))
-                  (fx<= (flvector-length x) (flvector-type-size-upper-bound t)))
-              state)]
-          [(bytevector-type? t)
-            (and
-              (bytevector? x)
-              (fx<= (bytevector-type-size-lower-bound t) (bytevector-length x))
-              (or (unbound? (bytevector-type-size-upper-bound t))
-                  (fx<= (bytevector-length x) (bytevector-type-size-upper-bound t)))
-              state)]
-          [(union-type? t)
-            (or (exists (lambda (t) (default-type-predicate t x state)) (union-type-alternatives t))
-                (exists (lambda (t) (and (equal? t x) state)) (union-type-items t)))]
-          [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))
+    (cond [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))
