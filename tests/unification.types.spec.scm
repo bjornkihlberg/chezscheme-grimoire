@@ -50,6 +50,18 @@
     gen:positive-integer
     gen:negative-integer))
 
+(define (gen:generic-vector n)
+  (lambda () (list->vector (force (gen:list-of n gen:base-type-value)))))
+
+(define (gen:fxvector n)
+  (lambda () (list->fxvector (force (gen:list-of n (gen:fixnum -1000 1000))))))
+
+(define (gen:flvector n)
+  (lambda () (list->flvector (force (gen:list-of n (gen:flonum -1000.0 1000.0))))))
+
+(define (gen:bytevector n)
+  (lambda () (u8-list->bytevector (force (gen:list-of n (gen:fixnum 0 256))))))
+
 (define (gen:base-type> type)
   (cond [(eq? type pair-type) gen:pair]
         [(eq? type symbol-type) gen:symbol]
@@ -61,10 +73,10 @@
         [(eq? type negative-integer-type) gen:negative-integer]
         [(vector-type? type)
           (case (vector-type-label type)
-            [vector (lambda () (list->vector (force (gen:list-of (or (vector-type-size type) (random 5)) gen:base-type-value))))]
-            [fixnum (lambda () (list->fxvector (force (gen:list-of (or (vector-type-size type) (random 5)) (gen:fixnum -1000 1000)))))]
-            [flonum (lambda () (list->fxvector (force (gen:list-of (or (vector-type-size type) (random 5)) (gen:flonum -1000.0 1000.0)))))]
-            [byte (lambda () (u8-list->bytevector (force (gen:list-of (or (vector-type-size type) (random 5)) (gen:fixnum 0 256)))))]
+            [generic (lambda () (force (gen:generic-vector (or (vector-type-size type) (random 5)))))]
+            [fixnum (lambda () (force (gen:fxvector (or (vector-type-size type) (random 5)))))]
+            [flonum (lambda () (force (gen:flvector (or (vector-type-size type) (random 5)))))]
+            [byte (lambda () (force (gen:bytevector (or (vector-type-size type) (random 5)))))]
             [else (assert #f)])]
         [else (assert #f)]))
 
@@ -141,7 +153,43 @@
             gen:positive-float
             gen:negative-float
             gen:positive-integer)]
-        [(vector-type? type) gen:base-type-value]
+        [(vector-type? type)
+          (gen:one-of
+            gen:base-type-value
+            (case (vector-type-label type)
+              [generic
+                (gen:one-of
+                  (and (vector-type-size type) (lambda () (force (gen:generic-vector (+ (vector-type-size type) 1 (random 3))))))
+                  (and (vector-type-size type) (fxpositive? (vector-type-size type))
+                    (lambda () (force (gen:generic-vector (max (- (vector-type-size type) 1 (random 3)) 0)))))
+                  (lambda () (force (gen:fxvector (random 5))))
+                  (lambda () (force (gen:flvector (random 5))))
+                  (lambda () (force (gen:bytevector (random 5)))))]
+              [fixnum
+                (gen:one-of
+                  (and (vector-type-size type) (lambda () (force (gen:fxvector (+ (vector-type-size type) 1 (random 3))))))
+                  (and (vector-type-size type) (fxpositive? (vector-type-size type))
+                    (lambda () (force (gen:fxvector (max (- (vector-type-size type) 1 (random 3)) 0)))))
+                  (lambda () (force (gen:generic-vector (random 5))))
+                  (lambda () (force (gen:flvector (random 5))))
+                  (lambda () (force (gen:bytevector (random 5)))))]
+              [flonum
+                (gen:one-of
+                  (and (vector-type-size type) (lambda () (force (gen:flvector (+ (vector-type-size type) 1 (random 3))))))
+                  (and (vector-type-size type) (fxpositive? (vector-type-size type))
+                    (lambda () (force (gen:flvector (max (- (vector-type-size type) 1 (random 3)) 0)))))
+                  (lambda () (force (gen:fxvector (random 5))))
+                  (lambda () (force (gen:generic-vector (random 5))))
+                  (lambda () (force (gen:bytevector (random 5)))))]
+              [byte
+                (gen:one-of
+                  (and (vector-type-size type) (lambda () (force (gen:bytevector (+ (vector-type-size type) 1 (random 3))))))
+                  (and (vector-type-size type) (fxpositive? (vector-type-size type))
+                    (lambda () (force (gen:bytevector (max (- (vector-type-size type) 1 (random 3)) 0)))))
+                  (lambda () (force (gen:fxvector (random 5))))
+                  (lambda () (force (gen:flvector (random 5))))
+                  (lambda () (force (gen:generic-vector (random 5)))))]
+              [else (assert #f)]))]
         [else (assert #f)]))
 
 (define gen:opaque-type
@@ -159,10 +207,10 @@
   (case-lambda
     [()
       (gen:one-of
-          (lambda () (generic-vector-type))
-          (lambda () (bytevector-type))
-          (lambda () (fxvector-type))
-          (lambda () (flvector-type)))]
+        (lambda () (generic-vector-type))
+        (lambda () (bytevector-type))
+        (lambda () (fxvector-type))
+        (lambda () (flvector-type)))]
     [(size)
       (gen:one-of
         (lambda () (generic-vector-type size))
@@ -181,3 +229,15 @@
   (let ([t (force gen:opaque-type)])
     (assert (default-type-predicate t (force (gen:base-type> t))))
     (assert (not (default-type-predicate t (force (gen:base-type/> t)))))))
+
+(do ((i 0 (fx1+ i)))
+    ((fx>= i 100))
+  (let ([t (force (gen:vector-type))])
+    (assert (default-type-predicate t (force (gen:base-type> t))))
+    (assert (not (default-type-predicate t (force (gen:base-type/> t))))))
+  (let ([t (force (gen:vector-type (random 5)))])
+    (assert (default-type-predicate t (force (gen:base-type> t))))
+    (let ([x (force (gen:base-type/> t))])
+      (unless (not (default-type-predicate t x))
+        (dbg (values t x)))
+      (assert (not (default-type-predicate t x))))))

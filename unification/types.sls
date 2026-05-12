@@ -87,7 +87,7 @@
                           [byte (put-string textual-output-port "#<type bytevector")]
                           [fixnum (put-string textual-output-port "#<type fxvector")]
                           [flonum (put-string textual-output-port "#<type flvector")]
-                          [generic (put-string textual-output-port "#<type generic vector")])
+                          [generic (put-string textual-output-port "#<type vector")])
                         (when (vector-type-size r)
                           (put-char textual-output-port #\space)
                           (wr (vector-type-size r) textual-output-port))
@@ -158,8 +158,8 @@
 
   (define generic-vector-type
     (case-lambda
-      [() (make-vector-type 'vector #f)]
-      [(size) (make-vector-type 'vector size)]))
+      [() (make-vector-type 'generic #f)]
+      [(size) (make-vector-type 'generic size)]))
 
   (define bytevector-type
     (case-lambda
@@ -189,4 +189,23 @@
           [(eq? t negative-float-type) (and (real? x) (inexact? x) (negative? x))]
           [(eq? t positive-integer-type) (and (real? x) (exact? x) (integer? x) (positive? x))]
           [(eq? t negative-integer-type) (and (real? x) (exact? x) (integer? x) (negative? x))]
+          [(vector-type? t)
+            (case (vector-type-label t)
+              [byte
+                (and (bytevector? x)
+                  (cond [(vector-type-size t) => (lambda (size) (= (bytevector-length x) size))]
+                        [else #t]))]
+              [fixnum
+                (and (fxvector? x)
+                  (cond [(vector-type-size t) => (lambda (size) (= (fxvector-length x) size))]
+                        [else #t]))]
+              [flonum
+                (and (flvector? x)
+                  (cond [(vector-type-size t) => (lambda (size) (= (flvector-length x) size))]
+                        [else #t]))]
+              [generic
+                (and (vector? x)
+                  (cond [(vector-type-size t) => (lambda (size) (= (vector-length x) size))]
+                        [else #t]))])]
+          [(union-type? t) todo]
           [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))
