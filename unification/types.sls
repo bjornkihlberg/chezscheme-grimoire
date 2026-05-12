@@ -177,10 +177,27 @@
       [(size) (make-vector-type 'flonum size)]))
 
   (define (default-type-unifier t0 t1)
-    todo)
+    (meta-cond [(fx= (debug-level) 3)
+                  (assert (type? t0))
+                  (assert (type? t1))])
+    (cond [(equal? t0 t1) t0]
+          [(and (vector-type? t0) (vector-type? t1))
+            (cond [(not (equal? (vector-type-label t0) (vector-type-label t1))) #f]
+                  [(not (vector-type-size t0)) t0]
+                  [(not (vector-type-size t1)) t1]
+                  [else #f])]
+          [(and (union-type? t0) (union-type? t1))
+            todo]
+          [(union-type? t0)
+            todo]
+          [(union-type? t1) (default-type-unifier t1 t0)]
+          [else #f]))
 
   (define (default-type-predicate t x)
-    (meta-cond [(fx= (debug-level) 3) (assert (type? t))])
+    (meta-cond [(fx= (debug-level) 3)
+                  (assert (type? t))
+                  (assert (not (type? x)))
+                  (assert (not (procedure? x)))])
     (cond [(eq? t pair-type) (pair? x)]
           [(eq? t symbol-type) (symbol? x)]
           [(eq? t string-type) (string? x)]

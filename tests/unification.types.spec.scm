@@ -2,6 +2,7 @@
 
 (import (chezscheme)
         (unification types)
+        (hash-set)
         (prefix (unification core) core:)
         (tests generator)
         (only (utilities) ~> ~~>)
@@ -248,6 +249,146 @@
     positive-integer-type
     negative-integer-type))
 
+(define (gen:type=/= type)
+  (cond [(eq? type pair-type)
+          (gen:one-of
+            (gen:elem-of
+              symbol-type
+              char-type
+              string-type
+              positive-float-type
+              negative-float-type
+              positive-integer-type
+              negative-integer-type)
+            (gen:vector-type)
+            (gen:vector-type #f))]
+        [(eq? type symbol-type)
+          (gen:one-of
+            (gen:elem-of
+              pair-type
+              char-type
+              string-type
+              positive-float-type
+              negative-float-type
+              positive-integer-type
+              negative-integer-type)
+            (gen:vector-type)
+            (gen:vector-type #f))]
+        [(eq? type char-type)
+          (gen:one-of
+            (gen:elem-of
+              pair-type
+              symbol-type
+              string-type
+              positive-float-type
+              negative-float-type
+              positive-integer-type
+              negative-integer-type)
+            (gen:vector-type)
+            (gen:vector-type #f))]
+        [(eq? type string-type)
+          (gen:one-of
+            (gen:elem-of
+              pair-type
+              symbol-type
+              char-type
+              positive-float-type
+              negative-float-type
+              positive-integer-type
+              negative-integer-type)
+            (gen:vector-type)
+            (gen:vector-type #f))]
+        [(eq? type positive-float-type)
+          (gen:one-of
+            (gen:elem-of
+              pair-type
+              symbol-type
+              char-type
+              string-type
+              negative-float-type
+              positive-integer-type
+              negative-integer-type)
+            (gen:vector-type)
+            (gen:vector-type #f))]
+        [(eq? type negative-float-type)
+          (gen:one-of
+            (gen:elem-of
+              pair-type
+              symbol-type
+              char-type
+              string-type
+              positive-float-type
+              positive-integer-type
+              negative-integer-type)
+            (gen:vector-type)
+            (gen:vector-type #f))]
+        [(eq? type positive-integer-type)
+          (gen:one-of
+            (gen:elem-of
+              pair-type
+              symbol-type
+              char-type
+              string-type
+              positive-float-type
+              negative-float-type
+              negative-integer-type)
+            (gen:vector-type)
+            (gen:vector-type #f))]
+        [(eq? type negative-integer-type)
+          (gen:one-of
+            (gen:elem-of
+              pair-type
+              symbol-type
+              char-type
+              string-type
+              positive-float-type
+              negative-float-type
+              positive-integer-type)
+            (gen:vector-type)
+            (gen:vector-type #f))]
+        [(vector-type? type)
+          (gen:one-of
+            gen:opaque-type
+            (case (vector-type-label type)
+              [generic
+                (gen:one-of
+                  (and (vector-type-size type) (lambda () (generic-vector-type (fx+ (vector-type-size type) 1 (random 5)))))
+                  (lambda () (bytevector-type))
+                  (lambda () (bytevector-type #f))
+                  (lambda () (fxvector-type))
+                  (lambda () (fxvector-type #f))
+                  (lambda () (flvector-type))
+                  (lambda () (flvector-type #f)))]
+              [fixnum
+                (gen:one-of
+                  (and (vector-type-size type) (lambda () (fxvector-type (fx+ (vector-type-size type) 1 (random 5)))))
+                  (lambda () (bytevector-type))
+                  (lambda () (bytevector-type #f))
+                  (lambda () (generic-vector-type))
+                  (lambda () (generic-vector-type #f))
+                  (lambda () (flvector-type))
+                  (lambda () (flvector-type #f)))]
+              [flonum
+                (gen:one-of
+                  (and (vector-type-size type) (lambda () (flvector-type (fx+ (vector-type-size type) 1 (random 5)))))
+                  (lambda () (bytevector-type))
+                  (lambda () (bytevector-type #f))
+                  (lambda () (fxvector-type))
+                  (lambda () (fxvector-type #f))
+                  (lambda () (generic-vector-type))
+                  (lambda () (generic-vector-type #f)))]
+              [byte
+                (gen:one-of
+                  (and (vector-type-size type) (lambda () (bytevector-type (fx+ (vector-type-size type) 1 (random 5)))))
+                  (lambda () (generic-vector-type))
+                  (lambda () (generic-vector-type #f))
+                  (lambda () (fxvector-type))
+                  (lambda () (fxvector-type #f))
+                  (lambda () (flvector-type))
+                  (lambda () (flvector-type #f)))]
+              [else (assert #f)]))]
+        [else (assert #f)]))
+
 (define gen:vector-type
   (case-lambda
     [()
@@ -258,10 +399,10 @@
         (lambda () (flvector-type)))]
     [(size)
       (gen:one-of
-        (lambda () (generic-vector-type size))
-        (lambda () (bytevector-type size))
-        (lambda () (fxvector-type size))
-        (lambda () (flvector-type size)))]))
+        (lambda () (generic-vector-type (or size (random 5))))
+        (lambda () (bytevector-type (or size (random 5))))
+        (lambda () (fxvector-type (or size (random 5))))
+        (lambda () (flvector-type (or size (random 5)))))]))
 
 (define gen:base-type
   (gen:one-of
@@ -286,3 +427,42 @@
       (unless (not (default-type-predicate t x))
         (dbg (values t x)))
       (assert (not (default-type-predicate t x))))))
+
+(do ((i 0 (fx1+ i)))
+    ((fx>= i 100))
+  (let*  ([t0 (force gen:base-type)]
+          [t1 (force (gen:type=/= t0))])
+    (assert (equal? (default-type-unifier t0 t0) t0))
+    (assert (not (default-type-unifier t0 t1)))))
+
+(do ((i 0 (fx1+ i)))
+    ((fx>= i 100))
+  (let ([t (force gen:opaque-type)])
+    (assert (equal? (default-type-unifier t t) t))))
+
+(do ((i 0 (fx1+ i)))
+    ((fx>= i 100))
+  (let ([t0 (generic-vector-type)]
+        [t1 (generic-vector-type (random 5))])
+    (assert (equal? (default-type-unifier t0 t1) t0))
+    (assert (equal? (default-type-unifier t1 t0) t0))
+    (assert (equal? (default-type-unifier t0 t0) t0))
+    (assert (equal? (default-type-unifier t1 t1) t1)))
+  (let ([t0 (bytevector-type)]
+        [t1 (bytevector-type (random 5))])
+    (assert (equal? (default-type-unifier t0 t1) t0))
+    (assert (equal? (default-type-unifier t1 t0) t0))
+    (assert (equal? (default-type-unifier t0 t0) t0))
+    (assert (equal? (default-type-unifier t1 t1) t1)))
+  (let ([t0 (fxvector-type)]
+        [t1 (fxvector-type (random 5))])
+    (assert (equal? (default-type-unifier t0 t1) t0))
+    (assert (equal? (default-type-unifier t1 t0) t0))
+    (assert (equal? (default-type-unifier t0 t0) t0))
+    (assert (equal? (default-type-unifier t1 t1) t1)))
+  (let ([t0 (flvector-type)]
+        [t1 (flvector-type (random 5))])
+    (assert (equal? (default-type-unifier t0 t1) t0))
+    (assert (equal? (default-type-unifier t1 t0) t0))
+    (assert (equal? (default-type-unifier t0 t0) t0))
+    (assert (equal? (default-type-unifier t1 t1) t1))))
