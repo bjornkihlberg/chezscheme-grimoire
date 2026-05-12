@@ -27,7 +27,7 @@
             (assert (equal? (condition-message e) "unknown type ~s"))
             (assert (equal? (condition-irritants e) (list test-type)))]
           [else (raise e)])
-  (default-type-predicate test-type 55 core:initial-state)
+  (default-type-predicate test-type 55)
   (assert #f))
 
 (define gen:symbol (apply gen:elem-of (map (~~> (gensym "sym")) (iota 50))))
@@ -42,7 +42,7 @@
 
 (define (gen:type> type)
   (cond [(eq? type pair-type) (lambda () (cons (force gen:atomic-value) (force gen:atomic-value)))]
-        [(eq? type symbol-type gen:symbol)]
+        [(eq? type symbol-type) gen:symbol]
         [(eq? type char-type) gen:char]
         [(eq? type string-type) (gen:string 5)]
         [(eq? type positive-float-type) (gen:flonum 0.001 1000.0)]

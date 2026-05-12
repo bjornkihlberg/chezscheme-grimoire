@@ -24,7 +24,7 @@
           union-type?)
 
   (import (chezscheme)
-          (unification core)
+          (only (unification core) type type?)
           (hash-map)
           (hash-set)
           (dbg))
@@ -115,7 +115,7 @@
                                       (assert (not (type? value-alternative)))
                                       (hash-set-for-each type-alternatives
                                         (lambda (type-alternative)
-                                          (assert (not (default-type-predicate type-alternative value-alternative initial-state)))))))
+                                          (assert (not (default-type-predicate type-alternative value-alternative)))))))
                                   (let loop ([type-alternatives (hash-set->list type-alternatives)])
                                     (unless (null? type-alternatives)
                                       (for-each (lambda (type-alternative)
@@ -179,8 +179,14 @@
   (define (default-type-unifier t0 t1)
     todo)
 
-  (define (default-type-predicate t x state)
-    (meta-cond [(fx= (debug-level) 3)
-                  (assert (type? t))
-                  (assert (state? state))])
-    (cond [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))
+  (define (default-type-predicate t x)
+    (meta-cond [(fx= (debug-level) 3) (assert (type? t))])
+    (cond [(eq? t pair-type) todo]
+          [(eq? t symbol-type) todo]
+          [(eq? t string-type) todo]
+          [(eq? t char-type) todo]
+          [(eq? t positive-float-type) todo]
+          [(eq? t negative-float-type) todo]
+          [(eq? t positive-integer-type) todo]
+          [(eq? t negative-integer-type) todo]
+          [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))
