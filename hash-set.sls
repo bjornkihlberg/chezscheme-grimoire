@@ -48,7 +48,7 @@
     (call/1cc
       (lambda (return)
         (let loop ([content (hash-set-content hs)])
-          (cond [(leaf? content) (when (exists pred (leaf-value content)) (return #t))]
+          (cond [(leaf? content) (cond [(exists pred (leaf-value content)) => return])]
                 [(branch? content) (vector-for-each loop (branch-items content))]))
         #f)))
 

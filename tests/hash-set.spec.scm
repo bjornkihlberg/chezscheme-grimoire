@@ -379,3 +379,6 @@
                       (equal-hash hs2)
                       (equal-hash hs3)
                       (equal-hash hs4))))))))
+
+(assert (equal? (hash-set-exists (hash-set 1 2 3 4) (lambda (x) (and (= x 2) "hello")))
+                "hello"))
