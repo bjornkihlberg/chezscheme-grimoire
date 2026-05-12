@@ -27,6 +27,7 @@
           (only (unification core) type type?)
           (hash-map)
           (hash-set)
+          (only (utilities) ~>)
           (dbg))
 
   (module  (make-opaque-type
@@ -183,11 +184,38 @@
     (cond [(equal? t0 t1) t0]
           [(and (vector-type? t0) (vector-type? t1))
             (cond [(not (equal? (vector-type-label t0) (vector-type-label t1))) #f]
-                  [(not (vector-type-size t0)) t0]
-                  [(not (vector-type-size t1)) t1]
+                  [(not (vector-type-size t0)) t1]
+                  [(not (vector-type-size t1)) t0]
                   [else #f])]
           [(and (union-type? t0) (union-type? t1))
-            todo]
+            (let ([ts (hash-set-fold (union-type-alternatives t0) (hash-set)
+                        (lambda (ts-acc t0)
+                          (hash-set-fold (union-type-alternatives t1) ts-acc
+                            (lambda (ts-acc t1)
+                              (cond [(default-type-unifier t0 t1) =>
+                                      (lambda (t) (hash-set-insert ts-acc t))]
+                                    [else ts-acc])))))]
+                  [xs (~> (hash-set)
+                          (hash-set-fold (union-type-value-alternatives t0) <>
+                            (lambda (xs-acc x)
+                              (if (hash-set-contains? (union-type-value-alternatives t1) x)
+                                  (hash-set-insert xs-acc x)
+                                  xs-acc)))
+                          (hash-set-fold (union-type-value-alternatives t0) <>
+                            (lambda (xs-acc x)
+                              (hash-set-fold (union-type-alternatives t1) xs-acc
+                                (lambda (xs-acc t)
+                                  (if (default-type-predicate t x)
+                                      (hash-set-insert xs-acc x)
+                                      xs-acc)))))
+                          (hash-set-fold (union-type-value-alternatives t1) <>
+                            (lambda (xs-acc x)
+                              (hash-set-fold (union-type-alternatives t0) xs-acc
+                                (lambda (xs-acc t)
+                                  (if (default-type-predicate t x)
+                                      (hash-set-insert xs-acc x)
+                                      xs-acc))))))])
+              (make-union-type ts xs))]
           [(union-type? t0)
             (let ([ts (hash-set-fold (union-type-alternatives t0) (hash-set)
                         (lambda (acc t0)

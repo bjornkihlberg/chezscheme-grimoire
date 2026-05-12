@@ -444,26 +444,26 @@
     ((fx>= i 100))
   (let ([t0 (generic-vector-type)]
         [t1 (generic-vector-type (random 5))])
-    (assert (equal? (default-type-unifier t0 t1) t0))
-    (assert (equal? (default-type-unifier t1 t0) t0))
+    (assert (equal? (default-type-unifier t0 t1) t1))
+    (assert (equal? (default-type-unifier t1 t0) t1))
     (assert (equal? (default-type-unifier t0 t0) t0))
     (assert (equal? (default-type-unifier t1 t1) t1)))
   (let ([t0 (bytevector-type)]
         [t1 (bytevector-type (random 5))])
-    (assert (equal? (default-type-unifier t0 t1) t0))
-    (assert (equal? (default-type-unifier t1 t0) t0))
+    (assert (equal? (default-type-unifier t0 t1) t1))
+    (assert (equal? (default-type-unifier t1 t0) t1))
     (assert (equal? (default-type-unifier t0 t0) t0))
     (assert (equal? (default-type-unifier t1 t1) t1)))
   (let ([t0 (fxvector-type)]
         [t1 (fxvector-type (random 5))])
-    (assert (equal? (default-type-unifier t0 t1) t0))
-    (assert (equal? (default-type-unifier t1 t0) t0))
+    (assert (equal? (default-type-unifier t0 t1) t1))
+    (assert (equal? (default-type-unifier t1 t0) t1))
     (assert (equal? (default-type-unifier t0 t0) t0))
     (assert (equal? (default-type-unifier t1 t1) t1)))
   (let ([t0 (flvector-type)]
         [t1 (flvector-type (random 5))])
-    (assert (equal? (default-type-unifier t0 t1) t0))
-    (assert (equal? (default-type-unifier t1 t0) t0))
+    (assert (equal? (default-type-unifier t0 t1) t1))
+    (assert (equal? (default-type-unifier t1 t0) t1))
     (assert (equal? (default-type-unifier t0 t0) t0))
     (assert (equal? (default-type-unifier t1 t1) t1))))
 
@@ -498,11 +498,12 @@
                   positive-float-type)
                 positive-float-type))
 
-(assert (not  (default-type-unifier
-                (make-union-type
-                  (hash-set string-type (generic-vector-type))
-                  (hash-set -4 -3 'a 'b 'c))
-                positive-float-type)))
+(assert (equal? (default-type-unifier
+                  (make-union-type
+                    (hash-set string-type (generic-vector-type))
+                    (hash-set -4 -3 'a 'b 'c))
+                  positive-float-type)
+                #f))
 
 (assert (equal? (default-type-unifier
                   (make-union-type
@@ -517,9 +518,50 @@
                   (make-union-type
                     (hash-set string-type (generic-vector-type))
                     (hash-set -4 'b 'c))
+                  positive-float-type)
+                #f))
+
+(assert (equal? (default-type-unifier
+                  (make-union-type
+                    (hash-set string-type (generic-vector-type))
+                    (hash-set -4 'b 'c))
+                  string-type)
+                string-type))
+
+(assert (equal? (default-type-unifier
+                  (generic-vector-type 6)
+                  (make-union-type
+                    (hash-set string-type (generic-vector-type))
+                    (hash-set -4 'b 'c)))
+                (generic-vector-type 6)))
+
+(assert (equal? (default-type-unifier
+                  (make-union-type
+                    (hash-set (generic-vector-type))
+                    (hash-set "huey" "dewey" -4 'b 'c))
+                  string-type)
+                (make-union-type
+                  (hash-set)
+                  (hash-set "huey" "dewey"))))
+
+(assert (equal? (default-type-unifier
+                  (make-union-type
+                    (hash-set string-type (generic-vector-type) negative-float-type)
+                    (hash-set #t -4 7.0 'b 'c))
+                  (make-union-type
+                    (hash-set positive-float-type string-type (generic-vector-type 6) (generic-vector-type 3))
+                    (hash-set -4 -3 'a 'c -3.14)))
+                (make-union-type
+                  (hash-set string-type (generic-vector-type 6) (generic-vector-type 3))
+                  (hash-set -4 7.0 'c -3.14))))
+
+(assert (equal? (default-type-unifier
+                  (make-union-type
+                    (hash-set (generic-vector-type))
+                    (hash-set "huey" "dewey" -4 'b 'c))
                   (make-union-type
                     (hash-set positive-float-type string-type (generic-vector-type 6))
                     (hash-set -4 -3 'a 'c)))
                 (make-union-type
-                  (hash-set string-type (generic-vector-type 6))
-                  (hash-set -4 'c))))
+                  (hash-set (generic-vector-type 6))
+                  (hash-set "huey" "dewey" -4 'c))))
