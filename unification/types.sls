@@ -95,17 +95,17 @@
 
   (module  (make-union-type
             union-type?
-            union-type-type-alternatives
+            union-type-alternatives
             union-type-value-alternatives)
 
     (define-record-type union-type
       [parent type]
-      [fields type-alternatives value-alternatives]
+      [fields alternatives value-alternatives]
       [protocol (lambda (new)
-                  (lambda  (type-alternatives value-alternatives)
+                  (lambda  (alternatives value-alternatives)
                     (meta-cond [(fx= (debug-level) 3)
-                                  (assert (hash-set? type-alternatives))
-                                  (hash-set-for-each type-alternatives
+                                  (assert (hash-set? alternatives))
+                                  (hash-set-for-each alternatives
                                     (lambda (type-alternative)
                                       (assert (type? type-alternative))
                                       (assert (not (union-type? type-alternative)))))
@@ -113,33 +113,33 @@
                                   (hash-set-for-each value-alternatives
                                     (lambda (value-alternative)
                                       (assert (not (type? value-alternative)))
-                                      (hash-set-for-each type-alternatives
+                                      (hash-set-for-each alternatives
                                         (lambda (type-alternative)
                                           (assert (not (default-type-predicate type-alternative value-alternative)))))))
-                                  (let loop ([type-alternatives (hash-set->list type-alternatives)])
-                                    (unless (null? type-alternatives)
+                                  (let loop ([alternatives (hash-set->list alternatives)])
+                                    (unless (null? alternatives)
                                       (for-each (lambda (type-alternative)
-                                                  (assert (not (default-type-unifier type-alternative (car type-alternatives)))))
-                                                (cdr type-alternatives))
-                                      (loop (cdr type-alternatives))))])
+                                                  (assert (not (default-type-unifier type-alternative (car alternatives)))))
+                                                (cdr alternatives))
+                                      (loop (cdr alternatives))))])
                     (force method-initialization)
-                    ((new) type-alternatives value-alternatives)))])
+                    ((new) alternatives value-alternatives)))])
 
     (define method-initialization
       (delay (begin (record-type-equal-procedure (record-type-descriptor union-type)
                       (lambda (a b e?) (and (e? (union-type-value-alternatives a) (union-type-value-alternatives b))
-                                            (e? (union-type-type-alternatives a) (union-type-type-alternatives b)))))
+                                            (e? (union-type-alternatives a) (union-type-alternatives b)))))
 
                     (record-type-hash-procedure (record-type-descriptor union-type)
                       (lambda (r hash) (hash (cons* (union-type-value-alternatives r)
-                                                    (union-type-type-alternatives r)))))
+                                                    (union-type-alternatives r)))))
 
                     (record-writer (record-type-descriptor union-type)
                       (lambda (r textual-output-port wr)
                         (put-string textual-output-port "#<type union")
-                        (unless (fxzero? (hash-set-size (union-type-type-alternatives r)))
+                        (unless (fxzero? (hash-set-size (union-type-alternatives r)))
                           (put-char textual-output-port #\space))
-                        (hash-set-for-each (union-type-type-alternatives r)
+                        (hash-set-for-each (union-type-alternatives r)
                           (lambda (opaque-type-alternative) (wr opaque-type-alternative textual-output-port)))
                         (unless (fxzero? (hash-set-size (union-type-value-alternatives r)))
                           (put-char textual-output-port #\space))
@@ -189,7 +189,18 @@
           [(and (union-type? t0) (union-type? t1))
             todo]
           [(union-type? t0)
-            todo]
+            (let ([ts (hash-set-fold (union-type-alternatives t0) (hash-set)
+                        (lambda (acc t0)
+                          (cond [(default-type-unifier t0 t1) => (lambda (t) (hash-set-insert acc t))]
+                                [else acc])))]
+                  [xs (hash-set-fold (union-type-value-alternatives t0) (hash-set)
+                        (lambda (acc x)
+                          (if (default-type-predicate t1 x)
+                              (hash-set-insert acc x)
+                              acc)))])
+              (cond [(and (fxzero? (hash-set-size xs)) (fx= (hash-set-size ts) 1)) (car (hash-set->list ts))]
+                    [(or (fxpositive? (hash-set-size xs)) (fx>= (hash-set-size ts) 2)) (make-union-type ts xs)]
+                    [else #f]))]
           [(union-type? t1) (default-type-unifier t1 t0)]
           [else #f]))
 
@@ -224,5 +235,7 @@
                 (and (vector? x)
                   (cond [(vector-type-size t) => (lambda (size) (= (vector-length x) size))]
                         [else #t]))])]
-          [(union-type? t) todo]
+          [(union-type? t)
+            (or (hash-set-exists (union-type-value-alternatives t) (lambda (y) (equal? x y)))
+                (hash-set-exists (union-type-alternatives t) (lambda (t) (default-type-predicate t x))))]
           [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))

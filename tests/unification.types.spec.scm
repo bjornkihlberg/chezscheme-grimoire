@@ -466,3 +466,60 @@
     (assert (equal? (default-type-unifier t1 t0) t0))
     (assert (equal? (default-type-unifier t0 t0) t0))
     (assert (equal? (default-type-unifier t1 t1) t1))))
+
+(assert (default-type-predicate
+          (make-union-type
+            (hash-set)
+            (hash-set 1 2 3 4 'a 'b 'c))
+          3))
+
+(assert (not  (default-type-predicate
+                (make-union-type
+                  (hash-set)
+                  (hash-set 1 2 3 4 'a 'b 'c))
+                5)))
+
+(assert (default-type-predicate
+          (make-union-type
+            (hash-set positive-integer-type)
+            (hash-set -4 -3 'a 'b 'c))
+          5))
+
+(assert (not  (default-type-predicate
+                (make-union-type
+                  (hash-set positive-float-type string-type (generic-vector-type))
+                  (hash-set -4 -3 'a 'b 'c))
+                5)))
+
+(assert (equal? (default-type-unifier
+                  (make-union-type
+                    (hash-set positive-float-type string-type (generic-vector-type))
+                    (hash-set -4 -3 'a 'b 'c))
+                  positive-float-type)
+                positive-float-type))
+
+(assert (not  (default-type-unifier
+                (make-union-type
+                  (hash-set string-type (generic-vector-type))
+                  (hash-set -4 -3 'a 'b 'c))
+                positive-float-type)))
+
+(assert (equal? (default-type-unifier
+                  (make-union-type
+                    (hash-set positive-float-type string-type (generic-vector-type))
+                    (hash-set -4 -3 'a 'b 'c))
+                  negative-integer-type)
+                (make-union-type
+                  (hash-set)
+                  (hash-set -4 -3))))
+
+(assert (equal? (default-type-unifier
+                  (make-union-type
+                    (hash-set string-type (generic-vector-type))
+                    (hash-set -4 'b 'c))
+                  (make-union-type
+                    (hash-set positive-float-type string-type (generic-vector-type 6))
+                    (hash-set -4 -3 'a 'c)))
+                (make-union-type
+                  (hash-set string-type (generic-vector-type 6))
+                  (hash-set -4 'c))))
