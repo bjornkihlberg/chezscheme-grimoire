@@ -32,30 +32,116 @@
 
 (define gen:symbol (apply gen:elem-of (map (~~> (gensym "sym")) (iota 50))))
 
-(define gen:atomic-value
+(define (gen:pair) (cons (force gen:base-type-value) (force gen:base-type-value)))
+
+(define gen:positive-float (gen:flonum 0.001 1000.0))
+(define gen:negative-float (gen:flonum -1000.0 -0.001))
+(define gen:positive-integer (gen:fixnum 1 1000))
+(define gen:negative-integer (gen:fixnum -1000 -1))
+
+(define gen:base-type-value
   (gen:one-of
-    (gen:elem-of '() #t #f)
+    gen:pair
+    gen:symbol
     gen:char
     (gen:string 5)
-    (gen:fixnum -1000 1000)
-    (gen:flonum -1000.0 1000.0)))
+    gen:positive-float
+    gen:negative-float
+    gen:positive-integer
+    gen:negative-integer))
 
-(define (gen:type> type)
-  (cond [(eq? type pair-type) (lambda () (cons (force gen:atomic-value) (force gen:atomic-value)))]
+(define (gen:base-type> type)
+  (cond [(eq? type pair-type) gen:pair]
         [(eq? type symbol-type) gen:symbol]
         [(eq? type char-type) gen:char]
         [(eq? type string-type) (gen:string 5)]
-        [(eq? type positive-float-type) (gen:flonum 0.001 1000.0)]
-        [(eq? type negative-float-type) (gen:flonum -1000.0 -0.001)]
-        [(eq? type positive-integer-type) (gen:fixnum 1 1000)]
-        [(eq? type negative-integer-type) (gen:fixnum -1000 -1)]
+        [(eq? type positive-float-type) gen:positive-float]
+        [(eq? type negative-float-type) gen:negative-float]
+        [(eq? type positive-integer-type) gen:positive-integer]
+        [(eq? type negative-integer-type) gen:negative-integer]
         [(vector-type? type)
           (case (vector-type-label type)
-            [vector (lambda () (list->vector (force (gen:list-of (or (vector-type-size type) (random 5)) gen:atomic-value))))]
+            [vector (lambda () (list->vector (force (gen:list-of (or (vector-type-size type) (random 5)) gen:base-type-value))))]
             [fixnum (lambda () (list->fxvector (force (gen:list-of (or (vector-type-size type) (random 5)) (gen:fixnum -1000 1000)))))]
             [flonum (lambda () (list->fxvector (force (gen:list-of (or (vector-type-size type) (random 5)) (gen:flonum -1000.0 1000.0)))))]
             [byte (lambda () (u8-list->bytevector (force (gen:list-of (or (vector-type-size type) (random 5)) (gen:fixnum 0 256)))))]
             [else (assert #f)])]
+        [else (assert #f)]))
+
+(define (gen:base-type/> type)
+  (cond [(eq? type pair-type)
+          (gen:one-of
+            gen:symbol
+            gen:char
+            (gen:string 5)
+            gen:positive-float
+            gen:negative-float
+            gen:positive-integer
+            gen:negative-integer)]
+        [(eq? type symbol-type)
+          (gen:one-of
+            gen:pair
+            gen:char
+            (gen:string 5)
+            gen:positive-float
+            gen:negative-float
+            gen:positive-integer
+            gen:negative-integer)]
+        [(eq? type char-type)
+          (gen:one-of
+            gen:pair
+            gen:symbol
+            (gen:string 5)
+            gen:positive-float
+            gen:negative-float
+            gen:positive-integer
+            gen:negative-integer)]
+        [(eq? type string-type)
+          (gen:one-of
+            gen:pair
+            gen:symbol
+            gen:char
+            gen:positive-float
+            gen:negative-float
+            gen:positive-integer
+            gen:negative-integer)]
+        [(eq? type positive-float-type)
+          (gen:one-of
+            gen:pair
+            gen:symbol
+            gen:char
+            (gen:string 5)
+            gen:negative-float
+            gen:positive-integer
+            gen:negative-integer)]
+        [(eq? type negative-float-type)
+          (gen:one-of
+            gen:pair
+            gen:symbol
+            gen:char
+            (gen:string 5)
+            gen:positive-float
+            gen:negative-integer
+            gen:negative-integer)]
+        [(eq? type positive-integer-type)
+          (gen:one-of
+            gen:pair
+            gen:symbol
+            gen:char
+            (gen:string 5)
+            gen:positive-float
+            gen:negative-float
+            gen:negative-integer)]
+        [(eq? type negative-integer-type)
+          (gen:one-of
+            gen:pair
+            gen:symbol
+            gen:char
+            (gen:string 5)
+            gen:positive-float
+            gen:negative-float
+            gen:positive-integer)]
+        [(vector-type? type) gen:base-type-value]
         [else (assert #f)]))
 
 (define gen:opaque-type
@@ -89,3 +175,9 @@
     gen:opaque-type
     (gen:vector-type)
     (lambda () (force (gen:vector-type (force (gen:fixnum 0 10)))))))
+
+(do ((i 0 (fx1+ i)))
+    ((fx>= i 100))
+  (let ([t (force gen:opaque-type)])
+    (assert (default-type-predicate t (force (gen:base-type> t))))
+    (assert (not (default-type-predicate t (force (gen:base-type/> t)))))))

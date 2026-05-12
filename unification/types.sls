@@ -181,12 +181,12 @@
 
   (define (default-type-predicate t x)
     (meta-cond [(fx= (debug-level) 3) (assert (type? t))])
-    (cond [(eq? t pair-type) todo]
-          [(eq? t symbol-type) todo]
-          [(eq? t string-type) todo]
-          [(eq? t char-type) todo]
-          [(eq? t positive-float-type) todo]
-          [(eq? t negative-float-type) todo]
-          [(eq? t positive-integer-type) todo]
-          [(eq? t negative-integer-type) todo]
+    (cond [(eq? t pair-type) (pair? x)]
+          [(eq? t symbol-type) (symbol? x)]
+          [(eq? t string-type) (string? x)]
+          [(eq? t char-type) (char? x)]
+          [(eq? t positive-float-type) (and (real? x) (inexact? x) (positive? x))]
+          [(eq? t negative-float-type) (and (real? x) (inexact? x) (negative? x))]
+          [(eq? t positive-integer-type) (and (real? x) (exact? x) (integer? x) (positive? x))]
+          [(eq? t negative-integer-type) (and (real? x) (exact? x) (integer? x) (negative? x))]
           [else (assertion-violationf 'default-type-predicate "unknown type ~s" t)])))
