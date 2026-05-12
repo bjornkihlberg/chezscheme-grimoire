@@ -7,6 +7,51 @@
         (only (utilities) ~> ~~>)
         (dbg))
 
+(assert (string=? (format "~s" pair-type)
+                  "#<opaque-type pair>"))
+
+(assert (string=? (format "~s" symbol-type)
+                  "#<opaque-type symbol>"))
+
+(assert (string=? (format "~s" char-type)
+                  "#<opaque-type char>"))
+
+(assert (string=? (format "~s" positive-float-type)
+                  "#<opaque-type positive-float>"))
+
+(assert (string=? (format "~s" negative-float-type)
+                  "#<opaque-type negative-float>"))
+
+(assert (string=? (format "~s" positive-integer-type)
+                  "#<opaque-type positive-integer>"))
+
+(assert (string=? (format "~s" negative-integer-type)
+                  "#<opaque-type negative-integer>"))
+
+(assert (string=? (format "~s" (generic-vector-type))
+                  "#<type vector>"))
+
+(assert (string=? (format "~s" (generic-vector-type 77))
+                  "#<type vector 77>"))
+
+(assert (string=? (format "~s" (bytevector-type))
+                  "#<type bytevector>"))
+
+(assert (string=? (format "~s" (bytevector-type 99))
+                  "#<type bytevector 99>"))
+
+(assert (string=? (format "~s" (fxvector-type))
+                  "#<type fxvector>"))
+
+(assert (string=? (format "~s" (fxvector-type 13))
+                  "#<type fxvector 13>"))
+
+(assert (string=? (format "~s" (flvector-type))
+                  "#<type flvector>"))
+
+(assert (string=? (format "~s" (flvector-type 0))
+                  "#<type flvector 0>"))
+
 (random-seed 1234567)
 
 (define (gen:program instructions)
