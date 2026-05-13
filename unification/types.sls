@@ -132,8 +132,7 @@
                                             (e? (union-type-alternatives a) (union-type-alternatives b)))))
 
                     (record-type-hash-procedure (record-type-descriptor union-type)
-                      (lambda (r hash) (hash (cons* (union-type-value-alternatives r)
-                                                    (union-type-alternatives r)))))
+                      (lambda (r hash) (hash (cons (union-type-value-alternatives r) (union-type-alternatives r)))))
 
                     (record-writer (record-type-descriptor union-type)
                       (lambda (r textual-output-port wr)
