@@ -565,3 +565,9 @@
                 (make-union-type
                   (hash-set (generic-vector-type 6))
                   (hash-set "huey" "dewey" -4 'c))))
+
+(assert (string=? (format "~s"
+                    (make-union-type
+                      (hash-set positive-float-type string-type (generic-vector-type 6) (generic-vector-type 3))
+                      (hash-set -4 -3 'a 'c -3.14)))
+                  "#<type union #<opaque-type string> #<opaque-type positive-float> #<type vector 6> #<type vector 3> a -3 c -4 -3.14>"))
