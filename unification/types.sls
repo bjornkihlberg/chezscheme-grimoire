@@ -5,6 +5,7 @@
           default-type-predicate
           opaque-type?
           opaque-type-label
+          union-of
           pair-type
           symbol-type
           char-type
@@ -94,6 +95,11 @@
                           (wr (vector-type-size r) textual-output-port))
                         (put-char textual-output-port #\>)))))))
 
+  (define (generic-vector-type? x) (and (vector-type? x) (eq? (vector-type-label x) 'generic)))
+  (define (fixnum-vector-type? x) (and (vector-type? x) (eq? (vector-type-label x) 'fixnum)))
+  (define (flonum-vector-type? x) (and (vector-type? x) (eq? (vector-type-label x) 'flonum)))
+  (define (byte-vector-type? x) (and (vector-type? x) (eq? (vector-type-label x) 'byte)))
+
   (module  (make-union-type
             union-type?
             union-type-alternatives
@@ -146,6 +152,53 @@
                             (put-char textual-output-port #\space)
                             (wr value-alternative textual-output-port)))
                         (put-char textual-output-port #\>)))))))
+
+  (define (union-of item . items)
+    (let*-values ([(types items) (partition type? (cons item items))]
+                  [(types items)
+                    (~> (fold-left
+                          (lambda (types/items type)
+                            (meta-cond [(fx= (debug-level) 3) (assert (type? type))])
+                            (let ([types (car types/items)]
+                                  [items (cdr types/items)])
+                              (if (union-type? type)
+                                  (cons (hash-set-union types (union-type-alternatives type))
+                                        (hash-set-union items (union-type-value-alternatives type)))
+                                  (cons (hash-set-insert types type) items))))
+                          (cons (hash-set) (apply hash-set items))
+                          types)
+                        (values (hash-set->list (car <>)) (cdr <>)))]
+                  [(opaque-types types) (partition opaque-type? types)]
+                  [(vector-types types) (partition vector-type? types)]
+                  [(generic-vector-types vector-types) (partition generic-vector-type? vector-types)]
+                  [(fixnum-vector-types vector-types) (partition fixnum-vector-type? vector-types)]
+                  [(flonum-vector-types vector-types) (partition flonum-vector-type? vector-types)]
+                  [(byte-vector-types vector-types) (partition byte-vector-type? vector-types)])
+      (meta-cond [(fx= (debug-level) 3)
+                    (assert (null? types))
+                    (assert (null? vector-types))])
+      (let ([ts (~> (apply hash-set opaque-types)
+                    (if (exists (lambda (t) (not (vector-type-size t))) generic-vector-types)
+                        (hash-set-insert <> (generic-vector-type))
+                        (apply hash-set-insert <> generic-vector-types))
+                    (if (exists (lambda (t) (not (vector-type-size t))) fixnum-vector-types)
+                        (hash-set-insert <> (fxvector-type))
+                        (apply hash-set-insert <> fixnum-vector-types))
+                    (if (exists (lambda (t) (not (vector-type-size t))) flonum-vector-types)
+                        (hash-set-insert <> (flvector-type))
+                        (apply hash-set-insert <> flonum-vector-types))
+                    (if (exists (lambda (t) (not (vector-type-size t))) byte-vector-types)
+                        (hash-set-insert <> (bytevector-type))
+                        (apply hash-set-insert <> byte-vector-types)))])
+        (let ([xs (hash-set-fold items (hash-set)
+                    (lambda (acc x)
+                      (if (hash-set-exists ts (lambda (t) (default-type-predicate t x)))
+                          acc
+                          (hash-set-insert acc x))))])
+          (meta-cond [(fx= (debug-level) 3) (assert (fxpositive? (fx+ (hash-set-size ts) (hash-set-size xs))))])
+          (if (and (fxzero? (hash-set-size xs)) (fx= (hash-set-size ts) 1))
+              (car (hash-set->list ts))
+              (make-union-type ts xs))))))
 
   (define pair-type (make-opaque-type 'pair))
   (define symbol-type (make-opaque-type 'symbol))

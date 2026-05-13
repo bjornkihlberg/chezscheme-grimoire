@@ -598,3 +598,46 @@
                   (make-union-type
                     (hash-set positive-float-type string-type (generic-vector-type 6) (generic-vector-type 3))
                     (hash-set -4 -3 'a 'c))))))
+
+(assert (equal? (union-of 4 positive-integer-type)
+                positive-integer-type))
+
+(assert (equal? (union-of -4 7 "hello" #\a #\b #\c positive-integer-type char-type)
+                (make-union-type
+                  (hash-set positive-integer-type char-type)
+                  (hash-set -4 "hello"))))
+
+(assert (equal? (union-of "hello" positive-integer-type 4 (generic-vector-type 6) (generic-vector-type 3) (generic-vector-type) (generic-vector-type 7))
+                (make-union-type
+                  (hash-set positive-integer-type (generic-vector-type))
+                  (hash-set "hello"))))
+
+(assert (equal? (union-of (union-of "hello" positive-integer-type 4 (generic-vector-type 6)) (fxvector-type 6) (generic-vector-type 6) (generic-vector-type 3) (generic-vector-type) (generic-vector-type 7))
+                (make-union-type
+                  (hash-set positive-integer-type (generic-vector-type) (fxvector-type 6))
+                  (hash-set "hello"))))
+
+(assert (equal? (union-of
+                  (make-union-type
+                    (hash-set (flvector-type 6) (flvector-type 3) (bytevector-type 2) (bytevector-type 2) (bytevector-type 3))
+                    (hash-set 3 4 5))
+                  (make-union-type
+                    (hash-set (flvector-type) (bytevector-type 2))
+                    (hash-set 2 3 4)))
+                (make-union-type
+                    (hash-set (flvector-type) (bytevector-type 2) (bytevector-type 3))
+                    (hash-set 2 3 4 5))))
+
+(assert (equal? (union-of
+                  (make-union-type
+                    (hash-set (fxvector-type 6) (fxvector-type 3) (bytevector-type 2) (bytevector-type 2) (bytevector-type 3))
+                    (hash-set 3 4 5))
+                  (make-union-type
+                    (hash-set (fxvector-type) (bytevector-type 2))
+                    (hash-set 2 3 4))
+                  (make-union-type
+                    (hash-set (bytevector-type) positive-integer-type)
+                    (hash-set)))
+                (make-union-type
+                    (hash-set (fxvector-type) (bytevector-type) positive-integer-type)
+                    (hash-set))))
