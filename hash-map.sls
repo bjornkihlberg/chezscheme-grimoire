@@ -58,8 +58,9 @@
     (let loop ([content (hash-map-content hm)] [acc acc])
         (cond [(leaf? content) (fold-left (lambda (acc key/value) (f acc (car key/value) (cdr key/value))) acc (leaf-alist-key/value content))]
               [(branch? content)
-                (do ([i 0 (fx1+ i)] [acc acc (cond [(vector-ref (branch-items content) i) => (lambda (content) (loop content acc))] [else acc])])
-                    ((fx>= i branch-factor) acc))])))
+                (do ([i 0 (fx1+ i)] [acc acc (loop (vector-ref (branch-items content) i) acc)])
+                    ((fx>= i branch-factor) acc))]
+              [else acc])))
 
   (define (hash? x) (and (number? x) (exact? x) (positive? x)))
 
