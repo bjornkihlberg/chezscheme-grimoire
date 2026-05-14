@@ -1,5 +1,10 @@
 #!chezscheme
 
+; TODO allow type parameterization of generic vector type
+;      - generic parameterized nominal type?
+; TODO allow type parameterization of pair type
+;      - generic parameterized mu type?
+
 (library (unification types)
   (export default-type-unifier
           default-type-predicate
@@ -21,6 +26,8 @@
           bytevector-type
           fxvector-type
           flvector-type
+          make-hash-set-type
+          hash-set-type?
           make-union-type
           union-type?)
 
@@ -100,6 +107,43 @@
   (define (flonum-vector-type? x) (and (vector-type? x) (eq? (vector-type-label x) 'flonum)))
   (define (byte-vector-type? x) (and (vector-type? x) (eq? (vector-type-label x) 'byte)))
 
+  (module  (make-hash-set-type
+            hash-set-type?
+            hash-set-type-known-items)
+
+    (define-record-type hash-set-type
+      [parent type]
+      [fields known-items]
+      [protocol (lambda (new)
+                  (lambda (known-items)
+                    (meta-cond [(fx= (debug-level) 3)
+                                  (assert (hash-map? known-items))
+                                  (hash-map-for-each known-items
+                                    (lambda (known-item is-present)
+                                      (assert (not (type? known-item)))
+                                      (assert (boolean? is-present))))])
+                    (force method-initialization)
+                    ((new) known-items)))])
+
+    (define method-initialization
+      (delay (begin (record-type-equal-procedure (record-type-descriptor hash-set-type)
+                      (lambda (a b e?) (e? (hash-set-type-known-items a) (hash-set-type-known-items b))))
+
+                    (record-type-hash-procedure (record-type-descriptor hash-set-type)
+                      (lambda (r hash) (hash (hash-set-type-known-items r))))
+
+                    (record-writer (record-type-descriptor hash-set-type)
+                      (lambda (r textual-output-port wr)
+                        (put-string textual-output-port "#<type hash-set")
+                        (hash-map-for-each (hash-set-type-known-items r)
+                          (lambda (known-item is-present)
+                            (put-string textual-output-port " [")
+                            (wr known-item textual-output-port)
+                            (put-char textual-output-port #\space)
+                            (wr is-present textual-output-port)
+                            (put-char textual-output-port #\])))
+                        (put-char textual-output-port #\>)))))))
+
   (module  (make-union-type
             union-type?
             union-type-alternatives
@@ -169,6 +213,7 @@
                           types)
                         (values (hash-set->list (car <>)) (cdr <>)))]
                   [(opaque-types types) (partition opaque-type? types)]
+                  [(hash-set-types types) (partition hash-set-type? types)]
                   [(vector-types types) (partition vector-type? types)]
                   [(generic-vector-types vector-types) (partition generic-vector-type? vector-types)]
                   [(fixnum-vector-types vector-types) (partition fixnum-vector-type? vector-types)]
@@ -178,6 +223,25 @@
                     (assert (null? types))
                     (assert (null? vector-types))])
       (let ([ts (~> (apply hash-set opaque-types)
+                    (if (null? hash-set-types)
+                        <>
+                        (hash-set-insert <>
+                          (make-hash-set-type
+                            (fold-left
+                              (lambda (acc t)
+                                (meta-cond [(fx= (debug-level) 3)
+                                              (assert (hash-map? acc))
+                                              (assert (hash-set-type? t))])
+                                (hash-map-fold acc (hash-map)
+                                  (lambda (acc k v)
+                                    (cond [(hash-map-lookup (hash-set-type-known-items t) k) =>
+                                            (lambda (k/v)
+                                              (if (boolean=? (cdr k/v) v)
+                                                  (hash-map-insert acc k/v)
+                                                  acc))]
+                                          [else acc]))))
+                              (hash-set-type-known-items (car hash-set-types))
+                              (cdr hash-set-types)))))
                     (if (exists (lambda (t) (not (vector-type-size t))) generic-vector-types)
                         (hash-set-insert <> (generic-vector-type))
                         (apply hash-set-insert <> generic-vector-types))
@@ -239,6 +303,19 @@
                   [(not (vector-type-size t0)) t1]
                   [(not (vector-type-size t1)) t0]
                   [else #f])]
+          [(and (hash-set-type? t0) (hash-set-type? t1))
+            (let-values ([(t0 t1) (if (fx<= (hash-map-size (hash-set-type-known-items t0))
+                                            (hash-map-size (hash-set-type-known-items t1)))
+                                      (values t0 t1)
+                                      (values t1 t0))])
+              (and
+                (hash-map-for-all (hash-set-type-known-items t0)
+                  (lambda (k v)
+                    (cond [(hash-map-lookup (hash-set-type-known-items t1) k) => (lambda (k/v) (boolean=? (cdr k/v) v))]
+                          [else #t])))
+                (make-hash-set-type
+                  (hash-map-fold (hash-set-type-known-items t0) (hash-set-type-known-items t1)
+                    (lambda (acc k v) (hash-map-insert acc (cons k v)))))))]
           [(and (union-type? t0) (union-type? t1))
             (let ([ts (hash-set-fold (union-type-alternatives t0) (hash-set)
                         (lambda (ts-acc t0)
@@ -315,6 +392,10 @@
                 (and (vector? x)
                   (cond [(vector-type-size t) => (lambda (size) (= (vector-length x) size))]
                         [else #t]))])]
+          [(hash-set-type? t)
+            (and (hash-set? x)
+              (hash-map-for-all (hash-set-type-known-items t)
+                (lambda (k v) (boolean=? (hash-set-contains? x k) v))))]
           [(union-type? t)
             (or (hash-set-exists (union-type-value-alternatives t) (lambda (y) (equal? x y)))
                 (hash-set-exists (union-type-alternatives t) (lambda (t) (default-type-predicate t x))))]

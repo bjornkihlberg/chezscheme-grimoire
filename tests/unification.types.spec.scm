@@ -3,6 +3,7 @@
 (import (chezscheme)
         (unification types)
         (hash-set)
+        (hash-map)
         (prefix (unification core) core:)
         (tests generator)
         (only (utilities) ~> ~~>)
@@ -52,6 +53,9 @@
 
 (assert (string=? (format "~s" (flvector-type 0))
                   "#<type flvector 0>"))
+
+(assert (string=? (format "~s" (make-hash-set-type (hash-map '["huey" . #t]  '["dewey" . #t]  '[louie . #f])))
+                  "#<type hash-set [louie #f] [\"huey\" #t] [\"dewey\" #t]>"))
 
 (random-seed 1234567)
 
@@ -625,8 +629,8 @@
                     (hash-set (flvector-type) (bytevector-type 2))
                     (hash-set 2 3 4)))
                 (make-union-type
-                    (hash-set (flvector-type) (bytevector-type 2) (bytevector-type 3))
-                    (hash-set 2 3 4 5))))
+                  (hash-set (flvector-type) (bytevector-type 2) (bytevector-type 3))
+                  (hash-set 2 3 4 5))))
 
 (assert (equal? (union-of
                   (make-union-type
@@ -639,5 +643,74 @@
                     (hash-set (bytevector-type) positive-integer-type)
                     (hash-set)))
                 (make-union-type
-                    (hash-set (fxvector-type) (bytevector-type) positive-integer-type)
-                    (hash-set))))
+                  (hash-set (fxvector-type) (bytevector-type) positive-integer-type)
+                  (hash-set))))
+
+(assert (equal? (default-type-predicate
+                  (make-hash-set-type (hash-map '[a . #t] '[b . #f] '[c . #t] '[d . #t]))
+                  (hash-set 'a 'c 'd 'e))
+                #t))
+
+(assert (equal? (default-type-predicate
+                  (make-hash-set-type (hash-map '[a . #t] '[b . #f] '[c . #t] '[d . #t]))
+                  (hash-set 'c 'd 'e))
+                #f))
+
+(assert (equal? (default-type-predicate
+                  (make-hash-set-type (hash-map '[a . #t] '[b . #f] '[c . #t] '[d . #t]))
+                  (hash-set 'a 'b 'c 'd 'e))
+                #f))
+
+(assert (equal? (default-type-unifier
+                  (make-hash-set-type (hash-map '[a . #t] '[b . #f] '[c . #t] '[d . #t]))
+                  (make-hash-set-type (hash-map '[c . #t] '[e . #f])))
+                (make-hash-set-type (hash-map '[a . #t] '[b . #f] '[c . #t] '[d . #t] '[e . #f]))))
+
+(assert (equal? (default-type-unifier
+                  (make-hash-set-type (hash-map '[c . #t] '[e . #f]))
+                  (make-hash-set-type (hash-map '[a . #t] '[b . #f] '[c . #t] '[d . #t])))
+                (make-hash-set-type (hash-map '[a . #t] '[b . #f] '[c . #t] '[d . #t] '[e . #f]))))
+
+(assert (equal? (default-type-unifier
+                  (make-hash-set-type (hash-map '[a . #t] '[b . #f] '[c . #t] '[d . #t]))
+                  (make-hash-set-type (hash-map '[c . #f] '[e . #f])))
+                #f))
+
+(assert (equal? (default-type-unifier
+                  (make-hash-set-type (hash-map '[c . #f] '[e . #f]))
+                  (make-hash-set-type (hash-map '[a . #t] '[b . #f] '[c . #t] '[d . #t])))
+                #f))
+
+(assert (equal? (union-of (make-hash-set-type (hash-map '[a . #t] '[b . #f] '[c . #t] '[d . #t]))
+                          (make-hash-set-type (hash-map '[a . #t] '[c . #t] '[d . #f] '[e . #f])))
+                (make-hash-set-type (hash-map '[a . #t] '[c . #t]))))
+
+(assert (equal? (union-of (make-hash-set-type (hash-map '[a . #t] '[b . #f] '[c . #t] '[d . #t]))
+                          (make-hash-set-type (hash-map '[a . #t] '[c . #t] '[d . #f] '[e . #f]))
+                          (make-hash-set-type (hash-map '[a . #t] '[d . #t] '[f . #t])))
+                (make-hash-set-type (hash-map '[a . #t]))))
+
+(assert (equal? (union-of (make-hash-set-type (hash-map '[a . #t] '[b . #f] '[c . #t] '[d . #t]))
+                          (hash-set 'a 'b 'c 'd 'e))
+                (make-union-type
+                  (hash-set (make-hash-set-type (hash-map '[a . #t] '[b . #f] '[c . #t] '[d . #t])))
+                  (hash-set (hash-set 'a 'b 'c 'd 'e)))))
+
+(assert (equal? (union-of (make-hash-set-type (hash-map '[a . #t]))
+                          (hash-set 'a 'b 'c 'd 'e))
+                (make-hash-set-type (hash-map '[a . #t]))))
+
+(assert (equal? (union-of (make-hash-set-type (hash-map '[a . #t] '[f . #t]))
+                          (hash-set 'a 'b 'c 'd 'e))
+                (make-union-type
+                  (hash-set (make-hash-set-type (hash-map '[a . #t] '[f . #t])))
+                  (hash-set (hash-set 'a 'b 'c 'd 'e)))))
+
+(assert (equal? (union-of (make-hash-set-type (hash-map '[a . #t] '[f . #f]))
+                          (hash-set 'a 'b 'c 'd 'e))
+                (make-hash-set-type (hash-map '[a . #t] '[f . #f]))))
+
+(assert (equal? (union-of (make-hash-set-type (hash-map '[a . #t] '[b . #f] '[c . #t] '[d . #t]))
+                          (hash-set 'a 'b 'c 'd 'e)
+                          (make-hash-set-type (hash-map '[a . #t] '[b . #t] '[c . #t] '[d . #t])))
+                (make-hash-set-type (hash-map '[a . #t] '[c . #t] '[d . #t]))))
