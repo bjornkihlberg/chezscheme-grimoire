@@ -92,6 +92,66 @@
   (hash-map-for-each (hash-map) (lambda (a b c) (assert #f)))
   (assert #f))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-for-all))
+            (assert (equal? (condition-message e) "expected (hash-map? hm) but got ~s"))
+            (assert (equal? (condition-irritants e) '("louie")))]
+          [else (raise e)])
+  (hash-map-for-all "louie" 5)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-for-all))
+            (assert (equal? (condition-message e) "expected (procedure? f) but got ~s"))
+            (assert (equal? (condition-irritants e) '(5)))]
+          [else (raise e)])
+  (hash-map-for-all (hash-map) 5)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-for-all))
+            (assert (equal? (condition-message e) "expected (logbit? 2 (procedure-arity-mask f))"))]
+          [else (raise e)])
+  (hash-map-for-all (hash-map) (lambda (a b c) (assert #f)))
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-exists))
+            (assert (equal? (condition-message e) "expected (hash-map? hm) but got ~s"))
+            (assert (equal? (condition-irritants e) '("louie")))]
+          [else (raise e)])
+  (hash-map-exists "louie" 5)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-exists))
+            (assert (equal? (condition-message e) "expected (procedure? f) but got ~s"))
+            (assert (equal? (condition-irritants e) '(5)))]
+          [else (raise e)])
+  (hash-map-exists (hash-map) 5)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-exists))
+            (assert (equal? (condition-message e) "expected (logbit? 2 (procedure-arity-mask f))"))]
+          [else (raise e)])
+  (hash-map-exists (hash-map) (lambda (a b c) (assert #f)))
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-fold))
+            (assert (equal? (condition-message e) "expected (hash-map? hm) but got ~s"))
+            (assert (equal? (condition-irritants e) '("louie")))]
+          [else (raise e)])
+  (hash-map-fold "louie" 5 4)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-fold))
+            (assert (equal? (condition-message e) "expected (procedure? f) but got ~s"))
+            (assert (equal? (condition-irritants e) '(5)))]
+          [else (raise e)])
+  (hash-map-fold (hash-map) 7 5)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-fold))
+            (assert (equal? (condition-message e) "expected (logbit? 3 (procedure-arity-mask f))"))]
+          [else (raise e)])
+  (hash-map-fold (hash-map) "yo" (lambda (a b) (assert #f)))
+  (assert #f))
+
 (define (gen:value)
   ((gen:one-of
       gen:char
@@ -274,3 +334,43 @@
                       (equal-hash hm2)
                       (equal-hash hm3)
                       (equal-hash hm4))))))))
+
+(assert (equal? (hash-map-for-all (hash-map (cons 'a 1) (cons 'b 2) (cons 'c 3))
+                  (lambda (k v) (symbol? k)))
+                #t))
+
+(assert (equal? (hash-map-for-all (hash-map (cons 'a 1) (cons 'b 2) (cons 'c 3))
+                  (lambda (k v) (not (eq? k 'b))))
+                #f))
+
+(assert (equal? (hash-map-for-all (hash-map (cons 'a 1) (cons 'b 2) (cons 'c 3))
+                  (lambda (k v) (number? v)))
+                #t))
+
+(assert (equal? (hash-map-for-all (hash-map (cons 'a 1) (cons 'b 2) (cons 'c 3))
+                  (lambda (k v) (odd? v)))
+                #f))
+
+(assert (equal? (hash-map-exists (hash-map (cons 'a 1) (cons 'b 2) (cons 'c 3))
+                  (lambda (k v) (and (eq? k 'b) v)))
+                2))
+
+(assert (equal? (hash-map-exists (hash-map (cons 'a 1) (cons 'b 2) (cons 'c 3))
+                  (lambda (k v) (string? k)))
+                #f))
+
+(assert (equal? (hash-map-exists (hash-map (cons 'a 1) (cons 'b "hello") (cons 'c 3))
+                  (lambda (k v) (and (string? v) "greetings")))
+                "greetings"))
+
+(assert (equal? (hash-map-exists (hash-map (cons 'a 1) (cons 'b 2) (cons 'c 3))
+                  (lambda (k v) (and (even? v) k)))
+                'b))
+
+(assert (equal? (hash-map-fold (hash-map (cons 'a 1) (cons 'b 2) (cons 'c 3)) -100
+                  (lambda (acc #:k v) (+ acc v)))
+                -94))
+
+(assert (equal? (hash-map-fold (hash-map (cons 'a 1) (cons 'b 2) (cons "c" 3)) -100
+                  (lambda (acc k v) (if (symbol? k) (+ acc v) acc)))
+                -97))

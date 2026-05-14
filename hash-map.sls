@@ -4,6 +4,9 @@
   (export (rename [make-hash-map hash-map])
           hash-map->alist
           hash-map-for-each
+          hash-map-for-all
+          hash-map-exists
+          hash-map-fold
           hash-map?
           hash-map-size
           hash-map-insert
@@ -22,6 +25,41 @@
     (let loop ([content (hash-map-content hm)])
       (cond [(leaf? content) (for-each (lambda (key/value) (f (car key/value) (cdr key/value))) (leaf-alist-key/value content))]
             [(branch? content) (vector-for-each loop (branch-items content))])))
+
+  (define (hash-map-for-all hm f)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (hash-map? hm) (assertion-violationf 'hash-map-for-all "expected (hash-map? hm) but got ~s" hm))
+                  (unless (procedure? f) (assertion-violationf 'hash-map-for-all "expected (procedure? f) but got ~s" f))
+                  (unless (logbit? 2 (procedure-arity-mask f)) (assertion-violation 'hash-map-for-all "expected (logbit? 2 (procedure-arity-mask f))"))])
+    (call/1cc
+      (lambda (return)
+        (let loop ([content (hash-map-content hm)])
+          (cond [(leaf? content) (unless (for-all (lambda (key/value) (f (car key/value) (cdr key/value))) (leaf-alist-key/value content)) (return #f))]
+                [(branch? content) (vector-for-each loop (branch-items content))]))
+        #t)))
+
+  (define (hash-map-exists hm f)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (hash-map? hm) (assertion-violationf 'hash-map-exists "expected (hash-map? hm) but got ~s" hm))
+                  (unless (procedure? f) (assertion-violationf 'hash-map-exists "expected (procedure? f) but got ~s" f))
+                  (unless (logbit? 2 (procedure-arity-mask f)) (assertion-violation 'hash-map-exists "expected (logbit? 2 (procedure-arity-mask f))"))])
+    (call/1cc
+      (lambda (return)
+        (let loop ([content (hash-map-content hm)])
+          (cond [(leaf? content) (cond [(exists (lambda (key/value) (f (car key/value) (cdr key/value))) (leaf-alist-key/value content)) => return])]
+                [(branch? content) (vector-for-each loop (branch-items content))]))
+        #f)))
+
+  (define (hash-map-fold hm acc f)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (hash-map? hm) (assertion-violationf 'hash-map-fold "expected (hash-map? hm) but got ~s" hm))
+                  (unless (procedure? f) (assertion-violationf 'hash-map-fold "expected (procedure? f) but got ~s" f))
+                  (unless (logbit? 3 (procedure-arity-mask f)) (assertion-violation 'hash-map-fold "expected (logbit? 3 (procedure-arity-mask f))"))])
+    (let loop ([content (hash-map-content hm)] [acc acc])
+        (cond [(leaf? content) (fold-left (lambda (acc key/value) (f acc (car key/value) (cdr key/value))) acc (leaf-alist-key/value content))]
+              [(branch? content)
+                (do ([i 0 (fx1+ i)] [acc acc (cond [(vector-ref (branch-items content) i) => (lambda (content) (loop content acc))] [else acc])])
+                    ((fx>= i branch-factor) acc))])))
 
   (define (hash? x) (and (number? x) (exact? x) (positive? x)))
 
