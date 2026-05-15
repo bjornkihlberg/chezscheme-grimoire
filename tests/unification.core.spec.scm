@@ -2,6 +2,7 @@
 
 (import (chezscheme)
         (unification core)
+        (hash-map)
         (tests generator)
         (ad-hoc)
         (only (utilities) ~> ~~>)
@@ -100,6 +101,34 @@
             (assert (equal? (condition-message e) "expected (logbit? 3 (procedure-arity-mask type-predicate))"))]
           [else (raise e)])
   (type-predicate char?)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'state-environment-set))
+            (assert (equal? (condition-message e) "expected (symbol? ns) but got ~s"))
+            (assert (equal? (condition-irritants e) '("key")))]
+          [else (raise e)])
+  (state-environment-set "key" "value" "state")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'state-environment-set))
+            (assert (equal? (condition-message e) "expected (state? state) but got ~s"))
+            (assert (equal? (condition-irritants e) '("state")))]
+          [else (raise e)])
+  (state-environment-set 'key "value" "state")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'state-environment-remove))
+            (assert (equal? (condition-message e) "expected (symbol? ns) but got ~s"))
+            (assert (equal? (condition-irritants e) '("key")))]
+          [else (raise e)])
+  (state-environment-remove "key" "state")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'state-environment-remove))
+            (assert (equal? (condition-message e) "expected (state? state) but got ~s"))
+            (assert (equal? (condition-irritants e) '("state")))]
+          [else (raise e)])
+  (state-environment-remove 'key "state")
   (assert #f))
 
 (assert (equal? (make-var 'a) (make-var 'a)))
@@ -1036,3 +1065,9 @@
                         (lambda (state) (if v2 (unify w v2 state) state))
                         (lambda (state) (unify y v1 state)))))])
         (assert (not (program initial-state)))))))
+
+(let ([state (state-environment-set 'my-env "huey" initial-state)])
+  (assert (equal? (state-environment state)
+                  (hash-map '[my-env . "huey"])))
+  (assert (equal? (state-environment-remove 'my-env state)
+                  initial-state)))

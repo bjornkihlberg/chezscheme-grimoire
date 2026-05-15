@@ -11,6 +11,9 @@
           initial-state
           state
           state?
+          state-environment
+          state-environment-set
+          state-environment-remove
           walk
           type-of
           unify
@@ -60,15 +63,16 @@
             state?
             state-substitutions
             state-implications
-            state-type-constraints)
+            state-type-constraints
+            state-environment)
 
     (define-record-type state
-      [fields substitutions implications type-constraints]
+      [fields substitutions implications type-constraints environment]
       [protocol (lambda (new)
                   (rec make
                     (case-lambda
-                      [() (make (hash-map) (hash-set) (hash-map))]
-                      [(substitutions implications type-constraints)
+                      [() (make (hash-map) (hash-set) (hash-map) (hash-map))]
+                      [(substitutions implications type-constraints environment)
                         (force method-initialization)
                         (meta-cond [(fx= (debug-level) 3)
                                       (assert (hash-map? substitutions))
@@ -96,16 +100,59 @@
                                         (lambda (var type-constraint)
                                           (assert (var? var))
                                           (assert (type? type-constraint))
-                                          (assert (not (hash-map-lookup substitutions var)))))])
-                        (new substitutions implications type-constraints)])))])
+                                          (assert (not (hash-map-lookup substitutions var)))))
+                                      (assert (hash-map? environment))
+                                      (hash-map-for-each environment
+                                        (lambda (ns #:data)
+                                          (assert (symbol? ns))))])
+                        (new substitutions implications type-constraints environment)])))])
 
     (define method-initialization
       (delay (begin (record-type-equal-procedure (record-type-descriptor state)
                       (lambda (a b e?) (and (e? (state-substitutions a) (state-substitutions b))
                                             (e? (state-implications a) (state-implications b))
-                                            (e? (state-type-constraints a) (state-type-constraints b)))))))))
+                                            (e? (state-type-constraints a) (state-type-constraints b))
+                                            (e? (state-environment a) (state-environment b)))))))))
 
   (define initial-state (make-state))
+
+  (define (state-environment-set ns data state)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (symbol? ns)
+                    (assertion-violationf
+                      'state-environment-set
+                      "expected (symbol? ns) but got ~s"
+                      ns))
+                  (unless (state? state)
+                    (assertion-violationf
+                      'state-environment-set
+                      "expected (state? state) but got ~s"
+                      state))])
+    (make-state (state-substitutions state)
+                (state-implications state)
+                (state-type-constraints state)
+                (hash-map-insert
+                  (state-environment state)
+                  (cons ns data))))
+
+  (define (state-environment-remove ns state)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (symbol? ns)
+                    (assertion-violationf
+                      'state-environment-remove
+                      "expected (symbol? ns) but got ~s"
+                      ns))
+                  (unless (state? state)
+                    (assertion-violationf
+                      'state-environment-remove
+                      "expected (state? state) but got ~s"
+                      state))])
+    (make-state (state-substitutions state)
+                (state-implications state)
+                (state-type-constraints state)
+                (hash-map-delete
+                  (state-environment state)
+                  ns)))
 
   (define (state-variable-diff s0 s1)
     (meta-cond [(fx= (debug-level) 3)
@@ -206,8 +253,12 @@
                         [else (let ([vars (state-variable-diff state new-state)])
                                 (make-state (state-substitutions state)
                                             (hash-set-insert (state-implications state) (vector-set/copy implication 0 vars))
-                                            (state-type-constraints state)))]))))
-            (make-state (state-substitutions state) untriggered-implications (state-type-constraints state))
+                                            (state-type-constraints state)
+                                            (state-environment state)))]))))
+            (make-state (state-substitutions state)
+                        untriggered-implications
+                        (state-type-constraints state)
+                        (state-environment state))
             triggered-implications)))))
 
   (define (extend-substitutions variable binding state)
@@ -246,7 +297,8 @@
                                               (hash-set-insert acc binding)
                                               (hash-set-insert acc var)))))
                                     implication))))
-                          type-constraints))))
+                          type-constraints
+                          (state-environment state)))))
         (let ([type-constraints
                 (cond [(hash-map-lookup (state-type-constraints state) variable) =>
                         (lambda (variable/type)
@@ -258,7 +310,8 @@
             (trigger-implications variable
               (make-state (hash-map-insert (state-substitutions state) (cons variable binding))
                           (state-implications state)
-                          type-constraints))))))
+                          type-constraints
+                          (state-environment state)))))))
 
   (define-generic-procedure (walk e state)
     (meta-cond [(zero? (optimize-level))
@@ -296,11 +349,13 @@
                               [(equal? new-type (cdr x/type)) state]
                               [else (make-state (state-substitutions state)
                                                 (state-implications state)
-                                                (hash-map-insert (state-type-constraints state) (cons x new-type)))])))]
+                                                (hash-map-insert (state-type-constraints state) (cons x new-type))
+                                                (state-environment state))])))]
                   [else (trigger-implications x
                           (make-state (state-substitutions state)
                                       (state-implications state)
-                                      (hash-map-insert (state-type-constraints state) (cons x t))))])
+                                      (hash-map-insert (state-type-constraints state) (cons x t))
+                                      (state-environment state)))])
             ((type-predicate) t x state)))))
 
   (define-generic-procedure (unify x y state)
@@ -361,4 +416,5 @@
                       (meta-cond [(fx= (debug-level) 3) (assert (fxpositive? (hash-set-size vars)))])
                       (make-state (state-substitutions state)
                                   (hash-set-insert (state-implications state) (vector vars antecedent consequent))
-                                  (state-type-constraints state)))])))))
+                                  (state-type-constraints state)
+                                  (state-environment state)))])))))
