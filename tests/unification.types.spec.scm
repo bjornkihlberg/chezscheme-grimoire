@@ -10,25 +10,25 @@
         (dbg))
 
 (assert (string=? (format "~s" pair-type)
-                  "#<opaque-type pair>"))
+                  "#<type opaque pair>"))
 
 (assert (string=? (format "~s" symbol-type)
-                  "#<opaque-type symbol>"))
+                  "#<type opaque symbol>"))
 
 (assert (string=? (format "~s" char-type)
-                  "#<opaque-type char>"))
+                  "#<type opaque char>"))
 
 (assert (string=? (format "~s" positive-float-type)
-                  "#<opaque-type positive-float>"))
+                  "#<type opaque positive-float>"))
 
 (assert (string=? (format "~s" negative-float-type)
-                  "#<opaque-type negative-float>"))
+                  "#<type opaque negative-float>"))
 
 (assert (string=? (format "~s" positive-integer-type)
-                  "#<opaque-type positive-integer>"))
+                  "#<type opaque positive-integer>"))
 
 (assert (string=? (format "~s" negative-integer-type)
-                  "#<opaque-type negative-integer>"))
+                  "#<type opaque negative-integer>"))
 
 (assert (string=? (format "~s" (generic-vector-type))
                   "#<type vector>"))
@@ -430,10 +430,7 @@
     (assert (not (default-type-predicate t (force (gen:base-type/> t))))))
   (let ([t (force (gen:vector-type (random 5)))])
     (assert (default-type-predicate t (force (gen:base-type> t))))
-    (let ([x (force (gen:base-type/> t))])
-      (unless (not (default-type-predicate t x))
-        (dbg (values t x)))
-      (assert (not (default-type-predicate t x))))))
+    (assert (not (default-type-predicate t (force (gen:base-type/> t)))))))
 
 (do ((i 0 (fx1+ i)))
     ((fx>= i 100))
@@ -577,7 +574,7 @@
                     (make-union-type
                       (hash-set positive-float-type string-type (generic-vector-type 6) (generic-vector-type 3))
                       (hash-set -4 -3 'a 'c -3.14)))
-                  "#<type union #<opaque-type string> #<opaque-type positive-float> #<type vector 6> #<type vector 3> a -3 c -4 -3.14>"))
+                  "#<type union #<type opaque string> #<type opaque positive-float> #<type vector 6> #<type vector 3> a -3 c -4 -3.14>"))
 
 (assert (=  (equal-hash
               (make-union-type
@@ -786,3 +783,83 @@
                           (hash-map '[a . 1] '[b . 2] '[c . 3] '[d . 4] '[e . 5])
                           (make-hash-map-type (hash-map '[a . #t] '[b . #t] '[c . #t] '[d . #t])))
                 (make-hash-map-type (hash-map '[a . #t] '[c . #t] '[d . #t]))))
+
+(define-record-type my-record1
+  [fields field])
+
+(record-type-hash-procedure (record-type-descriptor my-record1)
+  (lambda (r hash) (hash (my-record1-field r))))
+
+(record-type-equal-procedure (record-type-descriptor my-record1)
+  (lambda (a b e?) (e? (my-record1-field a) (my-record1-field b))))
+
+(assert (string=? (format "~s" (make-rtd-type (record-type-descriptor my-record1)))
+                  "#<type rtd #:my-record1>"))
+
+(define-record-type my-record2
+  [fields field])
+
+(record-type-hash-procedure (record-type-descriptor my-record2)
+  (lambda (r hash) (hash (my-record2-field r))))
+
+(record-type-equal-procedure (record-type-descriptor my-record2)
+  (lambda (a b e?) (e? (my-record2-field a) (my-record2-field b))))
+
+(assert (equal? (default-type-predicate (make-rtd-type (record-type-descriptor my-record2))
+                                        (make-my-record2 1337))
+                #t))
+
+(assert (equal? (default-type-predicate (make-rtd-type (record-type-descriptor my-record1))
+                                        (make-my-record1 1337))
+                #t))
+
+(assert (equal? (default-type-predicate (make-rtd-type (record-type-descriptor my-record1))
+                                        (make-my-record2 1337))
+                #f))
+
+(assert (equal? (default-type-predicate (make-rtd-type (record-type-descriptor my-record2))
+                                        (make-my-record1 1337))
+                #f))
+
+(assert (equal? (default-type-unifier (make-rtd-type (record-type-descriptor my-record1))
+                                      (make-rtd-type (record-type-descriptor my-record1)))
+                (make-rtd-type (record-type-descriptor my-record1))))
+
+(assert (equal? (default-type-unifier (make-rtd-type (record-type-descriptor my-record2))
+                                      (make-rtd-type (record-type-descriptor my-record2)))
+                (make-rtd-type (record-type-descriptor my-record2))))
+
+(assert (equal? (default-type-unifier (make-rtd-type (record-type-descriptor my-record1))
+                                      (make-rtd-type (record-type-descriptor my-record2)))
+                #f))
+
+(assert (equal? (default-type-unifier (make-rtd-type (record-type-descriptor my-record2))
+                                      (make-rtd-type (record-type-descriptor my-record1)))
+                #f))
+
+(assert (equal? (union-of (make-rtd-type (record-type-descriptor my-record1))
+                          (make-rtd-type (record-type-descriptor my-record1))
+                          (make-my-record1 1337))
+                (make-rtd-type (record-type-descriptor my-record1))))
+
+(assert (equal? (union-of (make-rtd-type (record-type-descriptor my-record2))
+                          (make-rtd-type (record-type-descriptor my-record2))
+                          (make-my-record2 1337))
+                (make-rtd-type (record-type-descriptor my-record2))))
+
+(assert (equal? (union-of (make-rtd-type (record-type-descriptor my-record1))
+                          (make-rtd-type (record-type-descriptor my-record2))
+                          (make-my-record2 1337)
+                          (make-my-record2 42))
+                (make-union-type
+                  (hash-set (make-rtd-type (record-type-descriptor my-record1))
+                            (make-rtd-type (record-type-descriptor my-record2)))
+                  (hash-set))))
+
+(assert (equal? (union-of (make-rtd-type (record-type-descriptor my-record1))
+                          (make-my-record2 1337)
+                          (make-my-record2 42))
+                (make-union-type
+                  (hash-set (make-rtd-type (record-type-descriptor my-record1)))
+                  (hash-set (make-my-record2 1337)
+                            (make-my-record2 42)))))

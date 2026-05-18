@@ -5,6 +5,7 @@
           default-type-predicate
           opaque-type?
           opaque-type-label
+          make-rtd-type
           union-of
           pair-type
           symbol-type
@@ -57,8 +58,34 @@
 
                     (record-writer (record-type-descriptor opaque-type)
                       (lambda (r textual-output-port wr)
-                        (put-string textual-output-port "#<opaque-type ")
+                        (put-string textual-output-port "#<type opaque ")
                         (wr (opaque-type-label r) textual-output-port)
+                        (put-char textual-output-port #\>)))))))
+
+  (module  (make-rtd-type
+            rtd-type?
+            rtd-type-rtd)
+
+    (define-record-type rtd-type
+      [parent type]
+      [fields rtd]
+      [protocol (lambda (new)
+                  (lambda (rtd)
+                    (meta-cond [(fx= (debug-level) 3) (assert (record-type-descriptor? rtd))])
+                    (force method-initialization)
+                    ((new) rtd)))])
+
+    (define method-initialization
+      (delay (begin (record-type-equal-procedure (record-type-descriptor rtd-type)
+                      (lambda (a b #:e?) (eq? (rtd-type-rtd a) (rtd-type-rtd b))))
+
+                    (record-type-hash-procedure (record-type-descriptor rtd-type)
+                      (lambda (r #:hash) (symbol-hash (record-type-uid (rtd-type-rtd r)))))
+
+                    (record-writer (record-type-descriptor rtd-type)
+                      (lambda (r textual-output-port wr)
+                        (put-string textual-output-port "#<type rtd ")
+                        (wr (record-type-uid (rtd-type-rtd r)) textual-output-port)
                         (put-char textual-output-port #\>)))))))
 
   (module  (make-vector-type
@@ -247,6 +274,7 @@
                           types)
                         (values (hash-set->list (car <>)) (cdr <>)))]
                   [(opaque-types types) (partition opaque-type? types)]
+                  [(rtd-types types) (partition rtd-type? types)]
                   [(hash-set-types types) (partition hash-set-type? types)]
                   [(hash-map-types types) (partition hash-map-type? types)]
                   [(vector-types types) (partition vector-type? types)]
@@ -258,6 +286,7 @@
                     (assert (null? types))
                     (assert (null? vector-types))])
       (let ([ts (~> (apply hash-set opaque-types)
+                    (apply hash-set-insert <> rtd-types)
                     (if (null? hash-set-types)
                         <>
                         (hash-set-insert <>
@@ -441,6 +470,7 @@
           [(eq? t negative-float-type) (and (real? x) (inexact? x) (negative? x))]
           [(eq? t positive-integer-type) (and (real? x) (exact? x) (integer? x) (positive? x))]
           [(eq? t negative-integer-type) (and (real? x) (exact? x) (integer? x) (negative? x))]
+          [(rtd-type? t) (and (record? x) ((record-predicate (rtd-type-rtd t)) x))]
           [(vector-type? t)
             (case (vector-type-label t)
               [byte
