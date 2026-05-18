@@ -47,7 +47,7 @@
                         (wr (var-identifier r) textual-output-port)
                         (put-char textual-output-port #\])))))))
 
-  (module  (type type?)
+  (module (type type?)
     (define-record-type type
       [protocol (lambda (new)
                   (lambda ()
