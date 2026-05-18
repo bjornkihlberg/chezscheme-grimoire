@@ -5,11 +5,18 @@
 (library (proofs core)
   (export make-dynamic-input
           dynamic-input?
+          dynamic-input-identifier
           initial-prover-context
-          current-prover-context)
+          current-prover-context
+          prover-context-state
+          make-prover-context)
 
   (import (chezscheme)
-          (only (unification core) state? initial-state)
+          (only (unification core)
+            make-var
+            var?
+            state?
+            initial-state)
           (hash-map)
           (hash-set)
           (dbg))
@@ -28,16 +35,15 @@
                     (case-lambda
                       [() (make-dynamic-input (gensym "dyn"))]
                       [(identifier)
-                        (meta-cond [(fx= (debug-level) 3) (assert (symbol? identifier))])
                         (force method-initialization)
-                        (new identifier)])))])
+                        (new (make-var identifier))])))])
 
     (define method-initialization
       (delay (begin (record-type-equal-procedure (record-type-descriptor dynamic-input)
-                      (lambda (a b #:e?) (symbol=? (dynamic-input-identifier a) (dynamic-input-identifier b))))
+                      (lambda (a b e?) (e? (dynamic-input-identifier a) (dynamic-input-identifier b))))
 
                     (record-type-hash-procedure (record-type-descriptor dynamic-input)
-                      (lambda (r #:hash) (symbol-hash (dynamic-input-identifier r))))))))
+                      (lambda (r hash) (hash (dynamic-input-identifier r))))))))
 
   (module ()
     (export make-prover-context
