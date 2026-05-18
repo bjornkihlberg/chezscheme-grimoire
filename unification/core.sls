@@ -202,7 +202,7 @@
         type-unifier)))
 
   (define type-predicate
-    (make-parameter (lambda (#:type #:object #:state) #f)
+    (make-parameter (lambda (#:type #:object) #f)
       (lambda (type-predicate)
         (meta-cond
           [(zero? (optimize-level))
@@ -211,16 +211,15 @@
                 'type-predicate
                 "expected (procedure? type-predicate) but got ~s"
                 type-predicate))
-            (unless (logbit? 3 (procedure-arity-mask type-predicate))
+            (unless (logbit? 2 (procedure-arity-mask type-predicate))
               (assertion-violation
                 'type-predicate
-                "expected (logbit? 3 (procedure-arity-mask type-predicate))"))
-            (lambda (type object state)
+                "expected (logbit? 2 (procedure-arity-mask type-predicate))"))
+            (lambda (type object)
               (assert (type? type))
-              (assert (state? state))
-              (let ([state (type-predicate type object state)])
-                (when state (assert (state? state)))
-                state))]
+              (let ([result (type-predicate type object)])
+                (assert (boolean? result))
+                result))]
           [else type-predicate]))))
 
   (define (unify-types t0 t1)
@@ -302,9 +301,8 @@
         (let ([type-constraints
                 (cond [(hash-map-lookup (state-type-constraints state) variable) =>
                         (lambda (variable/type)
-                          (cond [((type-predicate) (cdr variable/type) binding state) =>
-                                  (lambda (state) (hash-map-delete (state-type-constraints state) variable))]
-                                [else #f]))]
+                          (and ((type-predicate) (cdr variable/type) binding)
+                            (hash-map-delete (state-type-constraints state) variable)))]
                       [else (state-type-constraints state)])])
           (and type-constraints
             (trigger-implications variable
@@ -356,7 +354,7 @@
                                       (state-implications state)
                                       (hash-map-insert (state-type-constraints state) (cons x t))
                                       (state-environment state)))])
-            ((type-predicate) t x state)))))
+            (and ((type-predicate) t x) state)))))
 
   (define-generic-procedure (unify x y state)
     (meta-cond [(zero? (optimize-level))
