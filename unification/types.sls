@@ -7,6 +7,7 @@
           opaque-type-label
           make-rtd-type
           union-of
+          truthy-type
           pair-type
           symbol-type
           char-type
@@ -35,6 +36,22 @@
           (hash-set)
           (only (utilities) ~>)
           (dbg))
+
+  (module (make-truthy-type truthy-type?)
+    (define-record-type truthy-type
+      [parent type]
+      [protocol (lambda (new)
+                  (lambda ()
+                    (force method-initialization)
+                    ((new))))])
+
+    (define method-initialization
+      (delay (begin (record-type-hash-procedure (record-type-descriptor truthy-type)
+                      (lambda (#:r #:hash) (symbol-hash '#:truthy-type)))
+
+                    (record-writer (record-type-descriptor truthy-type)
+                      (lambda (#:r textual-output-port #:wr)
+                        (put-string textual-output-port "#<type truthy>")))))))
 
   (module  (make-opaque-type
             opaque-type?
@@ -273,6 +290,7 @@
                           (cons (hash-set) (apply hash-set items))
                           types)
                         (values (hash-set->list (car <>)) (cdr <>)))]
+                  [(truthy-types types) (partition truthy-type? types)]
                   [(opaque-types types) (partition opaque-type? types)]
                   [(rtd-types types) (partition rtd-type? types)]
                   [(hash-set-types types) (partition hash-set-type? types)]
@@ -285,68 +303,71 @@
       (meta-cond [(fx= (debug-level) 3)
                     (assert (null? types))
                     (assert (null? vector-types))])
-      (let ([ts (~> (apply hash-set opaque-types)
-                    (apply hash-set-insert <> rtd-types)
-                    (if (null? hash-set-types)
-                        <>
-                        (hash-set-insert <>
-                          (make-hash-set-type
-                            (fold-left
-                              (lambda (acc t)
-                                (meta-cond [(fx= (debug-level) 3)
-                                              (assert (hash-map? acc))
-                                              (assert (hash-set-type? t))])
-                                (hash-map-fold acc (hash-map)
-                                  (lambda (acc k v)
-                                    (cond [(hash-map-lookup (hash-set-type-known-items t) k) =>
-                                            (lambda (k/v)
-                                              (if (boolean=? (cdr k/v) v)
-                                                  (hash-map-insert acc k/v)
-                                                  acc))]
-                                          [else acc]))))
-                              (hash-set-type-known-items (car hash-set-types))
-                              (cdr hash-set-types)))))
-                    (if (null? hash-map-types)
-                        <>
-                        (hash-set-insert <>
-                          (make-hash-map-type
-                            (fold-left
-                              (lambda (acc t)
-                                (meta-cond [(fx= (debug-level) 3)
-                                              (assert (hash-map? acc))
-                                              (assert (hash-map-type? t))])
-                                (hash-map-fold acc (hash-map)
-                                  (lambda (acc k v)
-                                    (cond [(hash-map-lookup (hash-map-type-known-items t) k) =>
-                                            (lambda (k/v)
-                                              (if (boolean=? (cdr k/v) v)
-                                                  (hash-map-insert acc k/v)
-                                                  acc))]
-                                          [else acc]))))
-                              (hash-map-type-known-items (car hash-map-types))
-                              (cdr hash-map-types)))))
-                    (if (exists (lambda (t) (not (vector-type-size t))) generic-vector-types)
-                        (hash-set-insert <> (generic-vector-type))
-                        (apply hash-set-insert <> generic-vector-types))
-                    (if (exists (lambda (t) (not (vector-type-size t))) fixnum-vector-types)
-                        (hash-set-insert <> (fxvector-type))
-                        (apply hash-set-insert <> fixnum-vector-types))
-                    (if (exists (lambda (t) (not (vector-type-size t))) flonum-vector-types)
-                        (hash-set-insert <> (flvector-type))
-                        (apply hash-set-insert <> flonum-vector-types))
-                    (if (exists (lambda (t) (not (vector-type-size t))) byte-vector-types)
-                        (hash-set-insert <> (bytevector-type))
-                        (apply hash-set-insert <> byte-vector-types)))])
+      (let ([ts (if (null? truthy-types)
+                    (~> (apply hash-set opaque-types)
+                        (apply hash-set-insert <> rtd-types)
+                        (if (null? hash-set-types)
+                            <>
+                            (hash-set-insert <>
+                              (make-hash-set-type
+                                (fold-left
+                                  (lambda (acc t)
+                                    (meta-cond [(fx= (debug-level) 3)
+                                                  (assert (hash-map? acc))
+                                                  (assert (hash-set-type? t))])
+                                    (hash-map-fold acc (hash-map)
+                                      (lambda (acc k v)
+                                        (cond [(hash-map-lookup (hash-set-type-known-items t) k) =>
+                                                (lambda (k/v)
+                                                  (if (boolean=? (cdr k/v) v)
+                                                      (hash-map-insert acc k/v)
+                                                      acc))]
+                                              [else acc]))))
+                                  (hash-set-type-known-items (car hash-set-types))
+                                  (cdr hash-set-types)))))
+                        (if (null? hash-map-types)
+                            <>
+                            (hash-set-insert <>
+                              (make-hash-map-type
+                                (fold-left
+                                  (lambda (acc t)
+                                    (meta-cond [(fx= (debug-level) 3)
+                                                  (assert (hash-map? acc))
+                                                  (assert (hash-map-type? t))])
+                                    (hash-map-fold acc (hash-map)
+                                      (lambda (acc k v)
+                                        (cond [(hash-map-lookup (hash-map-type-known-items t) k) =>
+                                                (lambda (k/v)
+                                                  (if (boolean=? (cdr k/v) v)
+                                                      (hash-map-insert acc k/v)
+                                                      acc))]
+                                              [else acc]))))
+                                  (hash-map-type-known-items (car hash-map-types))
+                                  (cdr hash-map-types)))))
+                        (if (exists (lambda (t) (not (vector-type-size t))) generic-vector-types)
+                            (hash-set-insert <> (generic-vector-type))
+                            (apply hash-set-insert <> generic-vector-types))
+                        (if (exists (lambda (t) (not (vector-type-size t))) fixnum-vector-types)
+                            (hash-set-insert <> (fxvector-type))
+                            (apply hash-set-insert <> fixnum-vector-types))
+                        (if (exists (lambda (t) (not (vector-type-size t))) flonum-vector-types)
+                            (hash-set-insert <> (flvector-type))
+                            (apply hash-set-insert <> flonum-vector-types))
+                        (if (exists (lambda (t) (not (vector-type-size t))) byte-vector-types)
+                            (hash-set-insert <> (bytevector-type))
+                            (apply hash-set-insert <> byte-vector-types)))
+                    (hash-set truthy-type))])
         (let ([xs (hash-set-fold items (hash-set)
-                    (lambda (acc x)
-                      (if (hash-set-exists ts (lambda (t) (default-type-predicate t x)))
-                          acc
-                          (hash-set-insert acc x))))])
+                  (lambda (acc x)
+                    (if (hash-set-exists ts (lambda (t) (default-type-predicate t x)))
+                        acc
+                        (hash-set-insert acc x))))])
           (meta-cond [(fx= (debug-level) 3) (assert (fxpositive? (fx+ (hash-set-size ts) (hash-set-size xs))))])
           (if (and (fxzero? (hash-set-size xs)) (fx= (hash-set-size ts) 1))
               (car (hash-set->list ts))
               (make-union-type ts xs))))))
 
+  (define truthy-type (make-truthy-type))
   (define pair-type (make-opaque-type 'pair))
   (define symbol-type (make-opaque-type 'symbol))
   (define string-type (make-opaque-type 'string))
@@ -412,6 +433,16 @@
                 (make-hash-map-type
                   (hash-map-fold (hash-map-type-known-items t0) (hash-map-type-known-items t1)
                     (lambda (acc k v) (hash-map-insert acc (cons k v)))))))]
+          [(and (truthy-type? t0) (union-type? t1))
+            (cond [(hash-set-contains? (union-type-alternatives t1) truthy-type) truthy-type]
+                  [else
+                    (let ([ts (union-type-alternatives t1)]
+                          [xs (hash-set-delete (union-type-value-alternatives t1) #f)])
+                      (if (and (fxzero? (hash-set-size xs)) (fx= (hash-set-size ts) 1))
+                          (car (hash-set->list ts))
+                          (make-union-type ts xs)))])]
+          [(truthy-type? t0) t1]
+          [(truthy-type? t1) (default-type-unifier t1 t0)]
           [(and (union-type? t0) (union-type? t1))
             (let ([ts (hash-set-fold (union-type-alternatives t0) (hash-set)
                         (lambda (ts-acc t0)
@@ -470,6 +501,7 @@
           [(eq? t negative-float-type) (and (real? x) (inexact? x) (negative? x))]
           [(eq? t positive-integer-type) (and (real? x) (exact? x) (integer? x) (positive? x))]
           [(eq? t negative-integer-type) (and (real? x) (exact? x) (integer? x) (negative? x))]
+          [(truthy-type? t) (not (not x))]
           [(rtd-type? t) (and (record? x) ((record-predicate (rtd-type-rtd t)) x))]
           [(vector-type? t)
             (case (vector-type-label t)

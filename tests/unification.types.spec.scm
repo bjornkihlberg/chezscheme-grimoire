@@ -60,6 +60,9 @@
 (assert (string=? (format "~s" (make-hash-map-type (hash-map '["huey" . #t]  '["dewey" . #t]  '[louie . #f])))
                   "#<type hash-map [louie #f] [\"huey\" #t] [\"dewey\" #t]>"))
 
+(assert (string=? (format "~s" truthy-type)
+                  "#<type truthy>"))
+
 (random-seed 1234567)
 
 (define (gen:program instructions)
@@ -863,3 +866,98 @@
                   (hash-set (make-rtd-type (record-type-descriptor my-record1)))
                   (hash-set (make-my-record2 1337)
                             (make-my-record2 42)))))
+
+(assert (equal? (union-of truthy-type
+                          (make-my-record2 1337)
+                          (make-my-record2 42)
+                          positive-integer-type
+                          #t
+                          string-type
+                          "hello")
+                truthy-type))
+
+(assert (equal? (union-of truthy-type
+                          (make-my-record2 1337)
+                          #f
+                          (make-my-record2 42)
+                          positive-integer-type
+                          #t
+                          string-type
+                          "hello")
+                (make-union-type
+                  (hash-set truthy-type)
+                  (hash-set #f))))
+
+(assert (equal? (default-type-unifier truthy-type
+                                      truthy-type)
+                truthy-type))
+
+(assert (equal? (default-type-unifier truthy-type
+                                      positive-integer-type)
+                positive-integer-type))
+
+(assert (equal? (default-type-unifier positive-integer-type
+                                      truthy-type)
+                positive-integer-type))
+
+(assert (equal? (default-type-unifier truthy-type
+                                      (make-union-type
+                                        (hash-set truthy-type)
+                                        (hash-set #f)))
+                truthy-type))
+
+(assert (equal? (default-type-unifier truthy-type
+                                      (make-union-type
+                                        (hash-set)
+                                        (hash-set #f "huey" 'dewey)))
+                (make-union-type
+                  (hash-set)
+                  (hash-set "huey" 'dewey))))
+
+(assert (equal? (default-type-unifier truthy-type
+                                      (make-union-type
+                                        (hash-set positive-integer-type
+                                                  negative-integer-type)
+                                        (hash-set #f "huey" 'dewey)))
+                (make-union-type
+                  (hash-set positive-integer-type
+                            negative-integer-type)
+                  (hash-set "huey" 'dewey))))
+
+(assert (equal? (default-type-unifier truthy-type
+                                      (make-union-type
+                                        (hash-set positive-integer-type)
+                                        (hash-set #f)))
+                positive-integer-type))
+
+(assert (equal? (default-type-unifier truthy-type
+                                      (make-union-type
+                                        (hash-set positive-integer-type
+                                                  negative-integer-type)
+                                        (hash-set #f)))
+                (make-union-type
+                  (hash-set positive-integer-type
+                            negative-integer-type)
+                  (hash-set))))
+
+(assert (equal? (default-type-unifier truthy-type
+                                      (make-union-type
+                                        (hash-set)
+                                        (hash-set #f "huey" 'dewey)))
+                (make-union-type
+                  (hash-set)
+                  (hash-set "huey" 'dewey))))
+
+(assert (equal? (default-type-unifier (make-union-type
+                                        (hash-set truthy-type)
+                                        (hash-set #f))
+                                      truthy-type)
+                truthy-type))
+
+(assert (equal? (default-type-unifier truthy-type
+                                      (make-union-type
+                                        (hash-set negative-integer-type string-type symbol-type)
+                                        (hash-set 1 2 3)))
+                (make-union-type
+                  (hash-set negative-integer-type string-type symbol-type)
+                  (hash-set 1 2 3))))
