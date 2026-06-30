@@ -319,25 +319,17 @@
   (define walk-extension
     (make-parameter default-walk-extension
       (lambda (walk-extension)
-        (meta-cond
-          [(zero? (optimize-level))
-            (unless (procedure? walk-extension)
-              (assertion-violationf
-                'walk-extension
-                "expected (procedure? walk-extension) but got ~s"
-                walk-extension))
-            (unless (= (procedure-arity-mask walk-extension) #b100)
-              (assertion-violation
-                'walk-extension
-                "expected (= (procedure-arity-mask walk-extension) #b100)"))
-            (lambda (e state)
-              (unless (state? state)
-                (assertion-violationf
-                  'walk-extension
-                  "expected (state? state) but got ~s"
-                  state))
-              (walk-extension e state))]
-          [else walk-extension]))))
+        (meta-cond [(zero? (optimize-level))
+                      (unless (procedure? walk-extension)
+                        (assertion-violationf
+                          'walk-extension
+                          "expected (procedure? walk-extension) but got ~s"
+                          walk-extension))
+                      (unless (= (procedure-arity-mask walk-extension) #b100)
+                        (assertion-violation
+                          'walk-extension
+                          "expected (= (procedure-arity-mask walk-extension) #b100)"))])
+        walk-extension)))
 
   (define (walk e state)
     (meta-cond [(zero? (optimize-level))
@@ -402,11 +394,6 @@
                 'unify-extension
                 "expected (= (procedure-arity-mask unify-extension) #b1000)"))
             (lambda (x y state)
-              (unless (state? state)
-                (assertion-violationf
-                  'unify-extension
-                  "expected (state? state) but got ~s"
-                  state))
               (let ([result (unify-extension x y state)])
                 (unless (or (not result) (state? result))
                   (assertion-violationf

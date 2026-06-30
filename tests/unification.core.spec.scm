@@ -61,6 +61,40 @@
   (type-of 5 (make-var 'x) #f)
   (assert #f))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'walk-extension))
+            (assert (equal? (condition-message e) "expected (procedure? walk-extension) but got ~s"))
+            (assert (equal? (condition-irritants e) '("stuff")))]
+          [else (raise e)])
+  (walk-extension "stuff")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'walk-extension))
+            (assert (equal? (condition-message e) "expected (= (procedure-arity-mask walk-extension) #b100)"))]
+          [else (raise e)])
+  (walk-extension add1)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'unify-extension))
+            (assert (equal? (condition-message e) "expected (procedure? unify-extension) but got ~s"))
+            (assert (equal? (condition-irritants e) '("thing")))]
+          [else (raise e)])
+  (unify-extension "thing")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'unify-extension))
+            (assert (equal? (condition-message e) "expected (= (procedure-arity-mask unify-extension) #b1000)"))]
+          [else (raise e)])
+  (unify-extension add1)
+  (assert #f))
+
+(parameterize ([unify-extension (lambda (#:a #:b #:state) "not state")])
+  (guard (e [(and (who-condition? e) (eq? (condition-who e) 'unify-extension))
+              (assert (equal? (condition-message e) "expected (or (not result) (state? result)) but got ~s"))
+              (assert (equal? (condition-irritants e) '("not state")))]
+            [else (raise e)])
+    (unify 4 5 initial-state)
+    (assert #f)))
+
 (define-record-type char-type
   [parent type]
   [protocol (lambda (new)
