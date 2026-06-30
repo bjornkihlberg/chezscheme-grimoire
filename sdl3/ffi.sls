@@ -54,6 +54,9 @@
           SDL_ReleaseGPUSampler
           SDL_BindGPUFragmentSamplers
           SDL_GenerateMipmapsForGPUTexture
+          SDL_DestroySurface
+          SDL_ConvertSurface
+          IMG_Load
 
           SDL_GPUFence*
           SDL_GPUTexture*
@@ -75,7 +78,6 @@
           SDL_MouseID
           SDL_MouseButtonFlags
           SDL_Scancode
-          SDL_Keycode
           SDL_Keymod
           SDL_KeyboardEvent
           SDL_MouseMotionEvent
@@ -85,7 +87,6 @@
           SDL_FColor
           SDL_GPUColorTargetInfo
           SDL_GPUDepthStencilTargetInfo
-          SDL_PropertiesID
           SDL_GPUShaderCreateInfo
           SDL_GPUStencilOpState
           SDL_GPUDepthStencilState
@@ -114,6 +115,264 @@
 
           SDL_GPUShaderFormat
           SDL_GPU_SHADERFORMAT_SPIRV
+
+          SDL_Keycode
+          SDLK_UNKNOWN
+          SDLK_RETURN
+          SDLK_ESCAPE
+          SDLK_BACKSPACE
+          SDLK_TAB
+          SDLK_SPACE
+          SDLK_EXCLAIM
+          SDLK_DBLAPOSTROPHE
+          SDLK_HASH
+          SDLK_DOLLAR
+          SDLK_PERCENT
+          SDLK_AMPERSAND
+          SDLK_APOSTROPHE
+          SDLK_LEFTPAREN
+          SDLK_RIGHTPAREN
+          SDLK_ASTERISK
+          SDLK_PLUS
+          SDLK_COMMA
+          SDLK_MINUS
+          SDLK_PERIOD
+          SDLK_SLASH
+          SDLK_0
+          SDLK_1
+          SDLK_2
+          SDLK_3
+          SDLK_4
+          SDLK_5
+          SDLK_6
+          SDLK_7
+          SDLK_8
+          SDLK_9
+          SDLK_COLON
+          SDLK_SEMICOLON
+          SDLK_LESS
+          SDLK_EQUALS
+          SDLK_GREATER
+          SDLK_QUESTION
+          SDLK_AT
+          SDLK_LEFTBRACKET
+          SDLK_BACKSLASH
+          SDLK_RIGHTBRACKET
+          SDLK_CARET
+          SDLK_UNDERSCORE
+          SDLK_GRAVE
+          SDLK_A
+          SDLK_B
+          SDLK_C
+          SDLK_D
+          SDLK_E
+          SDLK_F
+          SDLK_G
+          SDLK_H
+          SDLK_I
+          SDLK_J
+          SDLK_K
+          SDLK_L
+          SDLK_M
+          SDLK_N
+          SDLK_O
+          SDLK_P
+          SDLK_Q
+          SDLK_R
+          SDLK_S
+          SDLK_T
+          SDLK_U
+          SDLK_V
+          SDLK_W
+          SDLK_X
+          SDLK_Y
+          SDLK_Z
+          SDLK_LEFTBRACE
+          SDLK_PIPE
+          SDLK_RIGHTBRACE
+          SDLK_TILDE
+          SDLK_DELETE
+          SDLK_PLUSMINUS
+          SDLK_CAPSLOCK
+          SDLK_F1
+          SDLK_F2
+          SDLK_F3
+          SDLK_F4
+          SDLK_F5
+          SDLK_F6
+          SDLK_F7
+          SDLK_F8
+          SDLK_F9
+          SDLK_F10
+          SDLK_F11
+          SDLK_F12
+          SDLK_PRINTSCREEN
+          SDLK_SCROLLLOCK
+          SDLK_PAUSE
+          SDLK_INSERT
+          SDLK_HOME
+          SDLK_PAGEUP
+          SDLK_END
+          SDLK_PAGEDOWN
+          SDLK_RIGHT
+          SDLK_LEFT
+          SDLK_DOWN
+          SDLK_UP
+          SDLK_NUMLOCKCLEAR
+          SDLK_KP_DIVIDE
+          SDLK_KP_MULTIPLY
+          SDLK_KP_MINUS
+          SDLK_KP_PLUS
+          SDLK_KP_ENTER
+          SDLK_KP_1
+          SDLK_KP_2
+          SDLK_KP_3
+          SDLK_KP_4
+          SDLK_KP_5
+          SDLK_KP_6
+          SDLK_KP_7
+          SDLK_KP_8
+          SDLK_KP_9
+          SDLK_KP_0
+          SDLK_KP_PERIOD
+          SDLK_APPLICATION
+          SDLK_POWER
+          SDLK_KP_EQUALS
+          SDLK_F13
+          SDLK_F14
+          SDLK_F15
+          SDLK_F16
+          SDLK_F17
+          SDLK_F18
+          SDLK_F19
+          SDLK_F20
+          SDLK_F21
+          SDLK_F22
+          SDLK_F23
+          SDLK_F24
+          SDLK_EXECUTE
+          SDLK_HELP
+          SDLK_MENU
+          SDLK_SELECT
+          SDLK_STOP
+          SDLK_AGAIN
+          SDLK_UNDO
+          SDLK_CUT
+          SDLK_COPY
+          SDLK_PASTE
+          SDLK_FIND
+          SDLK_MUTE
+          SDLK_VOLUMEUP
+          SDLK_VOLUMEDOWN
+          SDLK_KP_COMMA
+          SDLK_KP_EQUALSAS400
+          SDLK_ALTERASE
+          SDLK_SYSREQ
+          SDLK_CANCEL
+          SDLK_CLEAR
+          SDLK_PRIOR
+          SDLK_RETURN2
+          SDLK_SEPARATOR
+          SDLK_OUT
+          SDLK_OPER
+          SDLK_CLEARAGAIN
+          SDLK_CRSEL
+          SDLK_EXSEL
+          SDLK_KP_00
+          SDLK_KP_000
+          SDLK_THOUSANDSSEPARATOR
+          SDLK_DECIMALSEPARATOR
+          SDLK_CURRENCYUNIT
+          SDLK_CURRENCYSUBUNIT
+          SDLK_KP_LEFTPAREN
+          SDLK_KP_RIGHTPAREN
+          SDLK_KP_LEFTBRACE
+          SDLK_KP_RIGHTBRACE
+          SDLK_KP_TAB
+          SDLK_KP_BACKSPACE
+          SDLK_KP_A
+          SDLK_KP_B
+          SDLK_KP_C
+          SDLK_KP_D
+          SDLK_KP_E
+          SDLK_KP_F
+          SDLK_KP_XOR
+          SDLK_KP_POWER
+          SDLK_KP_PERCENT
+          SDLK_KP_LESS
+          SDLK_KP_GREATER
+          SDLK_KP_AMPERSAND
+          SDLK_KP_DBLAMPERSAND
+          SDLK_KP_VERTICALBAR
+          SDLK_KP_DBLVERTICALBAR
+          SDLK_KP_COLON
+          SDLK_KP_HASH
+          SDLK_KP_SPACE
+          SDLK_KP_AT
+          SDLK_KP_EXCLAM
+          SDLK_KP_MEMSTORE
+          SDLK_KP_MEMRECALL
+          SDLK_KP_MEMCLEAR
+          SDLK_KP_MEMADD
+          SDLK_KP_MEMSUBTRACT
+          SDLK_KP_MEMMULTIPLY
+          SDLK_KP_MEMDIVIDE
+          SDLK_KP_PLUSMINUS
+          SDLK_KP_CLEAR
+          SDLK_KP_CLEARENTRY
+          SDLK_KP_BINARY
+          SDLK_KP_OCTAL
+          SDLK_KP_DECIMAL
+          SDLK_KP_HEXADECIMAL
+          SDLK_LCTRL
+          SDLK_LSHIFT
+          SDLK_LALT
+          SDLK_LGUI
+          SDLK_RCTRL
+          SDLK_RSHIFT
+          SDLK_RALT
+          SDLK_RGUI
+          SDLK_MODE
+          SDLK_SLEEP
+          SDLK_WAKE
+          SDLK_CHANNEL_INCREMENT
+          SDLK_CHANNEL_DECREMENT
+          SDLK_MEDIA_PLAY
+          SDLK_MEDIA_PAUSE
+          SDLK_MEDIA_RECORD
+          SDLK_MEDIA_FAST_FORWARD
+          SDLK_MEDIA_REWIND
+          SDLK_MEDIA_NEXT_TRACK
+          SDLK_MEDIA_PREVIOUS_TRACK
+          SDLK_MEDIA_STOP
+          SDLK_MEDIA_EJECT
+          SDLK_MEDIA_PLAY_PAUSE
+          SDLK_MEDIA_SELECT
+          SDLK_AC_NEW
+          SDLK_AC_OPEN
+          SDLK_AC_CLOSE
+          SDLK_AC_EXIT
+          SDLK_AC_SAVE
+          SDLK_AC_PRINT
+          SDLK_AC_PROPERTIES
+          SDLK_AC_SEARCH
+          SDLK_AC_HOME
+          SDLK_AC_BACK
+          SDLK_AC_FORWARD
+          SDLK_AC_STOP
+          SDLK_AC_REFRESH
+          SDLK_AC_BOOKMARKS
+          SDLK_SOFTLEFT
+          SDLK_SOFTRIGHT
+          SDLK_CALL
+          SDLK_ENDCALL
+          SDLK_LEFT_TAB
+          SDLK_LEVEL5_SHIFT
+          SDLK_MULTI_KEY_COMPOSE
+          SDLK_LMETA
+          SDLK_RMETA
+          SDLK_LHYPER
+          SDLK_RHYPER
 
           SDL_EventType
           SDL_EVENT_QUIT
@@ -433,13 +692,47 @@
 
           SDL_GPUFilter
           SDL_GPU_FILTER_NEAREST
-          SDL_GPU_FILTER_LINEAR)
+          SDL_GPU_FILTER_LINEAR
+
+          SDL_Surface
+          SDL_SurfaceFlags
+          SDL_PixelFormat
+          SDL_PIXELFORMAT_RGBA8888
+          SDL_PIXELFORMAT_ABGR8888
+          SDL_PIXELFORMAT_BGRA8888
+
+          SDL_GPUIndexedIndirectDrawCommand)
 
   (import (chezscheme)
           (only (ffi)
             define-foreign-procedure
-            define-ftype-enum
-            bool))
+            define-ftype-enum))
+
+  ; https://wiki.libsdl.org/SDL3/SDL_GPUIndexedIndirectDrawCommand
+  (define-ftype SDL_GPUIndexedIndirectDrawCommand
+    (struct [num_indices                        unsigned-32]   ; The number of indices to draw per instance.
+            [num_instances                      unsigned-32]   ; The number of instances to draw.
+            [first_index                        unsigned-32]   ; The base index within the index buffer.
+            [vertex_offset                      integer-32]    ; The value added to the vertex index before indexing into the vertex buffer.
+            [first_instance                     unsigned-32])) ; The ID of the first instance to draw.
+
+  (define-ftype-enum SDL_PixelFormat unsigned-32
+    [SDL_PIXELFORMAT_RGBA8888                   #x16462004]
+    [SDL_PIXELFORMAT_ABGR8888                   #x16762004]
+    [SDL_PIXELFORMAT_BGRA8888                   #x16862004])
+
+  (define-ftype SDL_SurfaceFlags                unsigned-32)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_Surface
+  (define-ftype SDL_Surface
+    (struct [flags                              SDL_SurfaceFlags]
+            [format                             SDL_PixelFormat]
+            [w                                  int]
+            [h                                  int]
+            [pitch                              int]
+            [pixels                             (* unsigned-8)]
+            [_                                  int]
+            [_                                  void*]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_Window
   (define-ftype SDL_Window (struct))
@@ -676,7 +969,263 @@
   (define-ftype SDL_Scancode unsigned-32)
 
   ; https://wiki.libsdl.org/SDL3/SDL_Keycode
-  (define-ftype SDL_Keycode unsigned-32)
+  (define-ftype-enum SDL_Keycode unsigned-32
+    [SDLK_UNKNOWN                               #x00000000]
+    [SDLK_RETURN                                #x0000000d]
+    [SDLK_ESCAPE                                #x0000001b]
+    [SDLK_BACKSPACE                             #x00000008]
+    [SDLK_TAB                                   #x00000009]
+    [SDLK_SPACE                                 #x00000020]
+    [SDLK_EXCLAIM                               #x00000021]
+    [SDLK_DBLAPOSTROPHE                         #x00000022]
+    [SDLK_HASH                                  #x00000023]
+    [SDLK_DOLLAR                                #x00000024]
+    [SDLK_PERCENT                               #x00000025]
+    [SDLK_AMPERSAND                             #x00000026]
+    [SDLK_APOSTROPHE                            #x00000027]
+    [SDLK_LEFTPAREN                             #x00000028]
+    [SDLK_RIGHTPAREN                            #x00000029]
+    [SDLK_ASTERISK                              #x0000002a]
+    [SDLK_PLUS                                  #x0000002b]
+    [SDLK_COMMA                                 #x0000002c]
+    [SDLK_MINUS                                 #x0000002d]
+    [SDLK_PERIOD                                #x0000002e]
+    [SDLK_SLASH                                 #x0000002f]
+    [SDLK_0                                     #x00000030]
+    [SDLK_1                                     #x00000031]
+    [SDLK_2                                     #x00000032]
+    [SDLK_3                                     #x00000033]
+    [SDLK_4                                     #x00000034]
+    [SDLK_5                                     #x00000035]
+    [SDLK_6                                     #x00000036]
+    [SDLK_7                                     #x00000037]
+    [SDLK_8                                     #x00000038]
+    [SDLK_9                                     #x00000039]
+    [SDLK_COLON                                 #x0000003a]
+    [SDLK_SEMICOLON                             #x0000003b]
+    [SDLK_LESS                                  #x0000003c]
+    [SDLK_EQUALS                                #x0000003d]
+    [SDLK_GREATER                               #x0000003e]
+    [SDLK_QUESTION                              #x0000003f]
+    [SDLK_AT                                    #x00000040]
+    [SDLK_LEFTBRACKET                           #x0000005b]
+    [SDLK_BACKSLASH                             #x0000005c]
+    [SDLK_RIGHTBRACKET                          #x0000005d]
+    [SDLK_CARET                                 #x0000005e]
+    [SDLK_UNDERSCORE                            #x0000005f]
+    [SDLK_GRAVE                                 #x00000060]
+    [SDLK_A                                     #x00000061]
+    [SDLK_B                                     #x00000062]
+    [SDLK_C                                     #x00000063]
+    [SDLK_D                                     #x00000064]
+    [SDLK_E                                     #x00000065]
+    [SDLK_F                                     #x00000066]
+    [SDLK_G                                     #x00000067]
+    [SDLK_H                                     #x00000068]
+    [SDLK_I                                     #x00000069]
+    [SDLK_J                                     #x0000006a]
+    [SDLK_K                                     #x0000006b]
+    [SDLK_L                                     #x0000006c]
+    [SDLK_M                                     #x0000006d]
+    [SDLK_N                                     #x0000006e]
+    [SDLK_O                                     #x0000006f]
+    [SDLK_P                                     #x00000070]
+    [SDLK_Q                                     #x00000071]
+    [SDLK_R                                     #x00000072]
+    [SDLK_S                                     #x00000073]
+    [SDLK_T                                     #x00000074]
+    [SDLK_U                                     #x00000075]
+    [SDLK_V                                     #x00000076]
+    [SDLK_W                                     #x00000077]
+    [SDLK_X                                     #x00000078]
+    [SDLK_Y                                     #x00000079]
+    [SDLK_Z                                     #x0000007a]
+    [SDLK_LEFTBRACE                             #x0000007b]
+    [SDLK_PIPE                                  #x0000007c]
+    [SDLK_RIGHTBRACE                            #x0000007d]
+    [SDLK_TILDE                                 #x0000007e]
+    [SDLK_DELETE                                #x0000007f]
+    [SDLK_PLUSMINUS                             #x000000b1]
+    [SDLK_CAPSLOCK                              #x40000039]
+    [SDLK_F1                                    #x4000003a]
+    [SDLK_F2                                    #x4000003b]
+    [SDLK_F3                                    #x4000003c]
+    [SDLK_F4                                    #x4000003d]
+    [SDLK_F5                                    #x4000003e]
+    [SDLK_F6                                    #x4000003f]
+    [SDLK_F7                                    #x40000040]
+    [SDLK_F8                                    #x40000041]
+    [SDLK_F9                                    #x40000042]
+    [SDLK_F10                                   #x40000043]
+    [SDLK_F11                                   #x40000044]
+    [SDLK_F12                                   #x40000045]
+    [SDLK_PRINTSCREEN                           #x40000046]
+    [SDLK_SCROLLLOCK                            #x40000047]
+    [SDLK_PAUSE                                 #x40000048]
+    [SDLK_INSERT                                #x40000049]
+    [SDLK_HOME                                  #x4000004a]
+    [SDLK_PAGEUP                                #x4000004b]
+    [SDLK_END                                   #x4000004d]
+    [SDLK_PAGEDOWN                              #x4000004e]
+    [SDLK_RIGHT                                 #x4000004f]
+    [SDLK_LEFT                                  #x40000050]
+    [SDLK_DOWN                                  #x40000051]
+    [SDLK_UP                                    #x40000052]
+    [SDLK_NUMLOCKCLEAR                          #x40000053]
+    [SDLK_KP_DIVIDE                             #x40000054]
+    [SDLK_KP_MULTIPLY                           #x40000055]
+    [SDLK_KP_MINUS                              #x40000056]
+    [SDLK_KP_PLUS                               #x40000057]
+    [SDLK_KP_ENTER                              #x40000058]
+    [SDLK_KP_1                                  #x40000059]
+    [SDLK_KP_2                                  #x4000005a]
+    [SDLK_KP_3                                  #x4000005b]
+    [SDLK_KP_4                                  #x4000005c]
+    [SDLK_KP_5                                  #x4000005d]
+    [SDLK_KP_6                                  #x4000005e]
+    [SDLK_KP_7                                  #x4000005f]
+    [SDLK_KP_8                                  #x40000060]
+    [SDLK_KP_9                                  #x40000061]
+    [SDLK_KP_0                                  #x40000062]
+    [SDLK_KP_PERIOD                             #x40000063]
+    [SDLK_APPLICATION                           #x40000065]
+    [SDLK_POWER                                 #x40000066]
+    [SDLK_KP_EQUALS                             #x40000067]
+    [SDLK_F13                                   #x40000068]
+    [SDLK_F14                                   #x40000069]
+    [SDLK_F15                                   #x4000006a]
+    [SDLK_F16                                   #x4000006b]
+    [SDLK_F17                                   #x4000006c]
+    [SDLK_F18                                   #x4000006d]
+    [SDLK_F19                                   #x4000006e]
+    [SDLK_F20                                   #x4000006f]
+    [SDLK_F21                                   #x40000070]
+    [SDLK_F22                                   #x40000071]
+    [SDLK_F23                                   #x40000072]
+    [SDLK_F24                                   #x40000073]
+    [SDLK_EXECUTE                               #x40000074]
+    [SDLK_HELP                                  #x40000075]
+    [SDLK_MENU                                  #x40000076]
+    [SDLK_SELECT                                #x40000077]
+    [SDLK_STOP                                  #x40000078]
+    [SDLK_AGAIN                                 #x40000079]
+    [SDLK_UNDO                                  #x4000007a]
+    [SDLK_CUT                                   #x4000007b]
+    [SDLK_COPY                                  #x4000007c]
+    [SDLK_PASTE                                 #x4000007d]
+    [SDLK_FIND                                  #x4000007e]
+    [SDLK_MUTE                                  #x4000007f]
+    [SDLK_VOLUMEUP                              #x40000080]
+    [SDLK_VOLUMEDOWN                            #x40000081]
+    [SDLK_KP_COMMA                              #x40000085]
+    [SDLK_KP_EQUALSAS400                        #x40000086]
+    [SDLK_ALTERASE                              #x40000099]
+    [SDLK_SYSREQ                                #x4000009a]
+    [SDLK_CANCEL                                #x4000009b]
+    [SDLK_CLEAR                                 #x4000009c]
+    [SDLK_PRIOR                                 #x4000009d]
+    [SDLK_RETURN2                               #x4000009e]
+    [SDLK_SEPARATOR                             #x4000009f]
+    [SDLK_OUT                                   #x400000a0]
+    [SDLK_OPER                                  #x400000a1]
+    [SDLK_CLEARAGAIN                            #x400000a2]
+    [SDLK_CRSEL                                 #x400000a3]
+    [SDLK_EXSEL                                 #x400000a4]
+    [SDLK_KP_00                                 #x400000b0]
+    [SDLK_KP_000                                #x400000b1]
+    [SDLK_THOUSANDSSEPARATOR                    #x400000b2]
+    [SDLK_DECIMALSEPARATOR                      #x400000b3]
+    [SDLK_CURRENCYUNIT                          #x400000b4]
+    [SDLK_CURRENCYSUBUNIT                       #x400000b5]
+    [SDLK_KP_LEFTPAREN                          #x400000b6]
+    [SDLK_KP_RIGHTPAREN                         #x400000b7]
+    [SDLK_KP_LEFTBRACE                          #x400000b8]
+    [SDLK_KP_RIGHTBRACE                         #x400000b9]
+    [SDLK_KP_TAB                                #x400000ba]
+    [SDLK_KP_BACKSPACE                          #x400000bb]
+    [SDLK_KP_A                                  #x400000bc]
+    [SDLK_KP_B                                  #x400000bd]
+    [SDLK_KP_C                                  #x400000be]
+    [SDLK_KP_D                                  #x400000bf]
+    [SDLK_KP_E                                  #x400000c0]
+    [SDLK_KP_F                                  #x400000c1]
+    [SDLK_KP_XOR                                #x400000c2]
+    [SDLK_KP_POWER                              #x400000c3]
+    [SDLK_KP_PERCENT                            #x400000c4]
+    [SDLK_KP_LESS                               #x400000c5]
+    [SDLK_KP_GREATER                            #x400000c6]
+    [SDLK_KP_AMPERSAND                          #x400000c7]
+    [SDLK_KP_DBLAMPERSAND                       #x400000c8]
+    [SDLK_KP_VERTICALBAR                        #x400000c9]
+    [SDLK_KP_DBLVERTICALBAR                     #x400000ca]
+    [SDLK_KP_COLON                              #x400000cb]
+    [SDLK_KP_HASH                               #x400000cc]
+    [SDLK_KP_SPACE                              #x400000cd]
+    [SDLK_KP_AT                                 #x400000ce]
+    [SDLK_KP_EXCLAM                             #x400000cf]
+    [SDLK_KP_MEMSTORE                           #x400000d0]
+    [SDLK_KP_MEMRECALL                          #x400000d1]
+    [SDLK_KP_MEMCLEAR                           #x400000d2]
+    [SDLK_KP_MEMADD                             #x400000d3]
+    [SDLK_KP_MEMSUBTRACT                        #x400000d4]
+    [SDLK_KP_MEMMULTIPLY                        #x400000d5]
+    [SDLK_KP_MEMDIVIDE                          #x400000d6]
+    [SDLK_KP_PLUSMINUS                          #x400000d7]
+    [SDLK_KP_CLEAR                              #x400000d8]
+    [SDLK_KP_CLEARENTRY                         #x400000d9]
+    [SDLK_KP_BINARY                             #x400000da]
+    [SDLK_KP_OCTAL                              #x400000db]
+    [SDLK_KP_DECIMAL                            #x400000dc]
+    [SDLK_KP_HEXADECIMAL                        #x400000dd]
+    [SDLK_LCTRL                                 #x400000e0]
+    [SDLK_LSHIFT                                #x400000e1]
+    [SDLK_LALT                                  #x400000e2]
+    [SDLK_LGUI                                  #x400000e3]
+    [SDLK_RCTRL                                 #x400000e4]
+    [SDLK_RSHIFT                                #x400000e5]
+    [SDLK_RALT                                  #x400000e6]
+    [SDLK_RGUI                                  #x400000e7]
+    [SDLK_MODE                                  #x40000101]
+    [SDLK_SLEEP                                 #x40000102]
+    [SDLK_WAKE                                  #x40000103]
+    [SDLK_CHANNEL_INCREMENT                     #x40000104]
+    [SDLK_CHANNEL_DECREMENT                     #x40000105]
+    [SDLK_MEDIA_PLAY                            #x40000106]
+    [SDLK_MEDIA_PAUSE                           #x40000107]
+    [SDLK_MEDIA_RECORD                          #x40000108]
+    [SDLK_MEDIA_FAST_FORWARD                    #x40000109]
+    [SDLK_MEDIA_REWIND                          #x4000010a]
+    [SDLK_MEDIA_NEXT_TRACK                      #x4000010b]
+    [SDLK_MEDIA_PREVIOUS_TRACK                  #x4000010c]
+    [SDLK_MEDIA_STOP                            #x4000010d]
+    [SDLK_MEDIA_EJECT                           #x4000010e]
+    [SDLK_MEDIA_PLAY_PAUSE                      #x4000010f]
+    [SDLK_MEDIA_SELECT                          #x40000110]
+    [SDLK_AC_NEW                                #x40000111]
+    [SDLK_AC_OPEN                               #x40000112]
+    [SDLK_AC_CLOSE                              #x40000113]
+    [SDLK_AC_EXIT                               #x40000114]
+    [SDLK_AC_SAVE                               #x40000115]
+    [SDLK_AC_PRINT                              #x40000116]
+    [SDLK_AC_PROPERTIES                         #x40000117]
+    [SDLK_AC_SEARCH                             #x40000118]
+    [SDLK_AC_HOME                               #x40000119]
+    [SDLK_AC_BACK                               #x4000011a]
+    [SDLK_AC_FORWARD                            #x4000011b]
+    [SDLK_AC_STOP                               #x4000011c]
+    [SDLK_AC_REFRESH                            #x4000011d]
+    [SDLK_AC_BOOKMARKS                          #x4000011e]
+    [SDLK_SOFTLEFT                              #x4000011f]
+    [SDLK_SOFTRIGHT                             #x40000120]
+    [SDLK_CALL                                  #x40000121]
+    [SDLK_ENDCALL                               #x40000122]
+    [SDLK_LEFT_TAB                              #x20000001]
+    [SDLK_LEVEL5_SHIFT                          #x20000002]
+    [SDLK_MULTI_KEY_COMPOSE                     #x20000003]
+    [SDLK_LMETA                                 #x20000004]
+    [SDLK_RMETA                                 #x20000005]
+    [SDLK_LHYPER                                #x20000006]
+    [SDLK_RHYPER                                #x20000007])
 
   ; https://wiki.libsdl.org/SDL3/SDL_Keymod
   (define-ftype SDL_Keymod
@@ -700,8 +1249,8 @@
             [key                        SDL_Keycode]
             [mod                        SDL_Keymod]
             [raw                        unsigned-16]
-            [down                       unsigned-8]
-            [repeat                     unsigned-8]))
+            [down                       stdbool]
+            [repeat                     stdbool]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_MouseMotionEvent
   (define-ftype SDL_MouseMotionEvent
@@ -724,7 +1273,7 @@
             [windowID                   SDL_WindowID]
             [which                      SDL_MouseID]
             [button                     unsigned-8]
-            [down                       unsigned-8]
+            [down                       stdbool]
             [clicks                     unsigned-8]
             [_                          unsigned-8]
             [x                          float]
@@ -784,8 +1333,8 @@
             [resolve_texture            (* SDL_GPUTexture)]
             [resolve_mip_level          unsigned-32]
             [resolve_layer              unsigned-32]
-            [cycle                      bool]
-            [cycle_resolve_texture      bool]
+            [cycle                      stdbool]
+            [cycle_resolve_texture      stdbool]
             [_                          unsigned-8]
             [_                          unsigned-8]))
 
@@ -797,7 +1346,7 @@
             [store_op                   SDL_GPUStoreOp]
             [stencil_load_op            SDL_GPULoadOp]
             [stencil_store_op           SDL_GPUStoreOp]
-            [cycle                      bool]
+            [cycle                      stdbool]
             [clear_stencil              unsigned-8]
             [mip_level                  unsigned-8]
             [layer                      unsigned-8]))
@@ -821,7 +1370,7 @@
             [num_storage_textures       unsigned-32]
             [num_storage_buffers        unsigned-32]
             [num_uniform_buffers        unsigned-32]
-            [props                      SDL_PropertiesID]))
+            [_                          SDL_PropertiesID]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUStencilOp
   (define-ftype-enum SDL_GPUStencilOp unsigned-32
@@ -861,9 +1410,9 @@
             [front_stencil_state        SDL_GPUStencilOpState]
             [compare_mask               unsigned-8]
             [write_mask                 unsigned-8]
-            [enable_depth_test          bool]
-            [enable_depth_write         bool]
-            [enable_stencil_test        bool]
+            [enable_depth_test          stdbool]
+            [enable_depth_write         stdbool]
+            [enable_stencil_test        stdbool]
             [_                          unsigned-8]
             [_                          unsigned-8]
             [_                          unsigned-8]))
@@ -911,8 +1460,8 @@
             [dst_alpha_blendfactor      SDL_GPUBlendFactor]
             [alpha_blend_op             SDL_GPUBlendOp]
             [color_write_mask           SDL_GPUColorComponentFlags]
-            [enable_blend               bool]
-            [enable_color_write_mask    bool]
+            [enable_blend               stdbool]
+            [enable_color_write_mask    stdbool]
             [_                          unsigned-8]
             [_                          unsigned-8]))
 
@@ -926,7 +1475,7 @@
     (struct [color_target_descriptions  (* SDL_GPUColorTargetDescription)]
             [num_color_targets          unsigned-32]
             [depth_stencil_format       SDL_GPUTextureFormat]
-            [has_depth_stencil_target   bool]
+            [has_depth_stencil_target   stdbool]
             [_                          unsigned-8]
             [_                          unsigned-8]
             [_                          unsigned-8]))
@@ -955,8 +1504,8 @@
             [depth_bias_constant_factor float]
             [depth_bias_clamp           float]
             [depth_bias_slope_factor    float]
-            [enable_depth_bias          bool]
-            [enable_depth_clip          bool]
+            [enable_depth_bias          stdbool]
+            [enable_depth_clip          stdbool]
             [_                          unsigned-8]
             [_                          unsigned-8]))
 
@@ -971,8 +1520,8 @@
   (define-ftype SDL_GPUMultisampleState
     (struct [sample_count               SDL_GPUSampleCount]
             [sample_mask                unsigned-32]
-            [enable_mask                bool]
-            [enable_alpha_to_coverage   bool]
+            [enable_mask                stdbool]
+            [enable_alpha_to_coverage   stdbool]
             [_                          unsigned-8]
             [_                          unsigned-8]))
 
@@ -1054,7 +1603,7 @@
             [multisample_state          SDL_GPUMultisampleState]
             [depth_stencil_state        SDL_GPUDepthStencilState]
             [target_info                SDL_GPUGraphicsPipelineTargetInfo]
-            [props                      SDL_PropertiesID]))
+            [_                          SDL_PropertiesID]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUBufferUsageFlags
   (define-ftype SDL_GPUBufferUsageFlags
@@ -1070,7 +1619,7 @@
   (define-ftype SDL_GPUBufferCreateInfo
     (struct [usage                      SDL_GPUBufferUsageFlags]
             [size                       unsigned-32]
-            [props                      SDL_PropertiesID]))
+            [_                          SDL_PropertiesID]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUTransferBufferUsage
   (define-ftype-enum SDL_GPUTransferBufferUsage unsigned-32
@@ -1081,7 +1630,7 @@
   (define-ftype SDL_GPUTransferBufferCreateInfo
     (struct [usage                      SDL_GPUTransferBufferUsage]
             [size                       unsigned-32]
-            [props                      SDL_PropertiesID]))
+            [_                          SDL_PropertiesID]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUBufferRegion
   (define-ftype SDL_GPUBufferRegion
@@ -1133,7 +1682,7 @@
             [layer_count_or_depth       unsigned-32]
             [num_levels                 unsigned-32]
             [sample_count               SDL_GPUSampleCount]
-            [props                      SDL_PropertiesID]))
+            [_                          SDL_PropertiesID]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUTextureRegion
   (define-ftype SDL_GPUTextureRegion
@@ -1183,11 +1732,11 @@
             [compare_op                 SDL_GPUCompareOp]
             [min_lod                    float]
             [max_lod                    float]
-            [enable_anisotropy          bool]
-            [enable_compare             bool]
+            [enable_anisotropy          stdbool]
+            [enable_compare             stdbool]
             [_                          unsigned-8]
             [_                          unsigned-8]
-            [props                      SDL_PropertiesID]))
+            [_                          SDL_PropertiesID]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_GPUTextureSamplerBinding
   (define-ftype SDL_GPUTextureSamplerBinding
@@ -1195,7 +1744,7 @@
             [sampler                    (* SDL_GPUSampler)]))
 
   ; https://wiki.libsdl.org/SDL3/SDL_Init
-  (define-foreign-procedure SDL_Init (SDL_InitFlags) bool)
+  (define-foreign-procedure SDL_Init (SDL_InitFlags) stdbool)
 
   ; https://wiki.libsdl.org/SDL3/SDL_Quit
   (define-foreign-procedure SDL_Quit () void)
@@ -1207,10 +1756,10 @@
   (define-foreign-procedure SDL_DestroyWindow ((* SDL_Window)) void)
 
   ; https://wiki.libsdl.org/SDL3/SDL_PollEvent
-  (define-foreign-procedure SDL_PollEvent ((* SDL_Event)) bool)
+  (define-foreign-procedure SDL_PollEvent ((* SDL_Event)) stdbool)
 
   ; https://wiki.libsdl.org/SDL3/SDL_SetWindowRelativeMouseMode
-  (define-foreign-procedure SDL_SetWindowRelativeMouseMode ((* SDL_Window) bool) bool)
+  (define-foreign-procedure SDL_SetWindowRelativeMouseMode ((* SDL_Window) stdbool) stdbool)
 
   ; https://wiki.libsdl.org/SDL3/SDL_WarpMouseInWindow
   (define-foreign-procedure SDL_WarpMouseInWindow ((* SDL_Window) float float) void)
@@ -1222,28 +1771,28 @@
   (define-foreign-procedure SDL_GetTicks () unsigned-64)
 
   ; https://wiki.libsdl.org/SDL3/SDL_CreateGPUDevice
-  (define-foreign-procedure SDL_CreateGPUDevice (SDL_GPUShaderFormat bool string) (* SDL_GPUDevice))
+  (define-foreign-procedure SDL_CreateGPUDevice (SDL_GPUShaderFormat stdbool string) (* SDL_GPUDevice))
 
   ; https://wiki.libsdl.org/SDL3/SDL_DestroyGPUDevice
   (define-foreign-procedure SDL_DestroyGPUDevice ((* SDL_GPUDevice)) void)
 
   ; https://wiki.libsdl.org/SDL3/SDL_WaitForGPUIdle
-  (define-foreign-procedure SDL_WaitForGPUIdle ((* SDL_GPUDevice)) bool)
+  (define-foreign-procedure SDL_WaitForGPUIdle ((* SDL_GPUDevice)) stdbool)
 
   ; https://wiki.libsdl.org/SDL3/SDL_ClaimWindowForGPUDevice
-  (define-foreign-procedure SDL_ClaimWindowForGPUDevice ((* SDL_GPUDevice) (* SDL_Window)) bool)
+  (define-foreign-procedure SDL_ClaimWindowForGPUDevice ((* SDL_GPUDevice) (* SDL_Window)) stdbool)
 
   ; https://wiki.libsdl.org/SDL3/SDL_ReleaseWindowFromGPUDevice
   (define-foreign-procedure SDL_ReleaseWindowFromGPUDevice ((* SDL_GPUDevice) (* SDL_Window)) void)
 
   ; https://wiki.libsdl.org/SDL3/SDL_GetWindowSizeInPixels
-  (define-foreign-procedure SDL_GetWindowSizeInPixels ((* SDL_Window) (* int) (* int)) bool)
+  (define-foreign-procedure SDL_GetWindowSizeInPixels ((* SDL_Window) (* int) (* int)) stdbool)
 
   ; https://wiki.libsdl.org/SDL3/SDL_AcquireGPUCommandBuffer
   (define-foreign-procedure SDL_AcquireGPUCommandBuffer ((* SDL_GPUDevice)) (* SDL_GPUCommandBuffer))
 
   ; https://wiki.libsdl.org/SDL3/SDL_SubmitGPUCommandBuffer
-  (define-foreign-procedure SDL_SubmitGPUCommandBuffer ((* SDL_GPUCommandBuffer)) bool)
+  (define-foreign-procedure SDL_SubmitGPUCommandBuffer ((* SDL_GPUCommandBuffer)) stdbool)
 
   ; https://wiki.libsdl.org/SDL3/SDL_SubmitGPUCommandBufferAndAcquireFence
   (define-foreign-procedure SDL_SubmitGPUCommandBufferAndAcquireFence ((* SDL_GPUCommandBuffer)) (* SDL_GPUFence))
@@ -1251,7 +1800,7 @@
   (define-ftype SDL_GPUFence* (* SDL_GPUFence))
 
   ; https://wiki.libsdl.org/SDL3/SDL_WaitForGPUFences
-  (define-foreign-procedure SDL_WaitForGPUFences ((* SDL_GPUDevice) bool (* SDL_GPUFence*) unsigned-32) bool)
+  (define-foreign-procedure SDL_WaitForGPUFences ((* SDL_GPUDevice) stdbool (* SDL_GPUFence*) unsigned-32) stdbool)
 
   ; https://wiki.libsdl.org/SDL3/SDL_ReleaseGPUFence
   (define-foreign-procedure SDL_ReleaseGPUFence ((* SDL_GPUDevice) (* SDL_GPUFence)) void)
@@ -1259,7 +1808,7 @@
   (define-ftype SDL_GPUTexture* (* SDL_GPUTexture))
 
   ; https://wiki.libsdl.org/SDL3/SDL_WaitAndAcquireGPUSwapchainTexture
-  (define-foreign-procedure SDL_WaitAndAcquireGPUSwapchainTexture ((* SDL_GPUCommandBuffer) (* SDL_Window) (* SDL_GPUTexture*) uptr uptr) bool)
+  (define-foreign-procedure SDL_WaitAndAcquireGPUSwapchainTexture ((* SDL_GPUCommandBuffer) (* SDL_Window) (* SDL_GPUTexture*) uptr uptr) stdbool)
 
   ; https://wiki.libsdl.org/SDL3/SDL_BeginGPURenderPass
   (define-foreign-procedure SDL_BeginGPURenderPass ((* SDL_GPUCommandBuffer) (* SDL_GPUColorTargetInfo) unsigned-32 (* SDL_GPUDepthStencilTargetInfo)) (* SDL_GPURenderPass))
@@ -1298,7 +1847,7 @@
   (define-foreign-procedure SDL_ReleaseGPUTransferBuffer ((* SDL_GPUDevice) (* SDL_GPUTransferBuffer)) void)
 
   ; https://wiki.libsdl.org/SDL3/SDL_MapGPUTransferBuffer
-  (define-foreign-procedure SDL_MapGPUTransferBuffer ((* SDL_GPUDevice) (* SDL_GPUTransferBuffer) bool) void*)
+  (define-foreign-procedure SDL_MapGPUTransferBuffer ((* SDL_GPUDevice) (* SDL_GPUTransferBuffer) stdbool) void*)
 
   ; https://wiki.libsdl.org/SDL3/SDL_UnmapGPUTransferBuffer
   (define-foreign-procedure SDL_UnmapGPUTransferBuffer ((* SDL_GPUDevice) (* SDL_GPUTransferBuffer)) void)
@@ -1310,7 +1859,7 @@
   (define-foreign-procedure SDL_EndGPUCopyPass ((* SDL_GPUCopyPass)) void)
 
   ; https://wiki.libsdl.org/SDL3/SDL_UploadToGPUBuffer
-  (define-foreign-procedure SDL_UploadToGPUBuffer ((* SDL_GPUCopyPass) (* SDL_GPUTransferBufferLocation) (* SDL_GPUBufferRegion) bool) void)
+  (define-foreign-procedure SDL_UploadToGPUBuffer ((* SDL_GPUCopyPass) (* SDL_GPUTransferBufferLocation) (* SDL_GPUBufferRegion) stdbool) void)
 
   ; https://wiki.libsdl.org/SDL3/SDL_BindGPUVertexBuffers
   (define-foreign-procedure SDL_BindGPUVertexBuffers ((* SDL_GPURenderPass) unsigned-32 (* SDL_GPUBufferBinding) unsigned-32) void)
@@ -1337,7 +1886,7 @@
   (define-foreign-procedure SDL_ReleaseGPUTexture ((* SDL_GPUDevice) (* SDL_GPUTexture)) void)
 
   ; https://wiki.libsdl.org/SDL3/SDL_UploadToGPUTexture
-  (define-foreign-procedure SDL_UploadToGPUTexture ((* SDL_GPUCopyPass) (* SDL_GPUTextureTransferInfo) (* SDL_GPUTextureRegion) bool) void)
+  (define-foreign-procedure SDL_UploadToGPUTexture ((* SDL_GPUCopyPass) (* SDL_GPUTextureTransferInfo) (* SDL_GPUTextureRegion) stdbool) void)
 
   ; https://wiki.libsdl.org/SDL3/SDL_CreateGPUSampler
   (define-foreign-procedure SDL_CreateGPUSampler ((* SDL_GPUDevice) (* SDL_GPUSamplerCreateInfo)) (* SDL_GPUSampler))
@@ -1351,9 +1900,19 @@
   ; https://wiki.libsdl.org/SDL3/SDL_GenerateMipmapsForGPUTexture
   (define-foreign-procedure SDL_GenerateMipmapsForGPUTexture ((* SDL_GPUCommandBuffer) (* SDL_GPUTexture)) void)
 
+  ; https://wiki.libsdl.org/SDL3/SDL_DestroySurface
+  (define-foreign-procedure SDL_DestroySurface ((* SDL_Surface)) void)
+
+  ; https://wiki.libsdl.org/SDL3/SDL_ConvertSurface
+  (define-foreign-procedure SDL_ConvertSurface ((* SDL_Surface) SDL_PixelFormat) (* SDL_Surface))
+
+  ; https://wiki.libsdl.org/SDL3_image/IMG_Load
+  (define-foreign-procedure IMG_Load (string) (* SDL_Surface))
+
   ; https://wiki.libsdl.org/SDL3/FrontPage
   (define (load-sdl3-shared-object)
     (load-shared-object "libSDL3.so")
+    (load-shared-object "libSDL3_image.so")
     (assert (foreign-entry? "SDL_Init"))
     (assert (foreign-entry? "SDL_Quit"))
     (assert (foreign-entry? "SDL_CreateWindow"))
@@ -1370,6 +1929,7 @@
     (assert (foreign-entry? "SDL_GetWindowSizeInPixels"))
     (assert (foreign-entry? "SDL_AcquireGPUCommandBuffer"))
     (assert (foreign-entry? "SDL_SubmitGPUCommandBuffer"))
+    (assert (foreign-entry? "SDL_SubmitGPUCommandBufferAndAcquireFence"))
     (assert (foreign-entry? "SDL_WaitAndAcquireGPUSwapchainTexture"))
     (assert (foreign-entry? "SDL_BeginGPURenderPass"))
     (assert (foreign-entry? "SDL_EndGPURenderPass"))
@@ -1400,4 +1960,7 @@
     (assert (foreign-entry? "SDL_CreateGPUSampler"))
     (assert (foreign-entry? "SDL_ReleaseGPUSampler"))
     (assert (foreign-entry? "SDL_BindGPUFragmentSamplers"))
-    (assert (foreign-entry? "SDL_GenerateMipmapsForGPUTexture"))))
+    (assert (foreign-entry? "SDL_GenerateMipmapsForGPUTexture"))
+    (assert (foreign-entry? "SDL_DestroySurface"))
+    (assert (foreign-entry? "SDL_ConvertSurface"))
+    (assert (foreign-entry? "IMG_Load"))))

@@ -1,22 +1,21 @@
 #!chezscheme
 
 (library (ffi)
-  (export bool
-          ftype-string->char*/null
+  (export string->ftype-char*/null
           ftype-null->false
           ftype-null
           ftype-alloc
           ftype-calloc
           ftype-free
           ftype-offset
+          calloc
+          memcpy
           define-ftype-enum
           define-foreign-procedure)
 
   (import (chezscheme))
 
-  (define-ftype bool unsigned-8)
-
-  (define (ftype-string->char*/null s)
+  (define (string->ftype-char*/null s)
     (let ([fptr (ftype-alloc (add1 (string-length s)) char)])
       (do ([i 0 (add1 i)])
           ((>= i (string-length s))
@@ -41,13 +40,12 @@
   (define get-calloc (delay (foreign-procedure "calloc" (size_t size_t) uptr)))
 
   (define (calloc length size)
-    (meta-cond
-      [(= (optimize-level) 0)
-        (assert (fixnum? length))
-        (assert (fxpositive? length))
-        (assert (fixnum? size))
-        (assert (fxpositive? size))])
     ((get-calloc) length size))
+
+  (define get-memcpy (delay (foreign-procedure "memcpy" (uptr uptr size_t) void)))
+
+  (define (memcpy dst src count)
+    ((get-memcpy) dst src count))
 
   (define-syntax ftype-calloc
     (syntax-rules ()
@@ -93,4 +91,5 @@
 
   (meta-cond
     [(= (optimize-level) 0)
-      (assert (foreign-entry? "calloc"))]))
+      (assert (foreign-entry? "calloc"))
+      (assert (foreign-entry? "memcpy"))]))
