@@ -66,6 +66,50 @@
   (assert (equal? (core:walk (core:make-var 'y) state) (make-test-record2 1 70)))
   (assert (equal? (core:walk (core:make-var 'z) state) 1)))
 
+(let ([state
+        (disunify
+          (make-test-record2 1 (core:make-var 'x))
+          (make-test-record2 (core:make-var 'y) 70)
+          core:initial-state)])
+  (assert (core:state? state))
+  (assert (equal? (core:walk (core:make-var 'x) state) (core:make-var 'x)))
+  (assert (equal? (core:walk (core:make-var 'y) state) (core:make-var 'y)))
+  (let ([state (unify (core:make-var 'x) 70 state)])
+    (assert (core:state? state))
+    (assert (not (unify (core:make-var 'y) 1 state))))
+  (let ([state (unify (core:make-var 'x) 71 state)])
+    (assert (core:state? state))
+    (assert (core:state? (unify (core:make-var 'y) 1 state))))
+  (let ([state (unify (core:make-var 'y) 1 state)])
+    (assert (core:state? state))
+    (assert (not (unify (core:make-var 'x) 70 state))))
+  (let ([state (unify (core:make-var 'y) 2 state)])
+    (assert (core:state? state))
+    (assert (core:state? (unify (core:make-var 'x) 70 state)))))
+
+(let ([state
+        (disunify
+          (make-test-record1
+            (make-test-record2 1 (core:make-var 'x))
+            (core:make-var 'y)
+            55)
+          (make-test-record1
+            (core:make-var 'y)
+            (make-test-record2 (core:make-var 'z) 70)
+            55)
+          core:initial-state)])
+  (assert (core:state? state))
+  (assert (equal? (core:walk (core:make-var 'x) state) (core:make-var 'x)))
+  (assert (equal? (core:walk (core:make-var 'y) state) (core:make-var 'y)))
+  (assert (equal? (core:walk (core:make-var 'z) state) (core:make-var 'z)))
+  (let ([state (unify (core:make-var 'x) 70 state)])
+    (assert (core:state? state))
+    (let ([state (unify (core:make-var 'z) 1 state)])
+      (assert (core:state? state))
+      (assert (not (unify (core:make-var 'y) (make-test-record2 1 70) state)))
+      (assert (core:state? (unify (core:make-var 'y) (make-test-record2 2 70) state)))
+      (assert (core:state? (unify (core:make-var 'y) (make-test-record2 1 71) state))))))
+
 (define-record-type char-type
   [parent core:type]
   [protocol (lambda (new)

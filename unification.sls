@@ -1,7 +1,5 @@
 #!chezscheme
 
-; TODO bi-imply
-
 (library (unification)
   (export unify
           disunify)
