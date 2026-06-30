@@ -14,15 +14,18 @@
           state-environment
           state-environment-set
           state-environment-remove
+          default-walk-extension
+          walk-extension
           walk
           type-of
+          default-unify-extension
+          unify-extension
           unify
           imply)
 
   (import (chezscheme)
           (hash-map)
           (hash-set)
-          (ad-hoc)
           (only (utilities) option ~>)
           (dbg))
 
@@ -311,18 +314,44 @@
                           type-constraints
                           (state-environment state)))))))
 
-  (define-generic-procedure (walk e state)
+  (define (default-walk-extension e #:state) e)
+
+  (define walk-extension
+    (make-parameter default-walk-extension
+      (lambda (walk-extension)
+        (meta-cond
+          [(zero? (optimize-level))
+            (unless (procedure? walk-extension)
+              (assertion-violationf
+                'walk-extension
+                "expected (procedure? walk-extension) but got ~s"
+                walk-extension))
+            (unless (= (procedure-arity-mask walk-extension) #b100)
+              (assertion-violation
+                'walk-extension
+                "expected (= (procedure-arity-mask walk-extension) #b100)"))
+            (lambda (e state)
+              (unless (state? state)
+                (assertion-violationf
+                  'walk-extension
+                  "expected (state? state) but got ~s"
+                  state))
+              (walk-extension e state))]
+          [else walk-extension]))))
+
+  (define (walk e state)
     (meta-cond [(zero? (optimize-level))
                   (unless (state? state)
                     (assertion-violationf
                       'walk
                       "expected (state? state) but got ~s"
                       state))])
-    (let loop ([e e])
-      (cond [(pair? e) (cons (loop (car e)) (loop (cdr e)))]
-            [(vector? e) (vector-map loop e)]
-            [(and (var? e) (hash-map-lookup (state-substitutions state) e)) => (lambda (x/y) (loop (cdr x/y)))]
-            [else e])))
+    (let ([walk-extension (walk-extension)])
+      (let loop ([e e])
+        (cond [(pair? e) (cons (loop (car e)) (loop (cdr e)))]
+              [(vector? e) (vector-map loop e)]
+              [(and (var? e) (hash-map-lookup (state-substitutions state) e)) => (lambda (x/y) (loop (cdr x/y)))]
+              [else (walk-extension e state)]))))
 
   (define (type-of x t state)
     (meta-cond [(zero? (optimize-level))
@@ -356,7 +385,38 @@
                                       (state-environment state)))])
             (and ((type-predicate) t x) state)))))
 
-  (define-generic-procedure (unify x y state)
+  (define (default-unify-extension x y state) (and (equal? x y) state))
+
+  (define unify-extension
+    (make-parameter default-unify-extension
+      (lambda (unify-extension)
+        (meta-cond
+          [(zero? (optimize-level))
+            (unless (procedure? unify-extension)
+              (assertion-violationf
+                'unify-extension
+                "expected (procedure? unify-extension) but got ~s"
+                unify-extension))
+            (unless (= (procedure-arity-mask unify-extension) #b1000)
+              (assertion-violation
+                'unify-extension
+                "expected (= (procedure-arity-mask unify-extension) #b1000)"))
+            (lambda (x y state)
+              (unless (state? state)
+                (assertion-violationf
+                  'unify-extension
+                  "expected (state? state) but got ~s"
+                  state))
+              (let ([result (unify-extension x y state)])
+                (unless (or (not result) (state? result))
+                  (assertion-violationf
+                    'unify-extension
+                    "expected (or (not result) (state? result)) but got ~s"
+                    result))
+                result))]
+          [else unify-extension]))))
+
+  (define (unify x y state)
     (meta-cond [(zero? (optimize-level))
                   (when state
                     (unless (state? state)
@@ -364,21 +424,23 @@
                         'unify
                         "expected (state? state) or #f but got ~s"
                         state)))])
-    (and state
-      (let ([x (walk x state)] [y (walk y state)])
-        (cond [(var? x) (if (equal? x y) state (extend-substitutions x y state))]
-              [(var? y) (extend-substitutions y x state)]
-              [(and (pair? x) (pair? y))
-                (cond [(unify (car x) (car y) state) => (lambda (state) (unify (cdr x) (cdr y) state))]
-                      [else #f])]
-              [(and (vector? x) (vector? y))
-                (and (= (vector-length x) (vector-length y))
-                  (let loop ([i (sub1 (vector-length x))] [state state])
-                    (if (nonnegative? i)
-                        (cond [(unify (vector-ref x i) (vector-ref y i) state) => (lambda (state) (loop (sub1 i) state))]
-                              [else #f])
-                        state)))]
-              [else (and (equal? x y) state)]))))
+    (let ([unify-extension (unify-extension)])
+      (let unify ([x x] [y y] [state state])
+        (and state
+          (let ([x (walk x state)] [y (walk y state)])
+            (cond [(var? x) (if (equal? x y) state (extend-substitutions x y state))]
+                  [(var? y) (extend-substitutions y x state)]
+                  [(and (pair? x) (pair? y))
+                    (cond [(unify (car x) (car y) state) => (lambda (state) (unify (cdr x) (cdr y) state))]
+                          [else #f])]
+                  [(and (vector? x) (vector? y))
+                    (and (= (vector-length x) (vector-length y))
+                      (let loop ([i (sub1 (vector-length x))] [state state])
+                        (if (nonnegative? i)
+                            (cond [(unify (vector-ref x i) (vector-ref y i) state) => (lambda (state) (loop (sub1 i) state))]
+                                  [else #f])
+                            state)))]
+                  [else (unify-extension x y state)]))))))
 
   (define (imply antecedent consequent state)
     (meta-cond [(zero? (optimize-level))

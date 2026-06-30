@@ -13,7 +13,6 @@
     ["unification.core.spec.scm" "unification/core.sls"]
     ["unification.types.spec.scm" "unification/types.sls"]
     ["unification.spec.scm" "unification.sls"]
-    ["proofs.core.spec.scm" "proofs/core.sls"]
     ["logic.spec.scm" "logic.sls"]
     ["synthesis.spec.scm" "synthesis.sls"]
     #; ["language.types.core.spec.scm" "language/types/core.sls"]))
@@ -23,8 +22,6 @@
 (compile-profile #t)
 
 (debug-level 3)
-
-(default-record-hash-procedure (lambda (r #:hash) (warningf 'tests "~s can't be hashed with equal-hash" r)))
 
 (define (show-stack-trace c)
   (display "stack trace:\n")

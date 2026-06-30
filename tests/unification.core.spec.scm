@@ -4,7 +4,6 @@
         (unification core)
         (hash-map)
         (tests generator)
-        (ad-hoc)
         (only (utilities) ~> ~~>)
         (dbg))
 
@@ -668,18 +667,21 @@
 (define-record-type my-record
   [fields x y])
 
-(define-method! (walk [e (record-type-uid (record-type-descriptor my-record))]
-                      [state (record-type-uid (record-type-descriptor state))])
-  (make-my-record
-    (walk (my-record-x e) state)
-    (walk (my-record-y e) state)))
+(walk-extension
+  (lambda (e state)
+    (cond [(my-record? e)
+            (make-my-record
+              (walk (my-record-x e) state)
+              (walk (my-record-y e) state))]
+          [else (default-walk-extension e state)])))
 
-(define-method! (unify  [x (record-type-uid (record-type-descriptor my-record))]
-                        [y (record-type-uid (record-type-descriptor my-record))]
-                        [state (record-type-uid (record-type-descriptor state))])
-  (~> state
-      (unify (my-record-x x) (my-record-x y) <>)
-      (unify (my-record-y x) (my-record-y y) <>)))
+(unify-extension
+  (lambda (x y state)
+    (cond [(and (my-record? x) (my-record? y))
+            (~> state
+                (unify (my-record-x x) (my-record-x y) <>)
+                (unify (my-record-y x) (my-record-y y) <>))]
+          [else (default-unify-extension x y state)])))
 
 (do ([i 0 (fx1+ i)])
     ((fx>= i 10))

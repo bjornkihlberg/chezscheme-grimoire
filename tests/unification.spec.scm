@@ -3,7 +3,6 @@
 (import (chezscheme)
         (unification)
         (prefix (unification core) core:)
-        (ad-hoc)
         (tests generator)
         (only (utilities) ~> ~~>)
         (dbg))
@@ -13,36 +12,59 @@
 (define-record-type test-record1
   [fields a b c])
 
-(define-method! (core:walk  [e (record-type-uid (record-type-descriptor test-record1))]
-                            [state (record-type-uid (record-type-descriptor core:state))])
-  (make-test-record1
-    (core:walk (test-record1-a e) state)
-    (core:walk (test-record1-b e) state)
-    (core:walk (test-record1-c e) state)))
-
-(define-method! (core:unify [x (record-type-uid (record-type-descriptor test-record1))]
-                            [y (record-type-uid (record-type-descriptor test-record1))]
-                            [state (record-type-uid (record-type-descriptor core:state))])
-  (~> state
-      (unify (test-record1-a x) (test-record1-a y) <>)
-      (unify (test-record1-b x) (test-record1-b y) <>)
-      (unify (test-record1-c x) (test-record1-c y) <>)))
-
 (define-record-type test-record2
   [fields x y])
 
-(define-method! (core:walk  [e (record-type-uid (record-type-descriptor test-record2))]
-                            [state (record-type-uid (record-type-descriptor core:state))])
-  (make-test-record2
-    (core:walk (test-record2-x e) state)
-    (core:walk (test-record2-y e) state)))
+(record-type-equal-procedure (record-type-descriptor test-record1)
+  (lambda (a b e?) (and (e? (test-record1-a a) (test-record1-a b))
+                        (e? (test-record1-b a) (test-record1-b b))
+                        (e? (test-record1-c a) (test-record1-c b)))))
 
-(define-method! (core:unify [x (record-type-uid (record-type-descriptor test-record2))]
-                            [y (record-type-uid (record-type-descriptor test-record2))]
-                            [state (record-type-uid (record-type-descriptor core:state))])
-  (~> state
-      (unify (test-record2-x x) (test-record2-x y) <>)
-      (unify (test-record2-y x) (test-record2-y y) <>)))
+(record-type-equal-procedure (record-type-descriptor test-record2)
+  (lambda (a b e?) (and (e? (test-record2-x a) (test-record2-x b))
+                        (e? (test-record2-y a) (test-record2-y b)))))
+
+(core:walk-extension
+  (lambda (e state)
+    (cond [(test-record1? e)
+            (make-test-record1
+              (core:walk (test-record1-a e) state)
+              (core:walk (test-record1-b e) state)
+              (core:walk (test-record1-c e) state))]
+          [(test-record2? e)
+            (make-test-record2
+              (core:walk (test-record2-x e) state)
+              (core:walk (test-record2-y e) state))]
+          [else (core:default-walk-extension e state)])))
+
+(core:unify-extension
+  (lambda (x y state)
+    (cond [(and (test-record1? x) (test-record1? y))
+            (~> state
+                (unify (test-record1-a x) (test-record1-a y) <>)
+                (unify (test-record1-b x) (test-record1-b y) <>)
+                (unify (test-record1-c x) (test-record1-c y) <>))]
+          [(and (test-record2? x) (test-record2? y))
+            (~> state
+                (unify (test-record2-x x) (test-record2-x y) <>)
+                (unify (test-record2-y x) (test-record2-y y) <>))]
+          [else (core:default-unify-extension x y state)])))
+
+(let ([state
+        (unify
+          (make-test-record1
+            (make-test-record2 1 (core:make-var 'x))
+            (core:make-var 'y)
+            55)
+          (make-test-record1
+            (core:make-var 'y)
+            (make-test-record2 (core:make-var 'z) 70)
+            55)
+          core:initial-state)])
+  (assert (core:state? state))
+  (assert (equal? (core:walk (core:make-var 'x) state) 70))
+  (assert (equal? (core:walk (core:make-var 'y) state) (make-test-record2 1 70)))
+  (assert (equal? (core:walk (core:make-var 'z) state) 1)))
 
 (define-record-type char-type
   [parent core:type]
