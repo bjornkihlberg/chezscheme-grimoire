@@ -11,8 +11,7 @@
     ["amb.spec.scm" "amb.sls"]
     ["unification.core.spec.scm" "unification/core.sls"]
     ["unification.types.spec.scm" "unification/types.sls"]
-    ["unification.spec.scm" "unification.sls"]
-    ["logic.spec.scm" "logic.sls"]))
+    ["unification.spec.scm" "unification.sls"]))
 
 (print-gensym 'pretty)
 
