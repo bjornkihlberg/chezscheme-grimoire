@@ -15,14 +15,11 @@
           (dbg))
 
   (define-syntax (when-match code)
-    (syntax-case code (quasiquote unquote unquote-splicing stream record-rtd -> ?)
+    (syntax-case code (quasiquote unquote unquote-splicing stream record-rtd -> @ ?)
       [(_ value pattern body body* ...) (identifier? #'pattern)
         (if (free-identifier=? #'pattern #'_)
             #'(begin body body* ...)
             #'(let ([pattern value]) body body* ...))]
-
-      [(_ value (? predicate pattern) body body* ...)
-        #'(when (predicate value) (when-match value pattern body body* ...))]
 
       [(_ value (stream) body body* ...)
         #'(when (stream-null? value) body body* ...)]
@@ -50,16 +47,19 @@
               (when-match head `pattern
                 (when-match tail `(pattern* ... . patterns) body body* ...))))]
 
-      [(_ value (id expr pattern) body body* ...) (and (identifier? #'id) (free-identifier=? #'id #'->))
+      [(_ value (-> expr pattern) body body* ...)
         #'(let ([x (expr value)])
             (when-match x pattern body body* ...))]
 
-      [(_ value (id pattern0 pattern1 pattern* ...) body body* ...) (and (identifier? #'id) (free-identifier=? #'id #'@))
+      [(_ value (@ pattern0 pattern1 pattern* ...) body body* ...)
         #`(when-match value pattern0
             #,(let loop ([pattern #'pattern1] [patterns #'(pattern* ...)])
                 (if (null? patterns)
                     #`(when-match value #,pattern body body* ...)
                     #`(when-match value #,pattern #,(loop (car patterns) (cdr patterns))))))]
+
+      [(_ value (? predicate pattern) body body* ...)
+        #'(when (predicate value) (when-match value pattern body body* ...))]
 
       [(_ value pattern body body* ...)
         #'(when (equal? value pattern) body body* ...)]))
