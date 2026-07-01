@@ -3,9 +3,8 @@
 (library (monad)
   (export monad <-)
 
-  (import (except (chezscheme) do))
-
-  (define-syntax (<- code) (syntax-error code "misplaced aux keyword"))
+  (import (chezscheme)
+          (only (auxiliary-keywords) <-))
 
   (define-syntax monad
     (syntax-rules (<- let let* letrec let-values let*-values)
