@@ -89,3 +89,9 @@
 
 (assert (equal? (match (stream 76) [(stream x y . _) (add1 x)])
         (void)))
+
+(assert (equal? (match 5 [(? odd? x) (add1 x)])
+        6))
+
+(assert (equal? (match 6 [(? odd? x) (add1 x)])
+        (void)))

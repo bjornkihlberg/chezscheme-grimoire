@@ -15,11 +15,14 @@
           (dbg))
 
   (define-syntax (when-match code)
-    (syntax-case code (quasiquote unquote unquote-splicing stream -> ?)
+    (syntax-case code (quasiquote unquote unquote-splicing stream record-rtd -> ?)
       [(_ value pattern body body* ...) (identifier? #'pattern)
         (if (free-identifier=? #'pattern #'_)
             #'(begin body body* ...)
             #'(let ([pattern value]) body body* ...))]
+
+      [(_ value (? predicate pattern) body body* ...)
+        #'(when (predicate value) (when-match value pattern body body* ...))]
 
       [(_ value (stream) body body* ...)
         #'(when (stream-null? value) body body* ...)]
