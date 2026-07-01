@@ -5,9 +5,9 @@
 (define test-suite
   '(["hash-map.spec.scm" "hash-map.sls"]
     ["hash-set.spec.scm" "hash-set.sls"]
+    ["stream.spec.scm" "stream.sls"]
     ["match.spec.scm" "match.sls"]
     ["monad.spec.scm" "monad.sls"]
-    ["stream.spec.scm" "stream.sls"]
     ["amb.spec.scm" "amb.sls"]
     ["unification.core.spec.scm" "unification/core.sls"]
     ["unification.types.spec.scm" "unification/types.sls"]

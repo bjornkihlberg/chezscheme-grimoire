@@ -5,14 +5,33 @@
 
   (import (chezscheme)
           (only (auxiliary-keywords) -> @ ?)
+          (only (stream)
+            stream
+            stream?
+            stream-null?
+            stream-pair?
+            stream-head
+            stream-tail)
           (dbg))
 
   (define-syntax (when-match code)
-    (syntax-case code (quasiquote unquote unquote-splicing -> ?)
+    (syntax-case code (quasiquote unquote unquote-splicing stream -> ?)
       [(_ value pattern body body* ...) (identifier? #'pattern)
         (if (free-identifier=? #'pattern #'_)
             #'(begin body body* ...)
             #'(let ([pattern value]) body body* ...))]
+
+      [(_ value (stream) body body* ...)
+        #'(when (stream-null? value) body body* ...)]
+
+      [(_ value (stream pattern . patterns) body body* ...)
+        #'(when (stream-pair? value)
+            (let ([head (stream-head value)]
+                  [tail (stream-tail value)])
+              (when-match head pattern (when-match tail (stream . patterns) body body* ...))))]
+
+      [(_ value (stream . pattern) body body* ...)
+        #'(when (stream? value) (when-match value pattern body body* ...))]
 
       [(_ value `,pattern body body* ...)
         #'(when-match value pattern body body* ...)]

@@ -2,6 +2,7 @@
 
 (import (chezscheme)
         (match)
+        (stream)
         (dbg))
 
 (assert (equal? (match (list 1 2 3) [`(,x ,@_) x]) 1))
@@ -55,3 +56,36 @@
             [x (? (even? x) x) (? #t (* x 11))]
             [(@ (-> odd? #f) (-> positive? #t) x) (add1 x)])
           77))
+
+(assert (equal? (match (stream) [(stream) 66])
+        66))
+
+(assert (equal? (match (stream 1 2 3) [(stream) 66])
+        (void)))
+
+(assert (equal? (match (stream 76) [(stream x) (add1 x)])
+        77))
+
+(assert (equal? (match (stream 76) [(stream x y) (add1 x)])
+        (void)))
+
+(assert (equal? (match (stream 76) [(stream 76) 'yay])
+        'yay))
+
+(assert (equal? (match (stream 76) [(stream 77) 'yay])
+        (void)))
+
+(assert (equal? (match (stream 76 3) [(stream x y) (+ x y)])
+        79))
+
+(assert (equal? (match (stream 76 3 2 1) [(stream x . y) (stream->list y)])
+        '(3 2 1)))
+
+(assert (equal? (match (stream 76 1 2 3) [(stream x _ . _) (add1 x)])
+        77))
+
+(assert (equal? (match (stream 76) [(stream x . _) (add1 x)])
+        77))
+
+(assert (equal? (match (stream 76) [(stream x y . _) (add1 x)])
+        (void)))
