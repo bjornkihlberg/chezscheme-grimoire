@@ -160,17 +160,11 @@
                       'read-json
                       "expected (or (string? input) (input-port? input)) but got ~s"
                       input))])
-    (cond [(string? input)
-            (let ([input (open-string-input-port input)])
-              (get-json-datum
-                (lambda () (get-char input))
-                (lambda () (lookahead-char input))))]
-          [(textual-port? input)
-            (get-json-datum
-              (lambda () (get-char input))
-              (lambda () (lookahead-char input)))]
-          [else
-            (assert (binary-port? input))
-            (get-json-datum
-              (lambda () (integer->char (get-u8 input)))
-              (lambda () (integer->char (lookahead-u8 input))))])))
+    (let ([input (if (string? input) (open-string-input-port input) input)])
+      (if (textual-port? input)
+          (get-json-datum
+            (lambda () (get-char input))
+            (lambda () (lookahead-char input)))
+          (get-json-datum
+            (lambda () (integer->char (get-u8 input)))
+            (lambda () (integer->char (lookahead-u8 input))))))))
