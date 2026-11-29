@@ -307,40 +307,39 @@
         (meta-cond [(fx= (debug-level) 3) (assert (or (not result) (pair? result)))])
         result)))
 
-  (meta-cond
-    [(fx= (debug-level) 3)
-      (record-writer (record-type-descriptor hash-map)
-        (lambda (r textual-output-port wr)
-          (put-string textual-output-port "#[hash-map ")
-          (wr (hash-map-size r) textual-output-port)
-          (put-char textual-output-port #\])))]
-    [else
-      (record-writer (record-type-descriptor leaf)
-        (lambda (r textual-output-port wr)
-          (put-char textual-output-port #\()
-          (wr (leaf-key r) textual-output-port)
-          (put-char textual-output-port #\space)
-          (wr (leaf-value r) textual-output-port)
-          (put-char textual-output-port #\))))
+    (record-writer (record-type-descriptor leaf)
+      (lambda (r textual-output-port wr)
+        (put-char textual-output-port #\()
+        (wr (caar (leaf-alist-key/value r)) textual-output-port)
+        (put-char textual-output-port #\space)
+        (wr (cdar (leaf-alist-key/value r)) textual-output-port)
+        (put-char textual-output-port #\))
+        (for-each (lambda (key/value)
+                    (put-string textual-output-port " (")
+                    (wr (car key/value) textual-output-port)
+                    (put-char textual-output-port #\space)
+                    (wr (cdr key/value) textual-output-port)
+                    (put-char textual-output-port #\)))
+                  (cdr (leaf-alist-key/value r)))))
 
-      (record-writer (record-type-descriptor branch)
-        (lambda (r textual-output-port wr)
-          (vector-for-each
-            (lambda (item)
-              (when item
-                (when (leaf? item) (put-char textual-output-port #\space))
-                (wr item textual-output-port)))
-            (branch-items r))))
+    (record-writer (record-type-descriptor branch)
+      (lambda (r textual-output-port wr)
+        (vector-for-each
+          (lambda (item)
+            (when item
+              (when (leaf? item) (put-char textual-output-port #\space))
+              (wr item textual-output-port)))
+          (branch-items r))))
 
-      (record-writer (record-type-descriptor hash-map)
-        (lambda (r textual-output-port wr)
-          (put-string textual-output-port "#[hash-map")
-          (cond [(branch? (hash-map-content r))
-                  (wr (hash-map-content r) textual-output-port)]
-                [(leaf? (hash-map-content r))
-                  (put-char textual-output-port #\space)
-                  (wr (hash-map-content r) textual-output-port)])
-          (put-char textual-output-port #\])))])
+    (record-writer (record-type-descriptor hash-map)
+      (lambda (r textual-output-port wr)
+        (put-string textual-output-port "#[hash-map")
+        (cond [(branch? (hash-map-content r))
+                (wr (hash-map-content r) textual-output-port)]
+              [(leaf? (hash-map-content r))
+                (put-char textual-output-port #\space)
+                (wr (hash-map-content r) textual-output-port)])
+        (put-char textual-output-port #\])))
 
   (record-type-hash-procedure (record-type-descriptor leaf)
     (lambda (r #:hash) (leaf-hash r)))

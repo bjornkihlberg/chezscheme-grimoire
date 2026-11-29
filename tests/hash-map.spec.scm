@@ -233,7 +233,20 @@
                   (hash-map->alist (apply hash-map alist-k/v)))))))
 
 (assert (equal? (format "~s" (apply hash-map '([a . 1] [b . 2] [c . 3])))
-                "#[hash-map 3]"))
+                "#[hash-map (a 1) (c 3) (b 2)]"))
+
+(let ([hm0 (hash-map '[71 . 1] '[#\G . 2])]
+      [hm1 (hash-map '[#\G . 2] '[71 . 1])]
+      [hm2 (hash-map '[71 . 1] '[#\G . 1])]
+      [hm3 (hash-map '[#\G . 1] '[71 . 1])])
+  (assert (equal? (format "~s" hm0) "#[hash-map (71 1) (#\\G 2)]"))
+  (assert (equal? (format "~s" hm1) "#[hash-map (71 1) (#\\G 2)]"))
+  (assert (equal? (format "~s" hm2) "#[hash-map (#\\G 1) (71 1)]"))
+  (assert (equal? (format "~s" hm3) "#[hash-map (71 1) (#\\G 1)]"))
+  (assert (equal? hm0 hm1))
+  (assert (= (equal-hash hm0) (equal-hash hm1)))
+  (assert (equal? hm2 hm3))
+  (assert (= (equal-hash hm2) (equal-hash hm3))))
 
 (assert (equal? (hash-map-delete (hash-map) (gensym)) (hash-map)))
 
