@@ -140,7 +140,28 @@
 
 (assert (hash-set? (hash-set)))
 (assert (zero? (hash-set-size (hash-set))))
-(assert (string=? (format #f "~s" (hash-set)) "#[hash-set 0]"))
+(assert (string=? (format #f "~s" (hash-set)) "#[hash-set]"))
+(assert (string=? (format #f "~s" (hash-set 3)) "#[hash-set 3]"))
+(assert (string=? (format #f "~s" (hash-set 'a 'b 'c 1 2 3)) "#[hash-set a 2 c 3 1 b]"))
+
+(let ([hs0 (hash-set 71)]
+      [hs1 (hash-set #\G)]
+      [hs2 (hash-set 71 #\G)]
+      [hs3 (hash-set #\G 71)])
+  (assert (= (equal-hash hs0) (equal-hash hs1) (equal-hash hs2) (equal-hash hs3)))
+  (assert (not (equal? hs0 hs1)))
+  (assert (not (equal? hs0 hs2)))
+  (assert (not (equal? hs0 hs3)))
+  (assert (not (equal? hs1 hs2)))
+  (assert (not (equal? hs1 hs3)))
+  (assert (equal? hs2 hs3)))
+
+(let ([hs0 (hash-set 'a 'b 'c 71 #\G)]
+      [hs1 (hash-set 'a 'b 'c #\G 71)])
+  (assert (string=? (format #f "~s" hs0) "#[hash-set a c #\\G 71 b]"))
+  (assert (string=? (format #f "~s" hs1) "#[hash-set a c 71 #\\G b]"))
+  (assert (= (equal-hash hs0) (equal-hash hs1)))
+  (assert (equal? hs0 hs1)))
 
 (define (gen:value)
   ((gen:one-of

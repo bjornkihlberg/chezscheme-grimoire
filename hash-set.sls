@@ -307,36 +307,25 @@
             (meta-cond [(fx= (debug-level) 3) (assert (boolean? result))])
             result))]))
 
-  (meta-cond
-    [(fx= (debug-level) 3)
-      (record-writer (record-type-descriptor hash-set)
-        (lambda (r textual-output-port wr)
-          (put-string textual-output-port "#[hash-set ")
-          (wr (hash-set-size r) textual-output-port)
-          (put-char textual-output-port #\])))]
-    [else
-      (record-writer (record-type-descriptor leaf)
-        (lambda (r textual-output-port wr)
-          (wr (leaf-value r) textual-output-port)))
+    (record-writer (record-type-descriptor leaf)
+      (lambda (r textual-output-port wr)
+        (for-each
+          (lambda (x)
+            (put-char textual-output-port #\space)
+            (wr x textual-output-port))
+          (leaf-value r))))
 
-      (record-writer (record-type-descriptor branch)
-        (lambda (r textual-output-port wr)
-          (vector-for-each
-            (lambda (item)
-              (when item
-                (when (leaf? item) (put-char textual-output-port #\space))
-                (wr item textual-output-port)))
-            (branch-items r))))
+    (record-writer (record-type-descriptor branch)
+      (lambda (r textual-output-port wr)
+        (vector-for-each
+          (lambda (item) (when item (wr item textual-output-port)))
+          (branch-items r))))
 
-      (record-writer (record-type-descriptor hash-set)
-        (lambda (r textual-output-port wr)
-          (put-string textual-output-port "#[hash-set")
-          (cond [(branch? (hash-set-content r))
-                  (wr (hash-set-content r) textual-output-port)]
-                [(leaf? (hash-set-content r))
-                  (put-char textual-output-port #\space)
-                  (wr (hash-set-content r) textual-output-port)])
-          (put-char textual-output-port #\])))])
+    (record-writer (record-type-descriptor hash-set)
+      (lambda (r textual-output-port wr)
+        (put-string textual-output-port "#[hash-set")
+        (when (hash-set-content r) (wr (hash-set-content r) textual-output-port))
+        (put-char textual-output-port #\])))
 
   (record-type-hash-procedure (record-type-descriptor leaf)
     (lambda (r #:hash) (leaf-hash r)))
@@ -349,7 +338,14 @@
 
   (record-type-equal-procedure (record-type-descriptor leaf)
     (lambda (a b e?) (and (= (leaf-hash a) (leaf-hash b))
-                          (e? (leaf-value a) (leaf-value b)))))
+                          (= (length (leaf-value a)) (length (leaf-value b)))
+                          (for-all
+                            (lambda (a)
+                              (exists
+                                (lambda (b)
+                                  (e? a b))
+                                (leaf-value b)))
+                            (leaf-value a)))))
 
   (record-type-equal-procedure (record-type-descriptor branch)
     (lambda (a b e?) (and (= (branch-hash a) (branch-hash b))
