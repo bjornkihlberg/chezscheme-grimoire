@@ -17,10 +17,9 @@
 
   (define (string->ftype-char*/null s)
     (let ([fptr (ftype-alloc (add1 (string-length s)) char)])
-      (do ([i 0 (add1 i)])
-          ((>= i (string-length s))
-            (ftype-set! char () fptr (string-length s) #\nul)
-            fptr)
+      (ftype-set! char () fptr (string-length s) #\nul)
+      (do ([i (sub1 (string-length s)) (sub1 i)])
+          ((negative? i) fptr)
         (ftype-set! char () fptr i (string-ref s i)))))
 
   (define (ftype-null->false fptr) (if (ftype-pointer-null? fptr) #f fptr))
