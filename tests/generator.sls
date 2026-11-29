@@ -66,6 +66,6 @@
           (let ([n (bitwise-bit-count mask)])
             (if (zero? n)
                 acc
-                (let ([i (assert (bitwise-nth-bit mask (random n)))] )
+                (let ([i (assert (bitwise-nth-bit mask (random n)))])
                   (loop (cons (vector-ref items i) acc)
                         (bitwise-xor mask (bitwise-arithmetic-shift-left 1 i)))))))))))
