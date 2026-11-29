@@ -13,7 +13,7 @@
       ],
       "group": "build",
       "presentation": {
-        "reveal": "never",
+        "reveal": "always",
         "clear": true,
         "focus": false,
         "echo": true,
