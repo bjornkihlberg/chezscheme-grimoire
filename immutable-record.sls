@@ -44,6 +44,7 @@
                                   (put-char textual-output-port #\space)
                                   (wr (field-accessor* self) textual-output-port)) ...
                                 (put-char textual-output-port #\]))))
+                        (record-type-hash-procedure rtd (lambda (r hash) (hash (list (field-accessor* r) ...))))
                         (values rtd
                                 (record-constructor rcd)
                                 (record-constructor rtd)
