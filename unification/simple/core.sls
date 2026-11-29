@@ -1,0 +1,109 @@
+#!chezscheme
+
+(library (unification simple core)
+  (export empty-state
+          state?
+          state-substitutions
+
+          make-var
+          var?
+          var-id
+
+          walk
+          unify)
+
+  (import (chezscheme)
+          (immutable-record)
+          (dbg))
+
+  (define-immutable-record (state substitutions)
+    (lambda (new)
+      (lambda (substitutions)
+        (meta-cond [(= (debug-level) 3)
+                      (assert (list? substitutions))
+                      (for-each
+                        (lambda (substitution)
+                          (assert (pair? substitution))
+                          (assert (var? (car substitution))))
+                        substitutions)])
+        (new substitutions)))
+    #f)
+
+  (define (extend-state x y state)
+    (meta-cond [(= (debug-level) 3)
+                  (assert (state? state))
+                  (assert (var? x))
+                  (assert (not (equal? x y)))
+                  (assert (not (assoc x (state-substitutions state))))])
+    (make-state (cons (cons x y) (state-substitutions state))))
+
+  (define empty-state (make-state '()))
+
+  (define-immutable-record (var id)
+    (lambda (new)
+      (case-lambda
+        [() (new (gensym "tmp"))]
+        [(id) (new id)]))
+    #f)
+
+  (define (default-walk-extension e #:walk) e)
+
+  (define walk
+    (case-lambda
+      [(e state) (walk e state default-walk-extension)]
+      [(e state ext)
+        (meta-cond [(zero? (optimize-level))
+                      (unless (state? state)
+                        (assertion-violationf
+                          'walk
+                          "expected (state? state) but got ~s"
+                          state))
+                      (unless (procedure? ext)
+                        (assertion-violationf
+                          'walk
+                          "expected (procedure? ext) but got ~s"
+                          ext))
+                      (unless (logbit? 2 (procedure-arity-mask ext))
+                        (assertion-violation
+                          'walk
+                          "expected (logbit? 2 (procedure-arity-mask ext))"))])
+        (let loop ([e e])
+          (cond [(pair? e) (cons (loop (car e)) (loop (cdr e)))]
+                [(vector? e) (vector-map loop e)]
+                [(and (var? e) (assoc e (state-substitutions state))) => (lambda (x/y) (loop (cdr x/y)))]
+                [else (ext e loop)]))]))
+
+  (define (default-unify-extension x y state #:unify) (and (equal? x y) state))
+
+  (define unify
+    (case-lambda
+      [(x y state) (unify x y state default-unify-extension)]
+      [(x y state ext)
+        (meta-cond [(zero? (optimize-level))
+                      (unless (state? state)
+                        (assertion-violationf
+                          'unify
+                          "expected (state? state) but got ~s"
+                          state))
+                      (unless (procedure? ext)
+                        (assertion-violationf
+                          'unify
+                          "expected (procedure? ext) but got ~s"
+                          ext))
+                      (unless (logbit? 4 (procedure-arity-mask ext))
+                        (assertion-violation
+                          'unify
+                          "expected (logbit? 4 (procedure-arity-mask ext))"))])
+        (let ([x (walk x state)]
+              [y (walk y state)])
+          (cond [(and (var? x) (var? y) (equal? x y)) state]
+                [(var? x) (extend-state x y state)]
+                [(var? y) (extend-state y x state)]
+                [(and (vector? x) (vector? y))
+                  (and (= (vector-length x) (vector-length y))
+                    (do ([i (sub1 (vector-length x)) (sub1 i)] [state state (unify (vector-ref x i) (vector-ref y i) state)])
+                        ((or (not state) (negative? i)) state)))]
+                [(and (pair? x) (pair? y))
+                  (let ([state (unify (car x) (car y) state)])
+                    (and state (unify (cdr x) (cdr y) state)))]
+                [else (ext x y state unify)]))])))
