@@ -1,10 +1,7 @@
 #!chezscheme
 
 (import (chezscheme)
-        (unification simple core)
-        (tests generator)
-        (only (utilities) ~> ~~>)
-        (dbg))
+        (unification simple core))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'walk))
             (assert (equal? (condition-message e) "expected (state? state) but got ~s"))
