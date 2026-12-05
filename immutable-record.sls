@@ -7,6 +7,8 @@
 
   (define-syntax (define-immutable-record code)
     (syntax-case code ()
+      [(_ formals) #'(define-immutable-record formals #f)]
+      [(_ formals protocol) #'(define-immutable-record formals protocol #f)]
       [(_ (name field* ...) protocol writer)
         (begin
           (unless (identifier? #'name) (syntax-violation 'define-immutable-record "expected identifier? but got" #'name))
