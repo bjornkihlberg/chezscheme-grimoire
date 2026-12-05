@@ -2,6 +2,7 @@
 
 (library (unification simple strict)
   (export ==
+          in
           conde
           fresh
           run*
@@ -9,7 +10,11 @@
           failure)
 
   (import (chezscheme)
-          (unification simple core))
+          (rename (unification simple core)
+            [in member-of])
+          (hash-set)
+          (hash-map)
+          (dbg))
 
   (define (== x y)
     (lambda (state)
@@ -21,6 +26,24 @@
                         state))])
       (cond [(unify x y state) => list]
             [else '()])))
+
+  (define in
+    (case-lambda
+      [(x) failure]
+      [(x y) (== x y)]
+      [(x . ys)
+        (if (or (pair? x) (not (var? x)) (exists (lambda (y) (or (pair? y) (var? y))) ys))
+            (lambda (s) (fold-left (lambda (acc y) (cond [(unify x y s) => (lambda (s) (cons s acc))] [else acc])) '() ys))
+            (lambda (s)
+              (meta-cond [(fx= (debug-level) 3)
+                            (assert (var? x))
+                            (for-each
+                              (lambda (y)
+                                (assert (not (pair? y)))
+                                (assert (not (var? y))))
+                              ys)])
+              (cond [(member-of x (apply hash-set ys) s) => list]
+                    [else '()])))]))
 
   (define disj
     (case-lambda
@@ -59,9 +82,13 @@
     (syntax-rules ()
       [(_ q e e* ...)
         (with-vars (q)
-          (map
-            (lambda (s) (walk q s))
-            ((conj e e* ...) empty-state)))]))
+          (apply append
+            (map
+              (lambda (s)
+                (let ([x (walk q s)])
+                  (cond [(and (var? x) (hash-map-lookup (state-domains s) x)) => (lambda (x/domain) (hash-set->list (cdr x/domain)))]
+                        [else (list x)])))
+            ((conj e e* ...) empty-state))))]))
 
   (define (success s) (list s))
 

@@ -50,3 +50,50 @@
                   (== 44 q)
                   failure)
                 '()))
+
+(assert (equal? (run* q
+                  (in `(,q . 4) '(3 . 4) '(2 . 2) '(1 . 4)))
+                '(1 3)))
+
+(assert (equal? (run* q
+                  (in `(,q . 5) '(3 . 4) '(2 . 2) '(1 . 4)))
+                '()))
+
+(assert (equal? (run* q
+                  (in `(1 . 4) '(3 . 4) '(2 . 2) '(1 . 4))
+                  (== q 1337))
+                '(1337)))
+
+(assert (equal? (run* q
+                  (in `(1 . 5) '(3 . 4) '(2 . 2) '(1 . 4)))
+                '()))
+
+(assert (equal? (run* q
+                  (in q '(3 . 4) '(2 . 2) '(1 . 4)))
+                '((1 . 4) (2 . 2) (3 . 4))))
+
+(assert (equal? (run* q
+                  (in q 3))
+                '(3)))
+
+(assert (equal? (run* q
+                  (in q)
+                  (== q 2))
+                '()))
+
+(assert (equal? (run* q
+                  (fresh (a b)
+                    (in q a b)
+                    (== a 3)
+                    (== b 2)))
+                '(2 3)))
+
+(assert (equal? (run* q
+                  (in q 1 2 3)
+                  (in q 2 3 4))
+                '(3 2)))
+
+(assert (equal? (run* q
+                  (in q 1 2 3)
+                  (in q 'a 'b 'c))
+                '()))
