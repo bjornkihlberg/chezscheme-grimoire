@@ -3,6 +3,32 @@
 (import (chezscheme)
         (unification simple core))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'walk-extension))
+            (assert (equal? (condition-message e) "expected (procedure? walk-extension) but got ~s"))
+            (assert (equal? (condition-irritants e) '("hello")))]
+          [else (raise e)])
+  (walk-extension "hello")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'walk-extension))
+         0   (assert (equal? (condition-message e) "expected (logbit? 2 (procedure-arity-mask walk-extension))"))]
+          [else (raise e)])
+  (walk-extension (lambda () 1337))
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'unify-extension))
+            (assert (equal? (condition-message e) "expected (procedure? unify-extension) but got ~s"))
+            (assert (equal? (condition-irritants e) '(#f)))]
+          [else (raise e)])
+  (unify-extension #f)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'unify-extension))
+         0   (assert (equal? (condition-message e) "expected (logbit? 4 (procedure-arity-mask unify-extension))"))]
+          [else (raise e)])
+  (unify-extension (lambda (x #:y) x))
+  (assert #f))
+
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'walk))
             (assert (equal? (condition-message e) "expected (state? state) but got ~s"))
             (assert (equal? (condition-irritants e) '(40)))]
@@ -10,37 +36,11 @@
   (walk "hello" 40)
   (assert #f))
 
-(guard (e [(and (who-condition? e) (eq? (condition-who e) 'walk))
-            (assert (equal? (condition-message e) "expected (procedure? ext) but got ~s"))
-            (assert (equal? (condition-irritants e) '(#f)))]
-          [else (raise e)])
-  (walk 99 empty-state #f)
-  (assert #f))
-
-(guard (e [(and (who-condition? e) (eq? (condition-who e) 'walk))
-            (assert (equal? (condition-message e) "expected (logbit? 2 (procedure-arity-mask ext))"))]
-          [else (raise e)])
-  (walk #t empty-state even?)
-  (assert #f))
-
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'unify))
             (assert (equal? (condition-message e) "expected (state? state) but got ~s"))
             (assert (equal? (condition-irritants e) '(42)))]
           [else (raise e)])
   (unify "hello" 99 42)
-  (assert #f))
-
-(guard (e [(and (who-condition? e) (eq? (condition-who e) 'unify))
-            (assert (equal? (condition-message e) "expected (procedure? ext) but got ~s"))
-            (assert (equal? (condition-irritants e) '(55)))]
-          [else (raise e)])
-  (unify "hello" 99 empty-state 55)
-  (assert #f))
-
-(guard (e [(and (who-condition? e) (eq? (condition-who e) 'unify))
-            (assert (equal? (condition-message e) "expected (logbit? 4 (procedure-arity-mask ext))"))]
-          [else (raise e)])
-  (unify "hello" 99 empty-state even?)
   (assert #f))
 
 (assert (var? (make-var 'x)))
