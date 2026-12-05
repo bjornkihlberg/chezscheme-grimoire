@@ -100,13 +100,13 @@
               [(var? x)
                 (cond [(hash-map-lookup (state-domains state) x) =>
                         (lambda (x/domain)
-                          (and (hash-set-contains? (cdr x/domain) y)
+                          (and (not (pair? y)) (hash-set-contains? (cdr x/domain) y)
                             (make-state `([,x . ,y] ,@(state-substitutions state)) (hash-map-delete (state-domains state) x))))]
                       [else (make-state `([,x . ,y] ,@(state-substitutions state)) (state-domains state))])]
               [(var? y)
                 (cond [(hash-map-lookup (state-domains state) y) =>
                         (lambda (y/domain)
-                          (and (hash-set-contains? (cdr y/domain) x)
+                          (and (not (pair? x)) (hash-set-contains? (cdr y/domain) x)
                             (make-state `([,y . ,x] ,@(state-substitutions state)) (hash-map-delete (state-domains state) y))))]
                       [else (make-state `([,y . ,x] ,@(state-substitutions state)) (state-domains state))])]
               [(and (pair? x) (pair? y))
@@ -151,4 +151,4 @@
                   [(= (hash-set-size domain) 1)
                     (make-state `([,var . ,(car (hash-set->list domain))] ,@(state-substitutions state)) (state-domains state))]
                   [else (make-state (state-substitutions state) (hash-map-insert (state-domains state) `[,var . ,domain]))])
-            (and (hash-set-contains? domain var) state))))))
+            (and (not (pair? var)) (hash-set-contains? domain var) state))))))
