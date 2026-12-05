@@ -47,6 +47,13 @@
             (assert (equal? (condition-message e) "expected (hash-map? hm) but got ~s"))
             (assert (equal? (condition-irritants e) '("huey")))]
           [else (raise e)])
+  (hash-map-delete "huey")
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'hash-map-delete))
+            (assert (equal? (condition-message e) "expected (hash-map? hm) but got ~s"))
+            (assert (equal? (condition-irritants e) '("huey")))]
+          [else (raise e)])
   (hash-map-delete "huey" "dewey")
   (assert #f))
 
@@ -248,7 +255,12 @@
   (assert (equal? hm2 hm3))
   (assert (= (equal-hash hm2) (equal-hash hm3))))
 
-(assert (equal? (hash-map-delete (hash-map) (gensym)) (hash-map)))
+(let ([hm (hash-map)])
+  (assert (eq? (hash-map-delete hm) hm))
+  (assert (eq? (hash-map-delete hm (gensym)) hm)))
+
+(let ([a (gensym)] [b (gensym)] [c (gensym)] [x (gensym)])
+  (assert (equal? (hash-map-delete (hash-map `[,a . 1] `[,b . 2] `[,c . 3]) a x c) (hash-map `[,b . 2]))))
 
 (parameterize ([random-seed 234567])
   (do ([i 100 (fx1- i)])
