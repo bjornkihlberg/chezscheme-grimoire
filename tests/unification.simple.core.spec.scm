@@ -3,6 +3,19 @@
 (import (chezscheme)
         (unification simple core))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'ground?-extension))
+            (assert (equal? (condition-message e) "expected (procedure? ground?-extension) but got ~s"))
+            (assert (equal? (condition-irritants e) '(stuff)))]
+          [else (raise e)])
+  (ground?-extension 'stuff)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'ground?-extension))
+         0   (assert (equal? (condition-message e) "expected (logbit? 2 (procedure-arity-mask ground?-extension))"))]
+          [else (raise e)])
+  (ground?-extension (lambda (#:a) 'a))
+  (assert #f))
+
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'walk-extension))
             (assert (equal? (condition-message e) "expected (procedure? walk-extension) but got ~s"))
             (assert (equal? (condition-irritants e) '("hello")))]
@@ -80,3 +93,11 @@
 (let ([x (make-var 'x)]
       [y (make-var 'y)])
   (assert (not (unify (vector x x 2) (vector 3 y y) empty-state))))
+
+(assert (not (ground? (make-var 'x))))
+(assert (ground? 'x))
+(assert (ground? '(x . y)))
+(assert (ground? '(x y z a b c)))
+(assert (not (ground? `(x y z (a b (s t ,(make-var 'u) v) c) w))))
+(assert (not (ground? `(x y z #(a b (s t ,(make-var 'u) v) c) w))))
+(assert (ground? '(x y z #(a b (s t u v) c) w)))

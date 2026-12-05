@@ -9,9 +9,11 @@
           var?
           var-id
 
+          ground?-extension
           walk-extension
           unify-extension
 
+          ground?
           walk
           unify)
 
@@ -46,6 +48,31 @@
       (case-lambda
         [() (new (gensym "tmp"))]
         [(id) (new id)])))
+
+  (define ground?-extension
+    (make-parameter (lambda (e #:ground?) #t)
+      (lambda (ground?-extension)
+        (meta-cond [(zero? (optimize-level))
+                      (unless (procedure? ground?-extension)
+                        (assertion-violationf
+                          'ground?-extension
+                          "expected (procedure? ground?-extension) but got ~s"
+                          ground?-extension))
+                      (unless (logbit? 2 (procedure-arity-mask ground?-extension))
+                        (assertion-violation
+                          'ground?-extension
+                          "expected (logbit? 2 (procedure-arity-mask ground?-extension))"))])
+        ground?-extension)))
+
+  (define (ground? e)
+    (let ([ground?-extension (ground?-extension)])
+      (let loop ([e e])
+        (cond [(var? e) #f]
+              [(pair? e) (and (loop (car e)) (loop (cdr e)))]
+              [(vector? e)
+                (let for ([i (sub1 (vector-length e))])
+                  (if (negative? i) #t (and (loop (vector-ref e i)) (for (sub1 i)))))]
+              [else (ground?-extension e loop)]))))
 
   (define walk-extension
     (make-parameter (lambda (e #:walk) e)
