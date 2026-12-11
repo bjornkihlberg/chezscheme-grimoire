@@ -1,7 +1,8 @@
 #!chezscheme
 
 (library (unification simple core)
-  (export empty-state
+  (export current-fact-checker
+          empty-state
           state?
           state-substitutions
           state-domains
@@ -10,9 +11,12 @@
           var?
           var-id
 
+          ground?
+
           walk
           unify
-          in)
+          in
+          assume)
 
   (import (chezscheme)
           (immutable-record)
@@ -20,9 +24,22 @@
           (hash-map)
           (dbg))
 
-  (define-immutable-record (state substitutions domains)
+  (define current-fact-checker
+    (make-parameter (lambda (e) (meta-cond [(fx= (debug-level) 3) (assert (ground? e))]) 'unknown)
+      (lambda (current-fact-checker)
+        (meta-cond [(zero? (optimize-level))
+                      (unless (procedure? current-fact-checker)
+                        (assertion-violationf 'current-fact-checker
+                          "expected (procedure? current-fact-checker) but got ~s"
+                          current-fact-checker))
+                      (unless (logbit? 1 (procedure-arity-mask current-fact-checker))
+                        (assertion-violation 'current-fact-checker
+                          "expected (logbit? 1 (procedure-arity-mask current-fact-checker))"))])
+        current-fact-checker)))
+
+  (define-immutable-record (state substitutions domains facts)
     (lambda (new)
-      (lambda (substitutions domains)
+      (lambda (substitutions domains facts)
         (meta-cond [(= (debug-level) 3)
                       (assert (list? substitutions))
                       (for-each
@@ -41,12 +58,52 @@
                           (hash-set-for-each domain
                             (lambda (element)
                               (assert (not (var? element)))
-                              (assert (not (pair? element)))))))])
-        (new substitutions domains))))
+                              (assert (not (pair? element)))))))
+                      (assert (list? facts))
+                      (let check ([facts facts])
+                        (unless (null? facts)
+                          (let ([fact/true? (car facts)] [facts (cdr facts)])
+                            (assert (pair? fact/true?))
+                            (assert (boolean? (cdr fact/true?)))
+                            (assert (not (ground? (car fact/true?))))
+                            (let loop ([fact (car fact/true?)])
+                              (cond [(var? fact) (assert (not (assoc fact substitutions)))]
+                                    [(pair? fact)
+                                      (loop (car fact))
+                                      (loop (cdr fact))]))
+                            (assert (not (assoc (car fact/true?) facts)))
+                            (check facts))))
+                      (for-each
+                        (lambda (fact)
+                          (let loop ([fact fact])
+                            (cond [(var? fact) (assert (not (assoc fact substitutions)))]
+                                  [(pair? fact)
+                                    (loop (car fact))
+                                    (loop (cdr fact))])))
+                        facts)])
+        (new substitutions domains facts))))
 
-  (define empty-state (make-state '() (hash-map)))
+  (define empty-state (make-state '() (hash-map) '()))
 
   (define-immutable-record (var id))
+
+  (define (ground? e)
+    (if (pair? e)
+        (and (ground? (car e)) (ground? (cdr e)))
+        (not (var? e))))
+
+  #;
+  (define (fact-contradiction? state)
+    (meta-cond [(fx= (debug-level) 3) (assert (state? state))])
+    (let loop ([facts (state-facts state)])
+      (and (pair? facts)
+        (let ([fact0/true? (car facts)] [facts (cdr facts)])
+          (cond [(assoc (car fact0/true?) facts) =>
+                  (lambda (fact1/true?)
+                    (if (boolean=? (cdr fact0/true?) (cdr fact1/true?))
+                        
+                        #f))]
+                [else (loop facts)])))))
 
   (define (walk e state)
     (meta-cond [(zero? (optimize-level))
@@ -85,30 +142,47 @@
         (cond [(and (var? x) (var? y))
                 (if (equal? x y)
                     state
-                    (cond [(hash-map-lookup (state-domains state) x) =>
-                            (lambda (x/domain)
-                              (cond [(hash-map-lookup (state-domains state) y) =>
-                                      (lambda (y/domain)
-                                        (let ([domain (hash-set-intersect (cdr x/domain) (cdr y/domain))])
-                                          (and (positive? (hash-set-size domain))
-                                            (if (= (hash-set-size domain) 1)
-                                                (let ([item (car (hash-set->list domain))])
-                                                  (make-state `([,x . ,item] [,y . ,item] ,@(state-substitutions state)) (hash-map-delete (state-domains state) x y)))
-                                                (make-state `([,x . ,y] ,@(state-substitutions state)) (hash-map-insert (hash-map-delete (state-domains state) x) `[,y . ,domain]))))))]
-                                    [else (make-state `([,x . ,y] ,@(state-substitutions state)) (hash-map-insert (hash-map-delete (state-domains state) x) `[,y . ,(cdr x/domain)]))]))]
-                          [else (make-state `([,x . ,y] ,@(state-substitutions state)) (state-domains state))]))]
+                    (let ([new-facts (state-facts state)])
+                      (cond [(hash-map-lookup (state-domains state) x) =>
+                              (lambda (x/domain)
+                                (cond [(hash-map-lookup (state-domains state) y) =>
+                                        (lambda (y/domain)
+                                          (let ([domain (hash-set-intersect (cdr x/domain) (cdr y/domain))])
+                                            (and (positive? (hash-set-size domain))
+                                              (if (= (hash-set-size domain) 1)
+                                                  (let ([item (car (hash-set->list domain))])
+                                                    (make-state `([,x . ,item] [,y . ,item] ,@(state-substitutions state))
+                                                                (hash-map-delete (state-domains state) x y)
+                                                                new-facts))
+                                                  (make-state `([,x . ,y] ,@(state-substitutions state))
+                                                              (hash-map-insert (hash-map-delete (state-domains state) x) `[,y . ,domain])
+                                                              new-facts)))))]
+                                      [else (make-state `([,x . ,y] ,@(state-substitutions state))
+                                                        (hash-map-insert (hash-map-delete (state-domains state) x) `[,y . ,(cdr x/domain)])
+                                                        new-facts)]))]
+                            [else (make-state `([,x . ,y] ,@(state-substitutions state))
+                                              (state-domains state)
+                                              new-facts)])))]
               [(var? x)
                 (cond [(hash-map-lookup (state-domains state) x) =>
                         (lambda (x/domain)
                           (and (not (pair? y)) (hash-set-contains? (cdr x/domain) y)
-                            (make-state `([,x . ,y] ,@(state-substitutions state)) (hash-map-delete (state-domains state) x))))]
-                      [else (make-state `([,x . ,y] ,@(state-substitutions state)) (state-domains state))])]
+                            (make-state `([,x . ,y] ,@(state-substitutions state))
+                                        (hash-map-delete (state-domains state) x)
+                                        (state-facts state))))]
+                      [else (make-state `([,x . ,y] ,@(state-substitutions state))
+                                        (state-domains state)
+                                        (state-facts state))])]
               [(var? y)
                 (cond [(hash-map-lookup (state-domains state) y) =>
                         (lambda (y/domain)
                           (and (not (pair? x)) (hash-set-contains? (cdr y/domain) x)
-                            (make-state `([,y . ,x] ,@(state-substitutions state)) (hash-map-delete (state-domains state) y))))]
-                      [else (make-state `([,y . ,x] ,@(state-substitutions state)) (state-domains state))])]
+                            (make-state `([,y . ,x] ,@(state-substitutions state))
+                                        (hash-map-delete (state-domains state) y)
+                                        (state-facts state))))]
+                      [else (make-state `([,y . ,x] ,@(state-substitutions state))
+                                        (state-domains state)
+                                        (state-facts state))])]
               [(and (pair? x) (pair? y))
                 (let ([state (loop (car x) (car y))])
                   (and state (unify (cdr x) (cdr y) state)))]
@@ -146,9 +220,40 @@
                       (let* ([domain (hash-set-intersect (cdr var/domain) domain)])
                         (and (positive? (hash-set-size domain))
                           (if (= (hash-set-size domain) 1)
-                              (make-state `([,var . ,(car (hash-set->list domain))] ,@(state-substitutions state)) (hash-map-delete (state-domains state) var))
-                              (make-state (state-substitutions state) (hash-map-insert (state-domains state) `[,var . ,domain]))))))]
+                              (make-state `([,var . ,(car (hash-set->list domain))] ,@(state-substitutions state))
+                                          (hash-map-delete (state-domains state) var)
+                                          (state-facts state))
+                              (make-state (state-substitutions state)
+                                          (hash-map-insert (state-domains state) `[,var . ,domain])
+                                          (state-facts state))))))]
                   [(= (hash-set-size domain) 1)
-                    (make-state `([,var . ,(car (hash-set->list domain))] ,@(state-substitutions state)) (state-domains state))]
-                  [else (make-state (state-substitutions state) (hash-map-insert (state-domains state) `[,var . ,domain]))])
-            (and (not (pair? var)) (hash-set-contains? domain var) state))))))
+                    (make-state `([,var . ,(car (hash-set->list domain))] ,@(state-substitutions state))
+                                (state-domains state)
+                                (state-facts state))]
+                  [else (make-state (state-substitutions state)
+                                    (hash-map-insert (state-domains state) `[,var . ,domain])
+                                    (state-facts state))])
+            (and (not (pair? var)) (hash-set-contains? domain var) state)))))
+
+  (define (assume fact true? state)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (state? state)
+                    (assertion-violationf
+                      'assume
+                      "expected (state? state) but got ~s"
+                      state))
+                  (unless (boolean? true?)
+                    (assertion-violationf
+                      'assume
+                      "expected (boolean? true?) but got ~s"
+                      state))])
+    (let ([fact (walk fact state)])
+      (cond [(ground? fact) todo]
+            [(assoc fact (state-facts state)) =>
+              (lambda (fact/true?)
+                (if (boolean=? true? (cdr fact/true?))
+                    state
+                    #f))]
+            [else (make-state (state-substitutions state)
+                              (state-domains state)
+                              `([,fact . ,true?] ,@(state-facts state)))]))))

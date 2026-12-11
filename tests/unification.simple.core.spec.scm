@@ -5,6 +5,19 @@
         (hash-set)
         (only (utilities) ~>))
 
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'current-fact-checker))
+            (assert (equal? (condition-message e) "expected (procedure? current-fact-checker) but got ~s"))
+            (assert (equal? (condition-irritants e) '(0)))]
+          [else (raise e)])
+  (current-fact-checker 0)
+  (assert #f))
+
+(guard (e [(and (who-condition? e) (eq? (condition-who e) 'current-fact-checker))
+            (assert (equal? (condition-message e) "expected (logbit? 1 (procedure-arity-mask current-fact-checker))"))]
+          [else (raise e)])
+  (current-fact-checker eq?)
+  (assert #f))
+
 (guard (e [(and (who-condition? e) (eq? (condition-who e) 'walk))
             (assert (equal? (condition-message e) "expected (state? state) but got ~s"))
             (assert (equal? (condition-irritants e) '(40)))]
@@ -203,3 +216,103 @@
       (begin
         (assert (equal? (walk x <>) 'b))
         (assert (equal? (walk y <>) 'b)))))
+
+(assert (ground? 123))
+(assert (ground? '(1 (2 3 (4) ()) 5)))
+(assert (not (ground? (make-var 'x))))
+(assert (not (ground? `(1 (2 3 (4) (,(make-var 'x))) 5))))
+
+(let ([x (make-var 'x)])
+  (~> empty-state
+      (assume `(nice? ,x) #t <>)
+      (assert (eq? (walk x <>) x))))
+
+(let ([x (make-var 'x)])
+  (~> empty-state
+      (assume `(nice? ,x) #f <>)
+      (assert (eq? (walk x <>) x))))
+
+(let ([x (make-var 'x)])
+  (~> empty-state
+      (assume `(nice? ,x) #t <>)
+      (assume `(nice? ,x) #f <>)
+      (assert (not <>))))
+
+(let ([x (make-var 'x)])
+  (let*  ([s0 (assume `(nice? ,x) #t empty-state)]
+          [s1 (assume `(nice? ,x) #t s0)])
+    (assert (eq? s0 s1))))
+
+(let ([x (make-var 'x)])
+  (let*  ([s0 (assume `(nice? ,x) #f empty-state)]
+          [s1 (assume `(nice? ,x) #f s0)])
+    (assert (eq? s0 s1))))
+
+(let ([x (make-var 'x)]
+      [y (make-var 'y)])
+  (~> empty-state
+      (assume `(nice? ,x) #t <>)
+      (assume `(nice? ,y) #f <>)
+      (begin
+        (assert (eq? (walk x <>) x))
+        (assert (eq? (walk y <>) y)))))
+
+(let ([x (make-var 'x)]
+      [y (make-var 'y)]
+      [z (make-var 'z)])
+  (~> empty-state
+      (unify y x <>)
+      (unify y z <>)
+      (assume `(nice? ,x) #t <>)
+      (assume `(nice? ,z) #f <>)
+      (assert (not <>))))
+
+(let ([x (make-var 'x)]
+      [y (make-var 'y)]
+      [z (make-var 'z)])
+  (~> empty-state
+      (unify y x <>)
+      (assume `(nice? ,x) #t <>)
+      (unify y z <>)
+      (assume `(nice? ,z) #f <>)
+      (assert (not <>))))
+
+(let ([x (make-var 'x)]
+      [y (make-var 'y)]
+      [z (make-var 'z)])
+  (~> empty-state
+      (assume `(nice? ,x) #t <>)
+      (unify y x <>)
+      (unify y z <>)
+      (assume `(nice? ,z) #f <>)
+      (assert (not <>))))
+
+(let ([x (make-var 'x)]
+      [y (make-var 'y)]
+      [z (make-var 'z)])
+  (~> empty-state
+      (assume `(nice? ,x) #t <>)
+      (unify y x <>)
+      (assume `(nice? ,z) #f <>)
+      (unify y z <>)
+      (assert (not <>))))
+
+(let ([x (make-var 'x)]
+      [y (make-var 'y)]
+      [z (make-var 'z)])
+  (~> empty-state
+      (unify y x <>)
+      (assume `(nice? ,z) #f <>)
+      (assume `(nice? ,x) #t <>)
+      (unify y z <>)
+      (assert (not <>))))
+
+(let ([x (make-var 'x)]
+      [y (make-var 'y)]
+      [z (make-var 'z)])
+  (~> empty-state
+      (assume `(nice? ,z) #f <>)
+      (unify y x <>)
+      (unify y z <>)
+      (assume `(nice? ,x) #t <>)
+      (assert (not <>))))
