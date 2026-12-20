@@ -14,7 +14,8 @@
     ["unification.types.spec.scm" "unification/types.sls"]
     ["unification.spec.scm" "unification.sls"]
     ["unification.simple.finite-domains.core.spec.scm" "unification/simple/finite-domains/core.sls"]
-    ["unification.simple.finite-domains.spec.scm" "unification/simple/finite-domains.sls"]))
+    ["unification.simple.finite-domains.spec.scm" "unification/simple/finite-domains.sls"]
+    ["static-analsysis.type-checker.simple.spec.scm" "static-analsysis/type-checker/simple.sls"]))
 
 (print-gensym 'pretty)
 
