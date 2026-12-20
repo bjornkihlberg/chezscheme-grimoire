@@ -1,6 +1,6 @@
 #!chezscheme
 
-(library (unification simple strict)
+(library (unification simple finite-domains)
   (export ==
           in
           conde
@@ -10,7 +10,7 @@
           failure)
 
   (import (chezscheme)
-          (rename (unification simple core)
+          (rename (unification simple finite-domains core)
             [in member-of])
           (hash-set)
           (hash-map)

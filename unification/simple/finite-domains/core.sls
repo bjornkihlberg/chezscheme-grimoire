@@ -1,6 +1,6 @@
 #!chezscheme
 
-(library (unification simple core)
+(library (unification simple finite-domains core)
   (export empty-state
           state?
           state-substitutions

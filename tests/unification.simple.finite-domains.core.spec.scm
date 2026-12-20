@@ -1,7 +1,7 @@
 #!chezscheme
 
 (import (chezscheme)
-        (unification simple core)
+        (unification simple finite-domains core)
         (hash-set)
         (only (utilities) ~>))
 

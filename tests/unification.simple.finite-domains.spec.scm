@@ -1,7 +1,7 @@
 #!chezscheme
 
 (import (chezscheme)
-        (unification simple strict)
+        (unification simple finite-domains)
         (dbg))
 
 (guard (e [(and (who-condition? e) (eq? (condition-who e) '==))
@@ -11,7 +11,7 @@
   ((== "hello" 40) 33)
   (assert #f))
 
-(define env (environment '(unification simple strict)))
+(define env (environment '(unification simple finite-domains)))
 
 (guard (e [(syntax-violation? e)
             (assert (string=? (condition-message e)
