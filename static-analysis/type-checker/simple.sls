@@ -43,7 +43,9 @@
         (boolean? obj)
         (fxvector? obj)
         (flvector? obj)
-        (bytevector? obj)))
+        (bytevector? obj)
+        (null? obj)
+        (eof-object? obj)))
 
   (define-immutable-record (meta-type id)
     (lambda (new)
@@ -190,7 +192,11 @@
                 (boolean? t0)
                 (fxvector? t0)
                 (flvector? t0)
-                (bytevector? t0))
+                (bytevector? t0)
+                (null? t0)
+                (null? t1)
+                (eof-object? t0)
+                (eof-object? t1))
             (and (equal? t0 t1) state)]
           [(skolem-type? t0) (and (skolem-type? t1) (symbol=? (skolem-type-id t0) (skolem-type-id t1)) state)]
           [(symbol? t1) (and (eq? t0 Symbol) state)]
