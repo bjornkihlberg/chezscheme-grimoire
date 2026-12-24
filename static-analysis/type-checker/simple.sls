@@ -4,6 +4,18 @@
   (export initial-state
           state?
 
+          Symbol
+          Number
+          String
+          Char
+          Bool
+          FxVector
+          SizedFxVector
+          FlVector
+          SizedFlVector
+          ByteVector
+          SizedByteVector
+
           :>
 
           type?
@@ -23,7 +35,15 @@
         (data-type? obj)
         (function-type? obj)
         (universal-type? obj)
-        (skolem-type? obj)))
+        (skolem-type? obj)
+        (symbol? obj)
+        (number? obj)
+        (string? obj)
+        (char? obj)
+        (boolean? obj)
+        (fxvector? obj)
+        (flvector? obj)
+        (bytevector? obj)))
 
   (define-immutable-record (meta-type id)
     (lambda (new)
@@ -95,6 +115,33 @@
 
   (define initial-state (make-state '()))
 
+  (define Symbol (make-data-type '#:Symbol))
+  (define Number (make-data-type '#:Number))
+  (define String (make-data-type '#:String))
+  (define Char (make-data-type '#:Char))
+  (define Bool (make-data-type '#:Bool))
+
+  (define FxVector-id '#:FxVector)
+  (define FxVector (make-data-type FxVector-id (vector Number)))
+  (define (SizedFxVector n)
+    (if (and (fixnum? n) (fxnonnegative? n))
+        (make-data-type FxVector-id (vector n))
+        (assertion-violationf 'SizedFxVector "expected nonnegative fixnum size but got ~s" n)))
+
+  (define FlVector-id '#:FlVector)
+  (define FlVector (make-data-type FlVector-id (vector Number)))
+  (define (SizedFlVector n)
+    (if (and (fixnum? n) (fxnonnegative? n))
+        (make-data-type FlVector-id (vector n))
+        (assertion-violationf 'SizedFlVector "expected nonnegative fixnum size but got ~s" n)))
+
+  (define ByteVector-id '#:ByteVector)
+  (define ByteVector (make-data-type ByteVector-id (vector Number)))
+  (define (SizedByteVector n)
+    (if (and (fixnum? n) (fxnonnegative? n))
+        (make-data-type ByteVector-id (vector n))
+        (assertion-violationf 'SizedByteVector "expected nonnegative fixnum size but got ~s" n)))
+
   (define (lookup t state)
     (meta-cond [(fx= (debug-level) 3)
                   (assert (meta-type? t))
@@ -136,7 +183,36 @@
               (:> t0
                   (apply f (map (~~> (make-meta-type)) (iota arity)))
                   state))]
+          [(or  (symbol? t0)
+                (number? t0)
+                (string? t0)
+                (char? t0)
+                (boolean? t0)
+                (fxvector? t0)
+                (flvector? t0)
+                (bytevector? t0))
+            (and (equal? t0 t1) state)]
           [(skolem-type? t0) (and (skolem-type? t1) (symbol=? (skolem-type-id t0) (skolem-type-id t1)) state)]
+          [(symbol? t1) (and (eq? t0 Symbol) state)]
+          [(number? t1) (and (eq? t0 Number) state)]
+          [(string? t1) (and (eq? t0 String) state)]
+          [(char? t1) (and (eq? t0 Char) state)]
+          [(boolean? t1) (and (eq? t0 Bool) state)]
+          [(fxvector? t1)
+            (and (data-type? t0) (eq? (data-type-id t0) FxVector-id)
+              (begin
+                (meta-cond [(fx= (debug-level) 3) (assert (= (vector-length (data-type-covariants t0)) 1))])
+                (:> (vector-ref (data-type-covariants t0) 0) (fxvector-length t1) state)))]
+          [(flvector? t1)
+            (and (data-type? t0) (eq? (data-type-id t0) FlVector-id)
+              (begin
+                (meta-cond [(fx= (debug-level) 3) (assert (= (vector-length (data-type-covariants t0)) 1))])
+                (:> (vector-ref (data-type-covariants t0) 0) (flvector-length t1) state)))]
+          [(bytevector? t1)
+            (and (data-type? t0) (eq? (data-type-id t0) ByteVector-id)
+              (begin
+                (meta-cond [(fx= (debug-level) 3) (assert (= (vector-length (data-type-covariants t0)) 1))])
+                (:> (vector-ref (data-type-covariants t0) 0) (bytevector-length t1) state)))]
           [(data-type? t0)
             (option ?
               (? (data-type? t1))
