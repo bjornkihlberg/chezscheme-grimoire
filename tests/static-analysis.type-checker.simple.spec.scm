@@ -45,6 +45,10 @@
                   (make-universal-type (lambda (x) (Pair x x)))
                   initial-state)))
 
+(assert (state? (:> (Map (Pair Int Int) Float)
+                    (make-universal-type (lambda (x) (Map (Pair x x) Float)))
+                    initial-state)))
+
 (assert (state? (:> (make-universal-type (lambda (x) (Pair x x)))
                     (make-universal-type (lambda (x) (Pair x x)))
                     initial-state)))
