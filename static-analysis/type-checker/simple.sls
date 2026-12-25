@@ -321,16 +321,15 @@
                     <>
                     (vector->list (data-type-contravariants t0))
                     (vector->list (data-type-contravariants t1)))))]
-          [(function-type? t0)
-            (option ?
-              (? (function-type? t1))
-              (? (= (vector-length (function-type-parameter-types t0))
-                    (vector-length (function-type-parameter-types t1))))
-              (~> state
-                  (? (:> (function-type-return-type t0) (function-type-return-type t1) <>))
-                  (fold-left
-                    (lambda (state t0 t1) (? (:> t1 t0 state)))
-                    <>
-                    (vector->list (function-type-parameter-types t0))
-                    (vector->list (function-type-parameter-types t1)))))]
-          [else (assert-unreachable)])))
+          [else (meta-cond [(fx= (debug-level) 3) (assert (function-type? t0))])
+                (option ?
+                  (? (function-type? t1))
+                  (? (= (vector-length (function-type-parameter-types t0))
+                        (vector-length (function-type-parameter-types t1))))
+                  (~> state
+                      (? (:> (function-type-return-type t0) (function-type-return-type t1) <>))
+                      (fold-left
+                        (lambda (state t0 t1) (? (:> t1 t0 state)))
+                        <>
+                        (vector->list (function-type-parameter-types t0))
+                        (vector->list (function-type-parameter-types t1)))))])))
