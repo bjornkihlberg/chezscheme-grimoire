@@ -106,11 +106,7 @@
           [(id covariants) (make-data-type id '#() covariants)]
           [(id contravariants covariants)
             (meta-cond [(fx= (debug-level) 3)
-                          (unless (symbol? id)
-                            (assert (list? id))
-                            (assert (pair? id))
-                            (assert (symbol? (car id)))
-                            (for-each (~~> (unless (symbol? <>) (assert (fixnum? <>)) (assert (fxnonnegative? <>)))) (cdr id)))
+                          (assert (symbol? id))
                           (assert (vector? contravariants))
                           (vector-for-each (~~> (assert (type? <>))) contravariants)
                           (assert (vector? covariants))
