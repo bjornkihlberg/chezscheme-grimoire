@@ -129,12 +129,7 @@
         (new procedure))))
 
   (define-immutable-record (skolem-type id)
-    (lambda (new)
-      (case-lambda
-        [() (new (gensym "t"))]
-        [(id)
-          (meta-cond [(fx= (debug-level) 3) (assert (symbol? id))])
-          (new id)])))
+    (lambda (new) (lambda () (new (gensym "t")))))
 
   (define-immutable-record (number-type complex rational negative zero positive exact inexact)
     (lambda (new)
