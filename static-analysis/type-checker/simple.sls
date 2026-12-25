@@ -4,8 +4,31 @@
   (export initial-state
           state?
 
+          Real
+          Positive-Real
+          Negative-Real
+          Nonpositive-Real
+          Nonnegative-Real
+          Int64
+          Int32
+          Int16
+          Int8
+          Int
+          Positive-Int
+          Negative-Int
+          Nonpositive-Int
+          Nonnegative-Int
+          Nonnegative-Int64
+          Nonnegative-Int32
+          Nonnegative-Int16
+          Nonnegative-Int8
+          Float
+          Positive-Float
+          Negative-Float
+          Nonpositive-Float
+          Nonnegative-Float
+
           Symbol
-          Number
           String
           Char
           Bool
@@ -19,6 +42,8 @@
           :>
 
           type?
+          literal-type?
+
           make-meta-type
           make-data-type
           make-function-type
@@ -30,13 +55,8 @@
           (only (utilities) ~~> ~> option)
           (dbg))
 
-  (define (type? obj)
-    (or (meta-type? obj)
-        (data-type? obj)
-        (function-type? obj)
-        (universal-type? obj)
-        (skolem-type? obj)
-        (symbol? obj)
+  (define (literal-type? obj)
+    (or (symbol? obj)
         (number? obj)
         (string? obj)
         (char? obj)
@@ -46,6 +66,15 @@
         (bytevector? obj)
         (null? obj)
         (eof-object? obj)))
+
+  (define (type? obj)
+    (or (meta-type? obj)
+        (data-type? obj)
+        (function-type? obj)
+        (universal-type? obj)
+        (skolem-type? obj)
+        (real-number-type? obj)
+        (literal-type? obj)))
 
   (define-immutable-record (meta-type id)
     (lambda (new)
@@ -115,30 +144,74 @@
           (meta-cond [(fx= (debug-level) 3) (assert (symbol? id))])
           (new id)])))
 
+  (define-immutable-record (real-number-type negative zero positive exact inexact size)
+    (lambda (new)
+      (lambda (negative zero positive exact inexact size)
+        (meta-cond [(fx= (debug-level) 3)
+                      (assert (boolean? negative))
+                      (assert (boolean? zero))
+                      (assert (boolean? positive))
+                      (assert (or negative zero positive))
+                      (assert (boolean? exact))
+                      (assert (boolean? inexact))
+                      (assert (or exact inexact))
+                      (when size
+                        (assert exact)
+                        (assert (not inexact))
+                        (assert (fixnum? size))
+                        (assert (fxpositive? size))
+                        (assert (= (bitwise-bit-count size) 1)))])
+        (new negative zero positive exact inexact size))))
+
   (define initial-state (make-state '()))
 
+  (define Real              (make-real-number-type #t #t #t #t #t #f))
+  (define Positive-Real     (make-real-number-type #f #f #t #t #t #f))
+  (define Negative-Real     (make-real-number-type #t #f #f #t #t #f))
+  (define Nonpositive-Real  (make-real-number-type #t #t #f #t #t #f))
+  (define Nonnegative-Real  (make-real-number-type #f #t #t #t #t #f))
+
+  (define Int64             (make-real-number-type #t #t #t #t #f 64))
+  (define Int32             (make-real-number-type #t #t #t #t #f 32))
+  (define Int16             (make-real-number-type #t #t #t #t #f 16))
+  (define Int8              (make-real-number-type #t #t #t #t #f 8))
+  (define Int               (make-real-number-type #t #t #t #t #f #f))
+  (define Positive-Int      (make-real-number-type #f #f #t #t #f #f))
+  (define Negative-Int      (make-real-number-type #t #f #f #t #f #f))
+  (define Nonpositive-Int   (make-real-number-type #t #t #f #t #f #f))
+  (define Nonnegative-Int   (make-real-number-type #f #t #t #t #f #f))
+  (define Nonnegative-Int64 (make-real-number-type #f #t #t #t #f 64))
+  (define Nonnegative-Int32 (make-real-number-type #f #t #t #t #f 32))
+  (define Nonnegative-Int16 (make-real-number-type #f #t #t #t #f 16))
+  (define Nonnegative-Int8  (make-real-number-type #f #t #t #t #f 8))
+
+  (define Float             (make-real-number-type #t #t #t #f #t #f))
+  (define Positive-Float    (make-real-number-type #f #f #t #f #t #f))
+  (define Negative-Float    (make-real-number-type #t #f #f #f #t #f))
+  (define Nonpositive-Float (make-real-number-type #t #t #f #f #t #f))
+  (define Nonnegative-Float (make-real-number-type #f #t #t #f #t #f))
+
   (define Symbol (make-data-type '#:Symbol))
-  (define Number (make-data-type '#:Number))
   (define String (make-data-type '#:String))
   (define Char (make-data-type '#:Char))
   (define Bool (make-data-type '#:Bool))
 
   (define FxVector-id '#:FxVector)
-  (define FxVector (make-data-type FxVector-id (vector Number)))
+  (define FxVector (make-data-type FxVector-id (vector Nonnegative-Int)))
   (define (SizedFxVector n)
     (if (and (fixnum? n) (fxnonnegative? n))
         (make-data-type FxVector-id (vector n))
         (assertion-violationf 'SizedFxVector "expected nonnegative fixnum size but got ~s" n)))
 
   (define FlVector-id '#:FlVector)
-  (define FlVector (make-data-type FlVector-id (vector Number)))
+  (define FlVector (make-data-type FlVector-id (vector Nonnegative-Int)))
   (define (SizedFlVector n)
     (if (and (fixnum? n) (fxnonnegative? n))
         (make-data-type FlVector-id (vector n))
         (assertion-violationf 'SizedFlVector "expected nonnegative fixnum size but got ~s" n)))
 
   (define ByteVector-id '#:ByteVector)
-  (define ByteVector (make-data-type ByteVector-id (vector Number)))
+  (define ByteVector (make-data-type ByteVector-id (vector Nonnegative-Int)))
   (define (SizedByteVector n)
     (if (and (fixnum? n) (fxnonnegative? n))
         (make-data-type ByteVector-id (vector n))
@@ -185,22 +258,32 @@
               (:> t0
                   (apply f (map (~~> (make-meta-type)) (iota arity)))
                   state))]
-          [(or  (symbol? t0)
-                (number? t0)
-                (string? t0)
-                (char? t0)
-                (boolean? t0)
-                (fxvector? t0)
-                (flvector? t0)
-                (bytevector? t0)
-                (null? t0)
-                (null? t1)
-                (eof-object? t0)
-                (eof-object? t1))
-            (and (equal? t0 t1) state)]
+          [(literal-type? t0) (and (equal? t0 t1) state)]
+          [(real-number-type? t0)
+            (if (real-number-type? t1)
+                (and  (or (real-number-type-negative t0) (not (real-number-type-negative t1)))
+                      (or (real-number-type-zero     t0) (not (real-number-type-zero     t1)))
+                      (or (real-number-type-positive t0) (not (real-number-type-positive t1)))
+                      (or (real-number-type-exact    t0) (not (real-number-type-exact    t1)))
+                      (or (real-number-type-inexact  t0) (not (real-number-type-inexact  t1)))
+                      (or (not (real-number-type-size t0)) (and (real-number-type-size t1) (>= (real-number-type-size t0) (real-number-type-size t1))))
+                      state)
+                (and  (real? t1)
+                      (or (inexact? t1) (and (exact? t1) (integer? t1)))
+                      (or (real-number-type-negative t0) (not (negative? t1)))
+                      (or (real-number-type-zero     t0) (not (zero?     t1)))
+                      (or (real-number-type-positive t0) (not (positive? t1)))
+                      (or (real-number-type-exact    t0) (not (exact?    t1)))
+                      (or (real-number-type-inexact  t0) (not (inexact?  t1)))
+                      (or (not (real-number-type-size t0))
+                          (if (real-number-type-negative t0)
+                              (>= (sub1 (expt 2 (sub1 (real-number-type-size t0)))) t1 (expt -2 (sub1 (real-number-type-size t0))))
+                              (>= (expt 2 (real-number-type-size t0)) t1 0)))
+                      state))]
+          [(real-number-type? t1) #f]
+          [(or (null? t1) (eof-object? t1)) #f]
           [(skolem-type? t0) (and (skolem-type? t1) (symbol=? (skolem-type-id t0) (skolem-type-id t1)) state)]
           [(symbol? t1) (and (eq? t0 Symbol) state)]
-          [(number? t1) (and (eq? t0 Number) state)]
           [(string? t1) (and (eq? t0 String) state)]
           [(char? t1) (and (eq? t0 Char) state)]
           [(boolean? t1) (and (eq? t0 Bool) state)]
