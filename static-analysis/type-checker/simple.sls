@@ -184,10 +184,14 @@
   (define Nonpositive-Float        (make-number-type #f #f #t #t #f #f #t))
   (define Nonnegative-Float        (make-number-type #f #f #f #t #t #f #t))
 
-  (define Symbol (make-data-type '#:Symbol))
-  (define String (make-data-type '#:String))
-  (define Char (make-data-type '#:Char))
-  (define Bool (make-data-type '#:Bool))
+  (define Symbol-id '#:Symbol)
+  (define Symbol (make-data-type Symbol-id))
+  (define String-id '#:String)
+  (define String (make-data-type String-id))
+  (define Char-id '#:Char)
+  (define Char (make-data-type Char-id))
+  (define Bool-id '#:Bool)
+  (define Bool (make-data-type Bool-id))
 
   (define FxVector-id '#:FxVector)
   (define FxVector (make-data-type FxVector-id (vector Nonnegative-Int)))
@@ -276,10 +280,10 @@
           [(number-type? t1) #f]
           [(or (null? t1) (eof-object? t1)) #f]
           [(skolem-type? t0) (and (skolem-type? t1) (symbol=? (skolem-type-id t0) (skolem-type-id t1)) state)]
-          [(symbol? t1) (and (eq? t0 Symbol) state)]
-          [(string? t1) (and (eq? t0 String) state)]
-          [(char? t1) (and (eq? t0 Char) state)]
-          [(boolean? t1) (and (eq? t0 Bool) state)]
+          [(symbol? t1) (and (data-type? t0) (eq? (data-type-id t0) Symbol-id) state)]
+          [(string? t1) (and (data-type? t0) (eq? (data-type-id t0) String-id) state)]
+          [(char? t1) (and (data-type? t0) (eq? (data-type-id t0) Char-id) state)]
+          [(boolean? t1) (and (data-type? t0) (eq? (data-type-id t0) Bool-id) state)]
           [(fxvector? t1)
             (and (data-type? t0) (eq? (data-type-id t0) FxVector-id)
               (begin
