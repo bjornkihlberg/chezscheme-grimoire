@@ -249,91 +249,94 @@
       (cond [(and (meta-type? t) (assoc t (state-substitutions state))) => (~~> (loop (cdr <>)))]
             [else t])))
 
-  (define (:> t0 t1 state)
-    (meta-cond [(fx= (debug-level) 3)
-                  (assert (type? t0))
-                  (assert (type? t1))
-                  (assert (state? state))])
-    (cond [(and (meta-type? t0) (meta-type? t1))
-            (let ([t0 (lookup t0 state)]
-                  [t1 (lookup t1 state)])
-              (if (and (meta-type? t0) (meta-type? t1))
-                  (if (equal? t0 t1)
-                      state
-                      (make-state `([,t0 . ,t1] ,@(state-substitutions state))))
-                  (:> t0 t1 state)))]
-          [(meta-type? t0)
-            (let ([t0 (lookup t0 state)])
-              (if (meta-type? t0)
-                  (make-state `([,t0 . ,t1] ,@(state-substitutions state)))
-                  (:> t0 t1 state)))]
-          [(meta-type? t1)
-            (let ([t1 (lookup t1 state)])
-              (if (meta-type? t1)
-                  (make-state `([,t1 . ,t0] ,@(state-substitutions state)))
-                  (:> t0 t1 state)))]
-          [(universal-type? t0)
-            (let* ([f (universal-type-procedure t0)] [arity (bitwise-first-bit-set (procedure-arity-mask f))])
-              (:> (apply f (map (~~> (make-skolem-type)) (iota arity)))
-                  t1
-                  state))]
-          [(universal-type? t1)
-            (let* ([f (universal-type-procedure t1)] [arity (bitwise-first-bit-set (procedure-arity-mask f))])
-              (:> t0
-                  (apply f (map (~~> (make-meta-type)) (iota arity)))
-                  state))]
-          [(literal-type? t0) (and (equal? t0 t1) state)]
-          [(number-type? t0) (and (number-type:> t0 t1) state)]
-          [(number-type? t1) #f]
-          [(or (null? t1) (eof-object? t1)) #f]
-          [(skolem-type? t0) (and (skolem-type? t1) (symbol=? (skolem-type-id t0) (skolem-type-id t1)) state)]
-          [(symbol? t1) (and (data-type? t0) (eq? (data-type-id t0) Symbol-id) state)]
-          [(string? t1) (and (data-type? t0) (eq? (data-type-id t0) String-id) state)]
-          [(char? t1) (and (data-type? t0) (eq? (data-type-id t0) Char-id) state)]
-          [(boolean? t1) (and (data-type? t0) (eq? (data-type-id t0) Bool-id) state)]
-          [(fxvector? t1)
-            (and (data-type? t0) (eq? (data-type-id t0) FxVector-id)
-              (begin
-                (meta-cond [(fx= (debug-level) 3) (assert (= (vector-length (data-type-covariants t0)) 1))])
-                (:> (vector-ref (data-type-covariants t0) 0) (fxvector-length t1) state)))]
-          [(flvector? t1)
-            (and (data-type? t0) (eq? (data-type-id t0) FlVector-id)
-              (begin
-                (meta-cond [(fx= (debug-level) 3) (assert (= (vector-length (data-type-covariants t0)) 1))])
-                (:> (vector-ref (data-type-covariants t0) 0) (flvector-length t1) state)))]
-          [(bytevector? t1)
-            (and (data-type? t0) (eq? (data-type-id t0) ByteVector-id)
-              (begin
-                (meta-cond [(fx= (debug-level) 3) (assert (= (vector-length (data-type-covariants t0)) 1))])
-                (:> (vector-ref (data-type-covariants t0) 0) (bytevector-length t1) state)))]
-          [(data-type? t0)
-            (option ?
-              (? (data-type? t1))
-              (? (equal? (data-type-id t0) (data-type-id t1)))
-              (? (= (vector-length (data-type-covariants t0))
-                    (vector-length (data-type-covariants t1))))
-              (? (= (vector-length (data-type-contravariants t0))
-                    (vector-length (data-type-contravariants t1))))
-              (~> state
-                  (fold-left
-                    (lambda (state t0 t1) (? (:> t0 t1 state)))
-                    <>
-                    (vector->list (data-type-covariants t0))
-                    (vector->list (data-type-covariants t1)))
-                  (fold-left
-                    (lambda (state t1 t0) (? (:> t0 t1 state)))
-                    <>
-                    (vector->list (data-type-contravariants t0))
-                    (vector->list (data-type-contravariants t1)))))]
-          [else (meta-cond [(fx= (debug-level) 3) (assert (function-type? t0))])
+  (define :>
+    (case-lambda
+      [(t0 t1) (:> t0 t1 initial-state)]
+      [(t0 t1 state)
+        (meta-cond [(fx= (debug-level) 3)
+                      (assert (type? t0))
+                      (assert (type? t1))
+                      (assert (state? state))])
+        (cond [(and (meta-type? t0) (meta-type? t1))
+                (let ([t0 (lookup t0 state)]
+                      [t1 (lookup t1 state)])
+                  (if (and (meta-type? t0) (meta-type? t1))
+                      (if (equal? t0 t1)
+                          state
+                          (make-state `([,t0 . ,t1] ,@(state-substitutions state))))
+                      (:> t0 t1 state)))]
+              [(meta-type? t0)
+                (let ([t0 (lookup t0 state)])
+                  (if (meta-type? t0)
+                      (make-state `([,t0 . ,t1] ,@(state-substitutions state)))
+                      (:> t0 t1 state)))]
+              [(meta-type? t1)
+                (let ([t1 (lookup t1 state)])
+                  (if (meta-type? t1)
+                      (make-state `([,t1 . ,t0] ,@(state-substitutions state)))
+                      (:> t0 t1 state)))]
+              [(universal-type? t0)
+                (let* ([f (universal-type-procedure t0)] [arity (bitwise-first-bit-set (procedure-arity-mask f))])
+                  (:> (apply f (map (~~> (make-skolem-type)) (iota arity)))
+                      t1
+                      state))]
+              [(universal-type? t1)
+                (let* ([f (universal-type-procedure t1)] [arity (bitwise-first-bit-set (procedure-arity-mask f))])
+                  (:> t0
+                      (apply f (map (~~> (make-meta-type)) (iota arity)))
+                      state))]
+              [(literal-type? t0) (and (equal? t0 t1) state)]
+              [(number-type? t0) (and (number-type:> t0 t1) state)]
+              [(number-type? t1) #f]
+              [(or (null? t1) (eof-object? t1)) #f]
+              [(skolem-type? t0) (and (skolem-type? t1) (symbol=? (skolem-type-id t0) (skolem-type-id t1)) state)]
+              [(symbol? t1) (and (data-type? t0) (eq? (data-type-id t0) Symbol-id) state)]
+              [(string? t1) (and (data-type? t0) (eq? (data-type-id t0) String-id) state)]
+              [(char? t1) (and (data-type? t0) (eq? (data-type-id t0) Char-id) state)]
+              [(boolean? t1) (and (data-type? t0) (eq? (data-type-id t0) Bool-id) state)]
+              [(fxvector? t1)
+                (and (data-type? t0) (eq? (data-type-id t0) FxVector-id)
+                  (begin
+                    (meta-cond [(fx= (debug-level) 3) (assert (= (vector-length (data-type-covariants t0)) 1))])
+                    (:> (vector-ref (data-type-covariants t0) 0) (fxvector-length t1) state)))]
+              [(flvector? t1)
+                (and (data-type? t0) (eq? (data-type-id t0) FlVector-id)
+                  (begin
+                    (meta-cond [(fx= (debug-level) 3) (assert (= (vector-length (data-type-covariants t0)) 1))])
+                    (:> (vector-ref (data-type-covariants t0) 0) (flvector-length t1) state)))]
+              [(bytevector? t1)
+                (and (data-type? t0) (eq? (data-type-id t0) ByteVector-id)
+                  (begin
+                    (meta-cond [(fx= (debug-level) 3) (assert (= (vector-length (data-type-covariants t0)) 1))])
+                    (:> (vector-ref (data-type-covariants t0) 0) (bytevector-length t1) state)))]
+              [(data-type? t0)
                 (option ?
-                  (? (function-type? t1))
-                  (? (= (vector-length (function-type-parameter-types t0))
-                        (vector-length (function-type-parameter-types t1))))
+                  (? (data-type? t1))
+                  (? (equal? (data-type-id t0) (data-type-id t1)))
+                  (? (= (vector-length (data-type-covariants t0))
+                        (vector-length (data-type-covariants t1))))
+                  (? (= (vector-length (data-type-contravariants t0))
+                        (vector-length (data-type-contravariants t1))))
                   (~> state
-                      (? (:> (function-type-return-type t0) (function-type-return-type t1) <>))
                       (fold-left
-                        (lambda (state t0 t1) (? (:> t1 t0 state)))
+                        (lambda (state t0 t1) (? (:> t0 t1 state)))
                         <>
-                        (vector->list (function-type-parameter-types t0))
-                        (vector->list (function-type-parameter-types t1)))))])))
+                        (vector->list (data-type-covariants t0))
+                        (vector->list (data-type-covariants t1)))
+                      (fold-left
+                        (lambda (state t1 t0) (? (:> t0 t1 state)))
+                        <>
+                        (vector->list (data-type-contravariants t0))
+                        (vector->list (data-type-contravariants t1)))))]
+              [else (meta-cond [(fx= (debug-level) 3) (assert (function-type? t0))])
+                    (option ?
+                      (? (function-type? t1))
+                      (? (= (vector-length (function-type-parameter-types t0))
+                            (vector-length (function-type-parameter-types t1))))
+                      (~> state
+                          (? (:> (function-type-return-type t0) (function-type-return-type t1) <>))
+                          (fold-left
+                            (lambda (state t0 t1) (? (:> t1 t0 state)))
+                            <>
+                            (vector->list (function-type-parameter-types t0))
+                            (vector->list (function-type-parameter-types t1)))))])])))
