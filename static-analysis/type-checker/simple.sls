@@ -4,6 +4,9 @@
   (export initial-state
           state?
 
+          Complex
+          Exact-Complex
+          Inexact-Complex
           Real
           Positive-Real
           Negative-Real
@@ -65,7 +68,7 @@
         (function-type? obj)
         (universal-type? obj)
         (skolem-type? obj)
-        (real-number-type? obj)
+        (number-type? obj)
         (literal-type? obj)))
 
   (define-immutable-record (meta-type id)
@@ -136,38 +139,47 @@
           (meta-cond [(fx= (debug-level) 3) (assert (symbol? id))])
           (new id)])))
 
-  (define-immutable-record (real-number-type negative zero positive exact inexact)
+  (define-immutable-record (number-type complex negative zero positive exact inexact)
     (lambda (new)
-      (lambda (negative zero positive exact inexact)
+      (lambda (complex negative zero positive exact inexact)
         (meta-cond [(fx= (debug-level) 3)
+                      (assert (boolean? complex))
                       (assert (boolean? negative))
                       (assert (boolean? zero))
                       (assert (boolean? positive))
+                      (when complex
+                        (assert negative)
+                        (assert zero)
+                        (assert positive))
                       (assert (or negative zero positive))
                       (assert (boolean? exact))
                       (assert (boolean? inexact))
                       (assert (or exact inexact))])
-        (new negative zero positive exact inexact))))
+        (new complex negative zero positive exact inexact))))
 
   (define initial-state (make-state '()))
 
-  (define Real              (make-real-number-type #t #t #t #t #t))
-  (define Positive-Real     (make-real-number-type #f #f #t #t #t))
-  (define Negative-Real     (make-real-number-type #t #f #f #t #t))
-  (define Nonpositive-Real  (make-real-number-type #t #t #f #t #t))
-  (define Nonnegative-Real  (make-real-number-type #f #t #t #t #t))
+  (define Complex           (make-number-type #t #t #t #t #t #t))
+  (define Exact-Complex     (make-number-type #t #t #t #t #t #f))
+  (define Inexact-Complex   (make-number-type #t #t #t #t #f #t))
 
-  (define Int               (make-real-number-type #t #t #t #t #f))
-  (define Positive-Int      (make-real-number-type #f #f #t #t #f))
-  (define Negative-Int      (make-real-number-type #t #f #f #t #f))
-  (define Nonpositive-Int   (make-real-number-type #t #t #f #t #f))
-  (define Nonnegative-Int   (make-real-number-type #f #t #t #t #f))
+  (define Real              (make-number-type #f #t #t #t #t #t))
+  (define Positive-Real     (make-number-type #f #f #f #t #t #t))
+  (define Negative-Real     (make-number-type #f #t #f #f #t #t))
+  (define Nonpositive-Real  (make-number-type #f #t #t #f #t #t))
+  (define Nonnegative-Real  (make-number-type #f #f #t #t #t #t))
 
-  (define Float             (make-real-number-type #t #t #t #f #t))
-  (define Positive-Float    (make-real-number-type #f #f #t #f #t))
-  (define Negative-Float    (make-real-number-type #t #f #f #f #t))
-  (define Nonpositive-Float (make-real-number-type #t #t #f #f #t))
-  (define Nonnegative-Float (make-real-number-type #f #t #t #f #t))
+  (define Int               (make-number-type #f #t #t #t #t #f))
+  (define Positive-Int      (make-number-type #f #f #f #t #t #f))
+  (define Negative-Int      (make-number-type #f #t #f #f #t #f))
+  (define Nonpositive-Int   (make-number-type #f #t #t #f #t #f))
+  (define Nonnegative-Int   (make-number-type #f #f #t #t #t #f))
+
+  (define Float             (make-number-type #f #t #t #t #f #t))
+  (define Positive-Float    (make-number-type #f #f #f #t #f #t))
+  (define Negative-Float    (make-number-type #f #t #f #f #f #t))
+  (define Nonpositive-Float (make-number-type #f #t #t #f #f #t))
+  (define Nonnegative-Float (make-number-type #f #f #t #t #f #t))
 
   (define Symbol (make-data-type '#:Symbol))
   (define String (make-data-type '#:String))
@@ -237,23 +249,23 @@
                   (apply f (map (~~> (make-meta-type)) (iota arity)))
                   state))]
           [(literal-type? t0) (and (equal? t0 t1) state)]
-          [(real-number-type? t0)
-            (if (real-number-type? t1)
-                (and  (or (real-number-type-negative t0) (not (real-number-type-negative t1)))
-                      (or (real-number-type-zero     t0) (not (real-number-type-zero     t1)))
-                      (or (real-number-type-positive t0) (not (real-number-type-positive t1)))
-                      (or (real-number-type-exact    t0) (not (real-number-type-exact    t1)))
-                      (or (real-number-type-inexact  t0) (not (real-number-type-inexact  t1)))
+          [(number-type? t0)
+            (if (number-type? t1)
+                (and  (or (number-type-complex  t0) (not (number-type-complex  t1)))
+                      (or (number-type-negative t0) (not (number-type-negative t1)))
+                      (or (number-type-zero     t0) (not (number-type-zero     t1)))
+                      (or (number-type-positive t0) (not (number-type-positive t1)))
+                      (or (number-type-exact    t0) (not (number-type-exact    t1)))
+                      (or (number-type-inexact  t0) (not (number-type-inexact  t1)))
                       state)
-                (and  (real? t1)
-                      (or (inexact? t1) (and (exact? t1) (integer? t1)))
-                      (or (real-number-type-negative t0) (not (negative? t1)))
-                      (or (real-number-type-zero     t0) (not (zero?     t1)))
-                      (or (real-number-type-positive t0) (not (positive? t1)))
-                      (or (real-number-type-exact    t0) (not (exact?    t1)))
-                      (or (real-number-type-inexact  t0) (not (inexact?  t1)))
+                (and  (or (number-type-complex  t0) (real? t1))
+                      (or (number-type-negative t0) (not (negative? t1)))
+                      (or (number-type-zero     t0) (not (zero?     t1)))
+                      (or (number-type-positive t0) (not (positive? t1)))
+                      (or (number-type-exact    t0) (not (exact?    t1)))
+                      (or (number-type-inexact  t0) (not (inexact?  t1)))
                       state))]
-          [(real-number-type? t1) #f]
+          [(number-type? t1) #f]
           [(or (null? t1) (eof-object? t1)) #f]
           [(skolem-type? t0) (and (skolem-type? t1) (symbol=? (skolem-type-id t0) (skolem-type-id t1)) state)]
           [(symbol? t1) (and (eq? t0 Symbol) state)]

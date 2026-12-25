@@ -113,13 +113,35 @@
         Float Positive-Float Negative-Float Nonpositive-Float Nonnegative-Float
         Int   Positive-Int   Negative-Int   Nonpositive-Int   Nonnegative-Int))
 
-(assert (state? (:> Real Float initial-state)))
-(assert (not (:> Float Real initial-state)))
-
 (define gen:negative-real (gen:one-of (gen:fixnum -10000 -1) (gen:flonum -10000.0 -0.0001)))
 (define gen:positive-real (gen:one-of (gen:fixnum 1 10000) (gen:flonum 0.0001 10000.0)))
 (define gen:nonnegative-real (gen:one-of (gen:fixnum 0 10000) (gen:flonum 0.0 10000.0)))
 (define gen:nonpositive-real (gen:one-of (gen:fixnum -10000 0) (gen:flonum -10000.0 0.0)))
+
+(define gen:exact-complex
+  (let ([gen:r (gen:fixnum -10000 10000)]
+        [gen:i (gen:one-of (gen:fixnum -10000 -1) (gen:fixnum 1 10000))])
+    (lambda ()
+      (+ (force gen:r) (* (force gen:i) 0+i)))))
+
+(assert (state? (:> Complex Exact-Complex initial-state)))
+(assert (state? (:> Complex Inexact-Complex initial-state)))
+
+(assert (not (:> Exact-Complex Complex initial-state)))
+(assert (not (:> Exact-Complex Inexact-Complex initial-state)))
+(assert (not (:> Inexact-Complex Complex initial-state)))
+(assert (not (:> Inexact-Complex Exact-Complex initial-state)))
+
+(assert (state? (:> Complex Real initial-state)))
+(assert (not (:> Real Complex initial-state)))
+
+(assert (state? (:> Exact-Complex Int initial-state)))
+(assert (not (:> Int Exact-Complex initial-state)))
+(assert (not (:> Exact-Complex Float initial-state)))
+
+(assert (state? (:> Inexact-Complex Float initial-state)))
+(assert (not (:> Float Inexact-Complex initial-state)))
+(assert (not (:> Inexact-Complex Int initial-state)))
 
 (do ([i 0 (add1 i)])
     ((>= i 1000))
@@ -135,7 +157,14 @@
     (assert (not (:> Negative-Real nonnegative-real initial-state))))
   (let ([nonpositive-real (force gen:nonpositive-real)])
     (assert (state? (:> Nonpositive-Real nonpositive-real initial-state)))
-    (assert (not (:> Positive-Real nonpositive-real initial-state)))))
+    (assert (not (:> Positive-Real nonpositive-real initial-state))))
+  (let ([exact-complex (force gen:exact-complex)])
+    (assert (not (real? exact-complex)))
+    (assert (state? (:> Complex exact-complex initial-state)))
+    (assert (state? (:> Exact-Complex exact-complex initial-state)))
+    (assert (not (:> Inexact-Complex exact-complex initial-state)))
+    (assert (not (:> Real exact-complex initial-state)))
+    (assert (not (:> Int exact-complex initial-state)))))
 
 (assert (state? (:> String String initial-state)))
 (assert (state? (:> Char Char initial-state)))
