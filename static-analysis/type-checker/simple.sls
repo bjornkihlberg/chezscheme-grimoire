@@ -7,11 +7,17 @@
           Complex
           Exact-Complex
           Inexact-Complex
+          Rational-Complex
           Real
           Positive-Real
           Negative-Real
           Nonpositive-Real
           Nonnegative-Real
+          Rational
+          Positive-Rational
+          Negative-Rational
+          Nonpositive-Rational
+          Nonnegative-Rational
           Int
           Positive-Int
           Negative-Int
@@ -139,11 +145,12 @@
           (meta-cond [(fx= (debug-level) 3) (assert (symbol? id))])
           (new id)])))
 
-  (define-immutable-record (number-type complex negative zero positive exact inexact)
+  (define-immutable-record (number-type complex rational negative zero positive exact inexact)
     (lambda (new)
-      (lambda (complex negative zero positive exact inexact)
+      (lambda (complex rational negative zero positive exact inexact)
         (meta-cond [(fx= (debug-level) 3)
                       (assert (boolean? complex))
+                      (assert (boolean? rational))
                       (assert (boolean? negative))
                       (assert (boolean? zero))
                       (assert (boolean? positive))
@@ -154,32 +161,42 @@
                       (assert (or negative zero positive))
                       (assert (boolean? exact))
                       (assert (boolean? inexact))
-                      (assert (or exact inexact))])
-        (new complex negative zero positive exact inexact))))
+                      (assert (or exact inexact))
+                      (when rational
+                        (assert exact)
+                        (assert (not inexact)))])
+        (new complex rational negative zero positive exact inexact))))
 
   (define initial-state (make-state '()))
 
-  (define Complex           (make-number-type #t #t #t #t #t #t))
-  (define Exact-Complex     (make-number-type #t #t #t #t #t #f))
-  (define Inexact-Complex   (make-number-type #t #t #t #t #f #t))
+  (define Complex                  (make-number-type #t #f #t #t #t #t #t))
+  (define Exact-Complex            (make-number-type #t #f #t #t #t #t #f))
+  (define Inexact-Complex          (make-number-type #t #f #t #t #t #f #t))
+  (define Rational-Complex         (make-number-type #t #t #t #t #t #t #f))
 
-  (define Real              (make-number-type #f #t #t #t #t #t))
-  (define Positive-Real     (make-number-type #f #f #f #t #t #t))
-  (define Negative-Real     (make-number-type #f #t #f #f #t #t))
-  (define Nonpositive-Real  (make-number-type #f #t #t #f #t #t))
-  (define Nonnegative-Real  (make-number-type #f #f #t #t #t #t))
+  (define Real                     (make-number-type #f #f #t #t #t #t #t))
+  (define Positive-Real            (make-number-type #f #f #f #f #t #t #t))
+  (define Negative-Real            (make-number-type #f #f #t #f #f #t #t))
+  (define Nonpositive-Real         (make-number-type #f #f #t #t #f #t #t))
+  (define Nonnegative-Real         (make-number-type #f #f #f #t #t #t #t))
 
-  (define Int               (make-number-type #f #t #t #t #t #f))
-  (define Positive-Int      (make-number-type #f #f #f #t #t #f))
-  (define Negative-Int      (make-number-type #f #t #f #f #t #f))
-  (define Nonpositive-Int   (make-number-type #f #t #t #f #t #f))
-  (define Nonnegative-Int   (make-number-type #f #f #t #t #t #f))
+  (define Rational                 (make-number-type #f #t #t #t #t #t #f))
+  (define Positive-Rational        (make-number-type #f #t #f #f #t #t #f))
+  (define Negative-Rational        (make-number-type #f #t #t #f #f #t #f))
+  (define Nonpositive-Rational     (make-number-type #f #t #t #t #f #t #f))
+  (define Nonnegative-Rational     (make-number-type #f #t #f #t #t #t #f))
 
-  (define Float             (make-number-type #f #t #t #t #f #t))
-  (define Positive-Float    (make-number-type #f #f #f #t #f #t))
-  (define Negative-Float    (make-number-type #f #t #f #f #f #t))
-  (define Nonpositive-Float (make-number-type #f #t #t #f #f #t))
-  (define Nonnegative-Float (make-number-type #f #f #t #t #f #t))
+  (define Int                      (make-number-type #f #f #t #t #t #t #f))
+  (define Positive-Int             (make-number-type #f #f #f #f #t #t #f))
+  (define Negative-Int             (make-number-type #f #f #t #f #f #t #f))
+  (define Nonpositive-Int          (make-number-type #f #f #t #t #f #t #f))
+  (define Nonnegative-Int          (make-number-type #f #f #f #t #t #t #f))
+
+  (define Float                    (make-number-type #f #f #t #t #t #f #t))
+  (define Positive-Float           (make-number-type #f #f #f #f #t #f #t))
+  (define Negative-Float           (make-number-type #f #f #t #f #f #f #t))
+  (define Nonpositive-Float        (make-number-type #f #f #t #t #f #f #t))
+  (define Nonnegative-Float        (make-number-type #f #f #f #t #t #f #t))
 
   (define Symbol (make-data-type '#:Symbol))
   (define String (make-data-type '#:String))
@@ -252,6 +269,7 @@
           [(number-type? t0)
             (if (number-type? t1)
                 (and  (or (number-type-complex  t0) (not (number-type-complex  t1)))
+                      (or (number-type-rational t0) (not (number-type-rational t1)))
                       (or (number-type-negative t0) (not (number-type-negative t1)))
                       (or (number-type-zero     t0) (not (number-type-zero     t1)))
                       (or (number-type-positive t0) (not (number-type-positive t1)))
@@ -259,6 +277,9 @@
                       (or (number-type-inexact  t0) (not (number-type-inexact  t1)))
                       state)
                 (and  (or (number-type-complex  t0) (real? t1))
+                      (or (number-type-rational t0) (if (complex? t1)
+                                                        (and (not (ratnum? (real-part t1))) (not (ratnum? (imag-part t1))))'
+                                                        (not (ratnum? t1))))
                       (or (number-type-negative t0) (not (negative? t1)))
                       (or (number-type-zero     t0) (not (zero?     t1)))
                       (or (number-type-positive t0) (not (positive? t1)))
