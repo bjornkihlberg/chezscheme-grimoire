@@ -34,11 +34,8 @@
           Char
           Bool
           FxVector
-          SizedFxVector
           FlVector
-          SizedFlVector
           ByteVector
-          SizedByteVector
 
           :>
 
@@ -49,10 +46,13 @@
           make-data-type
           make-function-type
           make-universal-type
-          make-skolem-type)
+          make-skolem-type
+          make-union-type)
 
   (import (chezscheme)
           (immutable-record)
+          (hash-map)
+          (hash-set)
           (only (utilities) ~~> ~> option)
           (dbg))
 
@@ -74,6 +74,7 @@
         (function-type? obj)
         (universal-type? obj)
         (skolem-type? obj)
+        (union-type? obj)
         (number-type? obj)
         (literal-type? obj)))
 
@@ -130,6 +131,12 @@
 
   (define-immutable-record (skolem-type id)
     (lambda (new) (lambda () (new (gensym "t")))))
+
+  (define-immutable-record (union-type alternatives)
+    (lambda (new)
+      (lambda alternatives
+        (meta-cond [(fx= (debug-level) 3) (for-each (~~> (assert (type? <>))) alternatives)])
+        (new alternatives))))
 
   (define-immutable-record (number-type complex rational negative zero positive exact inexact)
     (lambda (new)
@@ -218,28 +225,34 @@
   (define Bool (make-data-type Bool-id))
 
   (define FxVector-id '#:FxVector)
-  (define FxVector (make-data-type FxVector-id (vector Nonnegative-Int)))
-  (define (SizedFxVector n)
-    (meta-cond [(fx= (debug-level) 3)
-                  (assert (fixnum? n))
-                  (assert (fxnonnegative? n))])
-    (make-data-type FxVector-id (vector n)))
+  (define FxVector
+    (case-lambda
+      [() (make-data-type FxVector-id (vector Nonnegative-Int))]
+      [(n)
+        (meta-cond [(fx= (debug-level) 3)
+                      (assert (fixnum? n))
+                      (assert (fxnonnegative? n))])
+        (make-data-type FxVector-id (vector n))]))
 
   (define FlVector-id '#:FlVector)
-  (define FlVector (make-data-type FlVector-id (vector Nonnegative-Int)))
-  (define (SizedFlVector n)
-    (meta-cond [(fx= (debug-level) 3)
-                  (assert (fixnum? n))
-                  (assert (fxnonnegative? n))])
-    (make-data-type FlVector-id (vector n)))
+  (define FlVector
+    (case-lambda
+      [() (make-data-type FlVector-id (vector Nonnegative-Int))]
+      [(n)
+        (meta-cond [(fx= (debug-level) 3)
+                      (assert (fixnum? n))
+                      (assert (fxnonnegative? n))])
+        (make-data-type FlVector-id (vector n))]))
 
   (define ByteVector-id '#:ByteVector)
-  (define ByteVector (make-data-type ByteVector-id (vector Nonnegative-Int)))
-  (define (SizedByteVector n)
-    (meta-cond [(fx= (debug-level) 3)
-                  (assert (fixnum? n))
-                  (assert (fxnonnegative? n))])
-    (make-data-type ByteVector-id (vector n)))
+  (define ByteVector
+    (case-lambda
+      [() (make-data-type ByteVector-id (vector Nonnegative-Int))]
+      [(n)
+        (meta-cond [(fx= (debug-level) 3)
+                      (assert (fixnum? n))
+                      (assert (fxnonnegative? n))])
+        (make-data-type ByteVector-id (vector n))]))
 
   (define (lookup t state)
     (meta-cond [(fx= (debug-level) 3)
@@ -285,6 +298,13 @@
                   (:> t0
                       (apply f (map (~~> (make-meta-type)) (iota arity)))
                       state))]
+              [(union-type? t1)
+                (option ?
+                  (fold-left
+                    (lambda (state t1) (? (:> t0 t1 state)))
+                    state
+                    (union-type-alternatives t1)))]
+              [(union-type? t0) (exists (~~> (:> <> t1 state)) (union-type-alternatives t0))]
               [(literal-type? t0) (and (equal? t0 t1) state)]
               [(number-type? t0) (and (number-type:> t0 t1) state)]
               [(number-type? t1) #f]

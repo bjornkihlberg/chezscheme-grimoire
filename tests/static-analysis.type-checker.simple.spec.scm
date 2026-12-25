@@ -2,6 +2,8 @@
 
 (import (chezscheme)
         (static-analysis type-checker simple)
+        (hash-map)
+        (hash-set)
         (tests generator)
         (only (utilities) ~> ~~>))
 
@@ -251,9 +253,9 @@
 (assert (state? (:> String String)))
 (assert (state? (:> Char Char)))
 (assert (state? (:> Bool Bool)))
-(assert (state? (:> FxVector FxVector)))
-(assert (state? (:> FlVector FlVector)))
-(assert (state? (:> ByteVector ByteVector)))
+(assert (state? (:> (FxVector) (FxVector))))
+(assert (state? (:> (FlVector) (FlVector))))
+(assert (state? (:> (ByteVector) (ByteVector))))
 
 (assert (state? (:> Bool #t)))
 (assert (state? (:> Bool #f)))
@@ -268,7 +270,7 @@
     ((>= i 100))
   (let ([n (force gen:size)])
     (let ([x (force gen:var-identifier-set0)]
-          [t (force (gen:elem-of Real String Char Bool FxVector (SizedFxVector n) FlVector (SizedFlVector n) ByteVector (SizedByteVector n)))])
+          [t (force (gen:elem-of Real String Char Bool (FxVector) (FxVector n) (FlVector) (FlVector n) (ByteVector) (ByteVector n)))])
       (assert (not (:> Symbol t)))
       (assert (not (:> t Symbol)))
       (assert (not (:> x t)))
@@ -281,10 +283,10 @@
     ((>= i 100))
   (let ([n (force gen:size)])
     (let ([x (force gen:text)]
-          [t (force (gen:elem-of Char Bool FxVector (SizedFxVector n) FlVector (SizedFlVector n) ByteVector (SizedByteVector n)))])
+          [t (force (gen:elem-of Char Bool (FxVector) (FxVector n) (FlVector) (FlVector n) (ByteVector) (ByteVector n)))])
       (assert (not (:> String t)))
       (assert (not (:> t String)))
-      (let ([t (force (gen:elem-of Symbol Real Char Bool FxVector (SizedFxVector n) FlVector (SizedFlVector n) ByteVector (SizedByteVector n)))])
+      (let ([t (force (gen:elem-of Symbol Real Char Bool (FxVector) (FxVector n) (FlVector) (FlVector n) (ByteVector) (ByteVector n)))])
         (assert (not (:> x t)))
         (assert (not (:> t x))))
       (assert (not (:> x String)))
@@ -295,10 +297,10 @@
     ((>= i 100))
   (let ([n (force gen:size)])
     (let ([x (force gen:char)]
-          [t (force (gen:elem-of Bool FxVector (SizedFxVector n) FlVector (SizedFlVector n) ByteVector (SizedByteVector n)))])
+          [t (force (gen:elem-of Bool (FxVector) (FxVector n) (FlVector) (FlVector n) (ByteVector) (ByteVector n)))])
       (assert (not (:> Char t)))
       (assert (not (:> t Char)))
-      (let ([t (force (gen:elem-of Symbol Real String Bool FxVector (SizedFxVector n) FlVector (SizedFlVector n) ByteVector (SizedByteVector n)))])
+      (let ([t (force (gen:elem-of Symbol Real String Bool (FxVector) (FxVector n) (FlVector) (FlVector n) (ByteVector) (ByteVector n)))])
         (assert (not (:> x t)))
         (assert (not (:> t x))))
       (assert (not (:> x Char)))
@@ -311,18 +313,18 @@
     (assert (not (fx= n m)))
     (let ([x0 (list->fxvector (force (gen:list-of n (gen:fixnum -10000 10000))))]
           [x1 (list->fxvector (force (gen:list-of m (gen:fixnum -10000 10000))))]
-          [t (force (gen:elem-of FlVector (SizedFlVector n) ByteVector (SizedByteVector n)))]
-          [sized-t (SizedFxVector m)])
-      (assert (not (:> t FxVector)))
-      (assert (not (:> FxVector t)))
-      (let ([t (force (gen:elem-of Symbol Real String Char Bool FlVector (SizedFlVector n) ByteVector (SizedByteVector n)))])
+          [t (force (gen:elem-of (FlVector) (FlVector n) (ByteVector) (ByteVector n)))]
+          [sized-t (FxVector m)])
+      (assert (not (:> t (FxVector))))
+      (assert (not (:> (FxVector) t)))
+      (let ([t (force (gen:elem-of Symbol Real String Char Bool (FlVector) (FlVector n) (ByteVector) (ByteVector n)))])
         (assert (not (:> x1 t)))
         (assert (not (:> t x1))))
       (assert (not (:> t sized-t)))
       (assert (not (:> sized-t t)))
-      (assert (not (:> sized-t FxVector)))
-      (assert (not (:> sized-t (SizedFxVector n))))
-      (assert (state? (:> FxVector sized-t)))
+      (assert (not (:> sized-t (FxVector))))
+      (assert (not (:> sized-t (FxVector n))))
+      (assert (state? (:> (FxVector) sized-t)))
       (assert (state? (:> sized-t sized-t)))
       (assert (not (:> sized-t x0)))
       (assert (state? (:> sized-t x1))))))
@@ -333,18 +335,18 @@
     (assert (not (fx= n m)))
     (let ([x0 (list->flvector (force (gen:list-of n (gen:flonum -10000.0 10000.0))))]
           [x1 (list->flvector (force (gen:list-of m (gen:flonum -10000.0 10000.0))))]
-          [t (force (gen:elem-of ByteVector (SizedByteVector n)))]
-          [sized-t (SizedFlVector m)])
-      (assert (not (:> t FlVector)))
-      (assert (not (:> FlVector t)))
-      (let ([t (force (gen:elem-of Symbol Real String Char Bool FxVector (SizedFxVector n) ByteVector (SizedByteVector n)))])
+          [t (force (gen:elem-of (ByteVector) (ByteVector n)))]
+          [sized-t (FlVector m)])
+      (assert (not (:> t (FlVector))))
+      (assert (not (:> (FlVector) t)))
+      (let ([t (force (gen:elem-of Symbol Real String Char Bool (FxVector) (FxVector n) (ByteVector) (ByteVector n)))])
         (assert (not (:> x1 t)))
         (assert (not (:> t x1))))
       (assert (not (:> t sized-t)))
       (assert (not (:> sized-t t)))
-      (assert (not (:> sized-t FlVector)))
-      (assert (not (:> sized-t (SizedFlVector n))))
-      (assert (state? (:> FlVector sized-t)))
+      (assert (not (:> sized-t (FlVector))))
+      (assert (not (:> sized-t (FlVector n))))
+      (assert (state? (:> (FlVector) sized-t)))
       (assert (state? (:> sized-t sized-t)))
       (assert (not (:> sized-t x0)))
       (assert (state? (:> sized-t x1))))))
@@ -355,13 +357,13 @@
     (assert (not (fx= n m)))
     (let ([x0 (u8-list->bytevector (force (gen:list-of n (gen:fixnum 0 #xFF))))]
           [x1 (u8-list->bytevector (force (gen:list-of m (gen:fixnum 0 #xFF))))]
-          [sized-t (SizedByteVector m)])
-      (assert (not (:> sized-t ByteVector)))
-      (assert (not (:> sized-t (SizedByteVector n))))
-      (let ([t (force (gen:elem-of Symbol Real String Char Bool FxVector (SizedFxVector n) FlVector (SizedFlVector n)))])
+          [sized-t (ByteVector m)])
+      (assert (not (:> sized-t (ByteVector))))
+      (assert (not (:> sized-t (ByteVector n))))
+      (let ([t (force (gen:elem-of Symbol Real String Char Bool (FxVector) (FxVector n) (FlVector) (FlVector n)))])
         (assert (not (:> x1 t)))
         (assert (not (:> t x1))))
-      (assert (state? (:> ByteVector sized-t)))
+      (assert (state? (:> (ByteVector) sized-t)))
       (assert (state? (:> sized-t sized-t)))
       (assert (not (:> sized-t x0)))
       (assert (state? (:> sized-t x1))))))
@@ -371,7 +373,7 @@
 (do ([i 0 (add1 i)])
     ((>= i 100))
   (let ([n (force gen:size)])
-    (let ([t (force (gen:elem-of Symbol Real String Char Bool FxVector (SizedFxVector n) FlVector (SizedFlVector n) ByteVector (SizedByteVector n)))])
+    (let ([t (force (gen:elem-of Symbol Real String Char Bool (FxVector) (FxVector n) (FlVector) (FlVector n) (ByteVector) (ByteVector n)))])
       (assert (not (:> '() t)))
       (assert (not (:> t '()))))))
 
@@ -380,6 +382,39 @@
 (do ([i 0 (add1 i)])
     ((>= i 100))
   (let ([n (force gen:size)])
-    (let ([t (force (gen:elem-of Symbol Real String Char Bool FxVector (SizedFxVector n) FlVector (SizedFlVector n) ByteVector (SizedByteVector n)))])
+    (let ([t (force (gen:elem-of Symbol Real String Char Bool (FxVector) (FxVector n) (FlVector) (FlVector n) (ByteVector) (ByteVector n)))])
       (assert (not (:> #!eof t)))
       (assert (not (:> t #!eof))))))
+
+(assert (not (:> (make-union-type) 2)))
+
+(assert (not (:> (make-union-type 1 "hello") 2)))
+
+(assert (state? (:> (make-union-type 1 2 3) 2)))
+
+(assert (not  (:> (make-union-type (ByteVector 3) (ByteVector 2))
+                  #vu8())))
+
+(assert (state? (:> (make-union-type (ByteVector 3) (ByteVector 1) (ByteVector 2))
+                    #vu8(#x00))))
+
+(assert (not  (:> (make-union-type (ByteVector 3) (ByteVector 1))
+                  #vu8(#x00 #x00))))
+
+(assert (state? (:> (make-union-type (ByteVector 0) (ByteVector))
+                    #vu8(#x00 #x00 #x00))))
+
+(assert (state? (:> (make-union-type 1 "hello")
+                    (make-union-type 1 "hello"))))
+
+(assert (not  (:> (make-union-type 1 "hello")
+                  (make-union-type 1 "hello" 4))))
+
+(assert (state? (:> (make-union-type 1 "hello" 4)
+                    (make-union-type 1 "hello"))))
+
+(assert (not (:> 4 (make-union-type 1 "hello" 4))))
+
+(assert (state? (:> Real (make-union-type Real Int 5 4))))
+
+(assert (not (:> Real (make-union-type Real Int 5 4 String))))
