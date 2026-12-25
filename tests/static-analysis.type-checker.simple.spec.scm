@@ -446,3 +446,7 @@
 
 (assert (not  (:> (make-refined-type String)
                   (make-refined-type Real '(cool #t)))))
+
+(let ([AssocList (make-data-type '#:AssocList)])
+  (assert (state? (:> (make-refined-type AssocList `(has "huey" ,String))
+                      (make-refined-type AssocList `(has "huey" ,String) `(has "dewey" ,Int))))))
