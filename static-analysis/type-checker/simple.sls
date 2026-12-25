@@ -90,7 +90,7 @@
                         (lambda (binding)
                           (assert (pair? binding))
                           (assert (meta-type? (car binding)))
-                          (assert (or (meta-type? (cdr binding)) (type? (cdr binding)))))
+                          (assert (type? (cdr binding))))
                         substitutions)])
         (new substitutions))))
 
