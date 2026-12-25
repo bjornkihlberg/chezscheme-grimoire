@@ -78,12 +78,7 @@
         (literal-type? obj)))
 
   (define-immutable-record (meta-type id)
-    (lambda (new)
-      (case-lambda
-        [() (new (gensym "t"))]
-        [(id)
-          (meta-cond [(fx= (debug-level) 3) (assert (symbol? id))])
-          (new id)])))
+    (lambda (new) (lambda () (new (gensym "t")))))
 
   (define-immutable-record (state substitutions)
     (lambda (new)
