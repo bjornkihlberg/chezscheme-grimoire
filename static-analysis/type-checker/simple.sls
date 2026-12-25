@@ -276,7 +276,8 @@
                       (or (number-type-exact    t0) (not (number-type-exact    t1)))
                       (or (number-type-inexact  t0) (not (number-type-inexact  t1)))
                       state)
-                (and  (or (number-type-complex  t0) (real? t1))
+                (and  (number? t1)
+                      (or (number-type-complex  t0) (real? t1))
                       (or (number-type-rational t0) (if (complex? t1)
                                                         (and (not (ratnum? (real-part t1))) (not (ratnum? (imag-part t1))))'
                                                         (not (ratnum? t1))))
