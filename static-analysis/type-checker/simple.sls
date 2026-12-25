@@ -47,7 +47,8 @@
           make-function-type
           make-universal-type
           make-skolem-type
-          make-union-type)
+          make-union-type
+          make-refined-type)
 
   (import (chezscheme)
           (immutable-record)
@@ -76,7 +77,8 @@
         (skolem-type? obj)
         (union-type? obj)
         (number-type? obj)
-        (literal-type? obj)))
+        (literal-type? obj)
+        (refined-type? obj)))
 
   (define-immutable-record (meta-type id)
     (lambda (new) (lambda () (new (gensym "t")))))
@@ -137,6 +139,18 @@
       (lambda alternatives
         (meta-cond [(fx= (debug-level) 3) (for-each (~~> (assert (type? <>))) alternatives)])
         (new alternatives))))
+
+  (define-immutable-record (refined-type type refinements)
+    (lambda (new)
+      (lambda (type . refinements)
+        (meta-cond [(fx= (debug-level) 3)
+                      (assert (type? type))
+                      (for-each
+                        (lambda (refinements)
+                          (assert (pair? refinements))
+                          (assert (symbol? (car refinements))))
+                        refinements)])
+        (new type refinements))))
 
   (define-immutable-record (number-type complex rational negative zero positive exact inexact)
     (lambda (new)
@@ -298,6 +312,28 @@
                   (:> t0
                       (apply f (map (~~> (make-meta-type)) (iota arity)))
                       state))]
+              [(refined-type? t0)
+                (if (null? (refined-type-refinements t0))
+                    (:> (refined-type-type t0) t1 state)
+                    (and (refined-type? t1) (pair? (refined-type-refinements t1))
+                      (option ?
+                        (~> (fold-left
+                              (lambda (state t0-refinement)
+                                (? (exists
+                                    (lambda (t1-refinement)
+                                      (and (symbol=? (car t0-refinement) (car t1-refinement))
+                                        (= (length t0-refinement) (length t1-refinement))
+                                        (option ?
+                                          (fold-left
+                                            (lambda (state t0 t1) (? (:> t0 t1 state)))
+                                            state
+                                            t0-refinement
+                                            t1-refinement))))
+                                    (refined-type-refinements t1))))
+                              state
+                              (refined-type-refinements t0))
+                            (:> (refined-type-type t0) (refined-type-type t1) <>)))))]
+              [(refined-type? t1) (:> t0 (refined-type-type t1) state)]
               [(union-type? t1)
                 (option ?
                   (fold-left

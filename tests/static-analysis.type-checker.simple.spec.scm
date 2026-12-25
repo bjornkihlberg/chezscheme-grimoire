@@ -418,3 +418,31 @@
 (assert (state? (:> Real (make-union-type Real Int 5 4))))
 
 (assert (not (:> Real (make-union-type Real Int 5 4 String))))
+
+(assert (not (:> (make-refined-type Real '(cool #t)) Real)))
+
+(assert (state? (:> Real (make-refined-type Real '(cool #t)))))
+
+(assert (state? (:> (make-refined-type Real '(cool #t))
+                    (make-refined-type Real '(cool #t)))))
+
+(assert (not  (:> (make-refined-type Real '(cool #t))
+                  (make-refined-type Real '(cool #f)))))
+
+(assert (state? (:> (make-refined-type Real) Real)))
+(assert (state? (:> Real (make-refined-type Real))))
+
+(assert (state? (:> (make-refined-type Real)
+                    (make-refined-type Real '(cool #t)))))
+
+(assert (not  (:> (make-refined-type Real '(cool #t))
+                  (make-refined-type Real))))
+
+(assert (not  (:> (make-refined-type Real '(cool #f))
+                  (make-refined-type String '(cool #f)))))
+
+(assert (not (:> (make-refined-type String) Real)))
+(assert (not (:> Real (make-refined-type String))))
+
+(assert (not  (:> (make-refined-type String)
+                  (make-refined-type Real '(cool #t)))))
