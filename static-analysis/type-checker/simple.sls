@@ -153,6 +153,30 @@
                         (assert (not inexact)))])
         (new complex rational negative zero positive exact inexact))))
 
+  (define (number-type:> t0 t1)
+    (meta-cond [(fx= (debug-level) 3)
+                  (assert (number-type? t0))
+                  (assert (type? t1))
+                  (assert (not (meta-type? t1)))])
+    (if (number-type? t1)
+        (and  (or (number-type-complex  t0) (not (number-type-complex  t1)))
+              (or (number-type-rational t0) (not (number-type-rational t1)))
+              (or (number-type-negative t0) (not (number-type-negative t1)))
+              (or (number-type-zero     t0) (not (number-type-zero     t1)))
+              (or (number-type-positive t0) (not (number-type-positive t1)))
+              (or (number-type-exact    t0) (not (number-type-exact    t1)))
+              (or (number-type-inexact  t0) (not (number-type-inexact  t1))))
+        (and  (number? t1)
+              (or (number-type-complex  t0) (real? t1))
+              (or (number-type-rational t0) (if (complex? t1)
+                                                (and (not (ratnum? (real-part t1))) (not (ratnum? (imag-part t1))))'
+                                                (not (ratnum? t1))))
+              (or (number-type-negative t0) (not (negative? t1)))
+              (or (number-type-zero     t0) (not (zero?     t1)))
+              (or (number-type-positive t0) (not (positive? t1)))
+              (or (number-type-exact    t0) (not (exact?    t1)))
+              (or (number-type-inexact  t0) (not (inexact?  t1))))))
+
   (define initial-state (make-state '()))
 
   (define Complex                  (make-number-type #t #f #t #t #t #t #t))
@@ -259,27 +283,7 @@
                   (apply f (map (~~> (make-meta-type)) (iota arity)))
                   state))]
           [(literal-type? t0) (and (equal? t0 t1) state)]
-          [(number-type? t0)
-            (if (number-type? t1)
-                (and  (or (number-type-complex  t0) (not (number-type-complex  t1)))
-                      (or (number-type-rational t0) (not (number-type-rational t1)))
-                      (or (number-type-negative t0) (not (number-type-negative t1)))
-                      (or (number-type-zero     t0) (not (number-type-zero     t1)))
-                      (or (number-type-positive t0) (not (number-type-positive t1)))
-                      (or (number-type-exact    t0) (not (number-type-exact    t1)))
-                      (or (number-type-inexact  t0) (not (number-type-inexact  t1)))
-                      state)
-                (and  (number? t1)
-                      (or (number-type-complex  t0) (real? t1))
-                      (or (number-type-rational t0) (if (complex? t1)
-                                                        (and (not (ratnum? (real-part t1))) (not (ratnum? (imag-part t1))))'
-                                                        (not (ratnum? t1))))
-                      (or (number-type-negative t0) (not (negative? t1)))
-                      (or (number-type-zero     t0) (not (zero?     t1)))
-                      (or (number-type-positive t0) (not (positive? t1)))
-                      (or (number-type-exact    t0) (not (exact?    t1)))
-                      (or (number-type-inexact  t0) (not (inexact?  t1)))
-                      state))]
+          [(number-type? t0) (and (number-type:> t0 t1) state)]
           [(number-type? t1) #f]
           [(or (null? t1) (eof-object? t1)) #f]
           [(skolem-type? t0) (and (skolem-type? t1) (symbol=? (skolem-type-id t0) (skolem-type-id t1)) state)]
