@@ -9,19 +9,11 @@
           Negative-Real
           Nonpositive-Real
           Nonnegative-Real
-          Int64
-          Int32
-          Int16
-          Int8
           Int
           Positive-Int
           Negative-Int
           Nonpositive-Int
           Nonnegative-Int
-          Nonnegative-Int64
-          Nonnegative-Int32
-          Nonnegative-Int16
-          Nonnegative-Int8
           Float
           Positive-Float
           Negative-Float
@@ -144,9 +136,9 @@
           (meta-cond [(fx= (debug-level) 3) (assert (symbol? id))])
           (new id)])))
 
-  (define-immutable-record (real-number-type negative zero positive exact inexact size)
+  (define-immutable-record (real-number-type negative zero positive exact inexact)
     (lambda (new)
-      (lambda (negative zero positive exact inexact size)
+      (lambda (negative zero positive exact inexact)
         (meta-cond [(fx= (debug-level) 3)
                       (assert (boolean? negative))
                       (assert (boolean? zero))
@@ -154,42 +146,28 @@
                       (assert (or negative zero positive))
                       (assert (boolean? exact))
                       (assert (boolean? inexact))
-                      (assert (or exact inexact))
-                      (when size
-                        (assert exact)
-                        (assert (not inexact))
-                        (assert (fixnum? size))
-                        (assert (fxpositive? size))
-                        (assert (= (bitwise-bit-count size) 1)))])
-        (new negative zero positive exact inexact size))))
+                      (assert (or exact inexact))])
+        (new negative zero positive exact inexact))))
 
   (define initial-state (make-state '()))
 
-  (define Real              (make-real-number-type #t #t #t #t #t #f))
-  (define Positive-Real     (make-real-number-type #f #f #t #t #t #f))
-  (define Negative-Real     (make-real-number-type #t #f #f #t #t #f))
-  (define Nonpositive-Real  (make-real-number-type #t #t #f #t #t #f))
-  (define Nonnegative-Real  (make-real-number-type #f #t #t #t #t #f))
+  (define Real              (make-real-number-type #t #t #t #t #t))
+  (define Positive-Real     (make-real-number-type #f #f #t #t #t))
+  (define Negative-Real     (make-real-number-type #t #f #f #t #t))
+  (define Nonpositive-Real  (make-real-number-type #t #t #f #t #t))
+  (define Nonnegative-Real  (make-real-number-type #f #t #t #t #t))
 
-  (define Int64             (make-real-number-type #t #t #t #t #f 64))
-  (define Int32             (make-real-number-type #t #t #t #t #f 32))
-  (define Int16             (make-real-number-type #t #t #t #t #f 16))
-  (define Int8              (make-real-number-type #t #t #t #t #f 8))
-  (define Int               (make-real-number-type #t #t #t #t #f #f))
-  (define Positive-Int      (make-real-number-type #f #f #t #t #f #f))
-  (define Negative-Int      (make-real-number-type #t #f #f #t #f #f))
-  (define Nonpositive-Int   (make-real-number-type #t #t #f #t #f #f))
-  (define Nonnegative-Int   (make-real-number-type #f #t #t #t #f #f))
-  (define Nonnegative-Int64 (make-real-number-type #f #t #t #t #f 64))
-  (define Nonnegative-Int32 (make-real-number-type #f #t #t #t #f 32))
-  (define Nonnegative-Int16 (make-real-number-type #f #t #t #t #f 16))
-  (define Nonnegative-Int8  (make-real-number-type #f #t #t #t #f 8))
+  (define Int               (make-real-number-type #t #t #t #t #f))
+  (define Positive-Int      (make-real-number-type #f #f #t #t #f))
+  (define Negative-Int      (make-real-number-type #t #f #f #t #f))
+  (define Nonpositive-Int   (make-real-number-type #t #t #f #t #f))
+  (define Nonnegative-Int   (make-real-number-type #f #t #t #t #f))
 
-  (define Float             (make-real-number-type #t #t #t #f #t #f))
-  (define Positive-Float    (make-real-number-type #f #f #t #f #t #f))
-  (define Negative-Float    (make-real-number-type #t #f #f #f #t #f))
-  (define Nonpositive-Float (make-real-number-type #t #t #f #f #t #f))
-  (define Nonnegative-Float (make-real-number-type #f #t #t #f #t #f))
+  (define Float             (make-real-number-type #t #t #t #f #t))
+  (define Positive-Float    (make-real-number-type #f #f #t #f #t))
+  (define Negative-Float    (make-real-number-type #t #f #f #f #t))
+  (define Nonpositive-Float (make-real-number-type #t #t #f #f #t))
+  (define Nonnegative-Float (make-real-number-type #f #t #t #f #t))
 
   (define Symbol (make-data-type '#:Symbol))
   (define String (make-data-type '#:String))
@@ -266,7 +244,6 @@
                       (or (real-number-type-positive t0) (not (real-number-type-positive t1)))
                       (or (real-number-type-exact    t0) (not (real-number-type-exact    t1)))
                       (or (real-number-type-inexact  t0) (not (real-number-type-inexact  t1)))
-                      (or (not (real-number-type-size t0)) (and (real-number-type-size t1) (>= (real-number-type-size t0) (real-number-type-size t1))))
                       state)
                 (and  (real? t1)
                       (or (inexact? t1) (and (exact? t1) (integer? t1)))
@@ -275,10 +252,6 @@
                       (or (real-number-type-positive t0) (not (positive? t1)))
                       (or (real-number-type-exact    t0) (not (exact?    t1)))
                       (or (real-number-type-inexact  t0) (not (inexact?  t1)))
-                      (or (not (real-number-type-size t0))
-                          (if (real-number-type-negative t0)
-                              (>= (sub1 (expt 2 (sub1 (real-number-type-size t0)))) t1 (expt -2 (sub1 (real-number-type-size t0))))
-                              (>= (expt 2 (real-number-type-size t0)) t1 0)))
                       state))]
           [(real-number-type? t1) #f]
           [(or (null? t1) (eof-object? t1)) #f]

@@ -113,18 +113,6 @@
         Float Positive-Float Negative-Float Nonpositive-Float Nonnegative-Float
         Int   Positive-Int   Negative-Int   Nonpositive-Int   Nonnegative-Int))
 
-(assert (state? (:> Real Int initial-state)))
-(assert (state? (:> Int Int64 initial-state)))
-(assert (state? (:> Int64 Int32 initial-state)))
-(assert (state? (:> Int32 Int16 initial-state)))
-(assert (state? (:> Int16 Int8 initial-state)))
-
-(assert (not (:> Int Real initial-state)))
-(assert (not (:> Int64 Int initial-state)))
-(assert (not (:> Int32 Int64 initial-state)))
-(assert (not (:> Int16 Int32 initial-state)))
-(assert (not (:> Int8 Int16 initial-state)))
-
 (assert (state? (:> Real Float initial-state)))
 (assert (not (:> Float Real initial-state)))
 
@@ -132,42 +120,6 @@
 (define gen:positive-real (gen:one-of (gen:fixnum 1 10000) (gen:flonum 0.0001 10000.0)))
 (define gen:nonnegative-real (gen:one-of (gen:fixnum 0 10000) (gen:flonum 0.0 10000.0)))
 (define gen:nonpositive-real (gen:one-of (gen:fixnum -10000 0) (gen:flonum -10000.0 0.0)))
-
-(assert (state? (:> Int64 (sub1 (expt 2 63)) initial-state)))
-(assert (state? (:> Int64 (expt -2 63) initial-state)))
-(assert (not (:> Int64 (expt 2 63) initial-state)))
-(assert (not (:> Int64 (sub1 (expt -2 63)) initial-state)))
-(assert (state? (:> Nonnegative-Int64 (expt 2 64) initial-state)))
-(assert (state? (:> Nonnegative-Int64 0 initial-state)))
-(assert (not (:> Nonnegative-Int64 (add1 (expt 2 64)) initial-state)))
-(assert (not (:> Nonnegative-Int64 -1 initial-state)))
-
-(assert (state? (:> Int32 (sub1 (expt 2 31)) initial-state)))
-(assert (state? (:> Int32 (expt -2 31) initial-state)))
-(assert (not (:> Int32 (expt 2 31) initial-state)))
-(assert (not (:> Int32 (sub1 (expt -2 31)) initial-state)))
-(assert (state? (:> Nonnegative-Int32 (expt 2 32) initial-state)))
-(assert (state? (:> Nonnegative-Int32 0 initial-state)))
-(assert (not (:> Nonnegative-Int32 (add1 (expt 2 32)) initial-state)))
-(assert (not (:> Nonnegative-Int32 -1 initial-state)))
-
-(assert (state? (:> Int16 (sub1 (expt 2 15)) initial-state)))
-(assert (state? (:> Int16 (expt -2 15) initial-state)))
-(assert (not (:> Int16 (expt 2 15) initial-state)))
-(assert (not (:> Int16 (sub1 (expt -2 15)) initial-state)))
-(assert (state? (:> Nonnegative-Int16 (expt 2 16) initial-state)))
-(assert (state? (:> Nonnegative-Int16 0 initial-state)))
-(assert (not (:> Nonnegative-Int16 (add1 (expt 2 16)) initial-state)))
-(assert (not (:> Nonnegative-Int16 -1 initial-state)))
-
-(assert (state? (:> Int8 (sub1 (expt 2 7)) initial-state)))
-(assert (state? (:> Int8 (expt -2 7) initial-state)))
-(assert (not (:> Int8 (expt 2 7) initial-state)))
-(assert (not (:> Int8 (sub1 (expt -2 7)) initial-state)))
-(assert (state? (:> Nonnegative-Int8 (expt 2 8) initial-state)))
-(assert (state? (:> Nonnegative-Int8 0 initial-state)))
-(assert (not (:> Nonnegative-Int8 (add1 (expt 2 8)) initial-state)))
-(assert (not (:> Nonnegative-Int8 -1 initial-state)))
 
 (do ([i 0 (add1 i)])
     ((>= i 1000))
@@ -320,3 +272,5 @@
     (let ([t (force (gen:elem-of Symbol Real String Char Bool FxVector (SizedFxVector n) FlVector (SizedFlVector n) ByteVector (SizedByteVector n)))])
       (assert (not (:> #!eof t initial-state)))
       (assert (not (:> t #!eof initial-state))))))
+
+
