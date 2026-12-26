@@ -146,9 +146,9 @@
         (meta-cond [(fx= (debug-level) 3)
                       (assert (type? type))
                       (for-each
-                        (lambda (refinements)
-                          (assert (pair? refinements))
-                          (assert (symbol? (car refinements))))
+                        (lambda (refinement)
+                          (assert (pair? refinement))
+                          (assert (symbol? (car refinement))))
                         refinements)])
         (new type refinements))))
 
@@ -312,27 +312,14 @@
                   (:> t0
                       (apply f (map (~~> (make-meta-type)) (iota arity)))
                       state))]
+              [(and (refined-type? t0) (null? (refined-type-refinements t0))) (:> (refined-type-type t0) t1 state)]
+              [(and (refined-type? t1) (null? (refined-type-refinements t1))) (:> t0 (refined-type-type t1) state)]
               [(refined-type? t0)
-                (if (null? (refined-type-refinements t0))
-                    (:> (refined-type-type t0) t1 state)
-                    (and (refined-type? t1) (pair? (refined-type-refinements t1))
-                      (option ?
-                        (~> (fold-left
-                              (lambda (state t0-refinement)
-                                (? (exists
-                                    (lambda (t1-refinement)
-                                      (and (symbol=? (car t0-refinement) (car t1-refinement))
-                                        (= (length t0-refinement) (length t1-refinement))
-                                        (option ?
-                                          (fold-left
-                                            (lambda (state t0 t1) (? (:> t0 t1 state)))
-                                            state
-                                            t0-refinement
-                                            t1-refinement))))
-                                    (refined-type-refinements t1))))
-                              state
-                              (refined-type-refinements t0))
-                            (:> (refined-type-type t0) (refined-type-type t1) <>)))))]
+                (and (refined-type? t1)
+                  (for-all
+                    (~~> (member <> (refined-type-refinements t1)))
+                    (refined-type-refinements t0))
+                  (:> (refined-type-type t0) (refined-type-type t1) state))]
               [(refined-type? t1) (:> t0 (refined-type-type t1) state)]
               [(union-type? t1)
                 (option ?

@@ -426,6 +426,12 @@
 (assert (state? (:> (make-refined-type Real '(cool #t))
                     (make-refined-type Real '(cool #t)))))
 
+(assert (not  (:> (make-refined-type Real '(cool #t) '(useful))
+                  (make-refined-type Real '(cool #t)))))
+
+(assert (state? (:> (make-refined-type Real '(cool #t))
+                    (make-refined-type Real '(cool #t) '(useful)))))
+
 (assert (not  (:> (make-refined-type Real '(cool #t))
                   (make-refined-type Real '(cool #f)))))
 
@@ -447,6 +453,5 @@
 (assert (not  (:> (make-refined-type String)
                   (make-refined-type Real '(cool #t)))))
 
-(let ([AssocList (make-data-type '#:AssocList)])
-  (assert (state? (:> (make-refined-type AssocList `(has "huey" ,String))
-                      (make-refined-type AssocList `(has "huey" ,String) `(has "dewey" ,Int))))))
+(assert (not  (:> (make-refined-type Real `(nice ,String))
+                  (make-refined-type Real '(nice "hello")))))
