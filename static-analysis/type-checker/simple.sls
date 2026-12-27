@@ -131,21 +131,21 @@
 
   (define-immutable-record (type-row types rest)
     (lambda (new)
-      (lambda (rows rest)
+      (lambda (types rest)
         (meta-cond [(fx= (debug-level) 3)
-                      (assert (list? rows))
+                      (assert (list? types))
                       (for-each
                         (lambda (row)
                           (assert (pair? row))
                           (assert (row-field? (car row)))
                           (assert (type? (cdr row))))
-                        rows)
-                      (let loop ([rows rows])
-                        (unless (null? rows)
-                          (assert (not (assoc (caar rows) (cdr rows))))
-                          (loop (cdr rows))))
+                        types)
+                      (let loop ([types types])
+                        (unless (null? types)
+                          (assert (not (assoc (caar types) (cdr types))))
+                          (loop (cdr types))))
                       (when rest (assert (or (meta-row? rest) (skolem-row? rest))))])
-        (new rows rest))))
+        (new types rest))))
 
   (define (row? obj)
     (or (meta-row? obj)
@@ -356,7 +356,7 @@
                           (if (exists (~~> (assoc (car <>) rs-1)) rs-0)
                               (on-failure)
                               (make-type-row (append rs-0 rs-1) (type-row-rest rest))))
-                        (make-type-row (type-row-types r) rest))))]
+                        (unsafe-make-type-row (type-row-types r) rest))))]
             [else r])))
 
   (define row>=
