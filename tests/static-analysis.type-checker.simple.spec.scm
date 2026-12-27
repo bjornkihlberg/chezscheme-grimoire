@@ -701,3 +701,27 @@
                           (vector (Pair (FunkyRecord (make-type-row `([y . ,Float] [z . ,String]) r))
                                         (FunkyRecord (make-type-row `([z . ,String]) r))))
                           Int))))))
+
+(assert (state? (:> (make-universal-type '(row)
+                      (lambda (r)
+                        (Pair (Record r)
+                              (Record (make-type-row '() r)))))
+                    (make-universal-type '(row)
+                      (lambda (r)
+                        (Pair (Record r)
+                              (Record (make-type-row '() r))))))))
+
+(assert (state? (:> (make-universal-type '(row)
+                      (lambda (r)
+                        (make-function-type
+                          (vector (make-universal-type '(row)
+                                    (lambda (r)
+                                      (Pair (Record r)
+                                            (Record r)))))
+                          Int)))
+                    (make-universal-type '(row)
+                      (lambda (r)
+                        (make-function-type
+                          (vector (Pair (Record r)
+                                        (Record r)))
+                          Int))))))

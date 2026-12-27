@@ -374,7 +374,11 @@
                 (meta-cond [(fx= (debug-level) 3)
                               (when r0 (assert (row? r0)))
                               (when r1 (assert (row? r1)))])
-                (cond [(and (meta-row? r0) (meta-row? r1)) todo]
+                (cond [(and (meta-row? r0) (meta-row? r1))
+                        (if (equal? r0 r1)
+                            state
+                            (make-state (state-substitutions state)
+                                        `([,r0 . ,r1] ,@(state-row-bindings state))))]
                       [(meta-row? r0)
                         (make-state (state-substitutions state)
                                     `([,r0 . ,(if r1 r1 (make-type-row '() #f))] ,@(state-row-bindings state)))]
