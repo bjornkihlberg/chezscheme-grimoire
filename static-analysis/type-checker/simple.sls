@@ -402,13 +402,8 @@
                                   (and (meta-row? (type-row-rest r0)) (meta-row? (type-row-rest r1))
                                     (not (equal? (type-row-rest r0) (type-row-rest r1)))
                                     (let ([x (make-meta-row)])
-                                      (row>=
-                                        (type-row-rest r1)
-                                        (make-type-row r0-b x)
-                                        (row>=
-                                          (type-row-rest r0)
-                                          (make-type-row r1-b x)
-                                          <>))))
+                                      (~> (row>= (type-row-rest r0) (make-type-row r1-b x) <>)
+                                          (row>= (type-row-rest r1) (make-type-row r0-b x) <>))))
                                   (row>=
                                     (make-type-row r0-b (type-row-rest r0))
                                     (make-type-row r1-b (type-row-rest r1))
