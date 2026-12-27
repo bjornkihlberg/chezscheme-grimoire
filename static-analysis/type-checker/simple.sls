@@ -428,10 +428,11 @@
                       [(skolem-row? r0)
                         (meta-cond [(fx= (debug-level) 3) (assert (not (meta-row? r1)))])
                         #f]
-                      [(skolem-row? r1)
-                        (meta-cond [(fx= (debug-level) 3) (assert (not (meta-row? r0)))])
-                        #f]
-                      [else (dbg r0) (dbg r1) todo])))))]))
+                      [else
+                        (meta-cond [(fx= (debug-level) 3)
+                                      (assert (skolem-row? r1))
+                                      (assert (not (meta-row? r0)))])
+                        #f])))))]))
 
   (define :>
     (case-lambda

@@ -725,3 +725,19 @@
                           (vector (Pair (Record r)
                                         (Record r)))
                           Int))))))
+
+(assert (not  (:> (make-universal-type '(row)
+                    (lambda (r) (Record (make-type-row '() r))))
+                  (make-universal-type '(row)
+                    (lambda (r) (Record (make-type-row '() #f)))))))
+
+(assert (not  (:> (make-universal-type '(row)
+                    (lambda (r)
+                      (make-function-type
+                        (vector (Record (make-type-row '() r)))
+                        Int)))
+                  (make-universal-type '(row)
+                    (lambda (r)
+                      (make-function-type
+                        (vector (Record (make-type-row '() #f)))
+                        Int))))))
