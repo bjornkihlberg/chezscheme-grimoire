@@ -374,11 +374,7 @@
                 (meta-cond [(fx= (debug-level) 3)
                               (when r0 (assert (row? r0)))
                               (when r1 (assert (row? r1)))])
-                (cond [(and (meta-row? r0) (meta-row? r1))
-                        (if (equal? r0 r1)
-                            state
-                            (make-state (state-substitutions state)
-                                        `([,r0 . ,r1] ,@(state-row-bindings state))))]
+                (cond [(equal? r0 r1) state]
                       [(meta-row? r0)
                         (make-state (state-substitutions state)
                                     `([,r0 . ,(if r1 r1 (make-type-row '() #f))] ,@(state-row-bindings state)))]
@@ -417,22 +413,7 @@
                                     (make-type-row r0-b (type-row-rest r0))
                                     (make-type-row r1-b (type-row-rest r1))
                                     <>))))]
-                      [(and (not r0) (not r1)) state]
-                      [(not r0)
-                        (meta-cond [(fx= (debug-level) 3) (assert (or (type-row? r1) (skolem-row? r1)))])
-                        #f]
-                      [(not r1)
-                        (meta-cond [(fx= (debug-level) 3) (assert (or (type-row? r0) (skolem-row? r0)))])
-                        #f]
-                      [(and (skolem-row? r0) (skolem-row? r1)) (and (equal? r0 r1) state)]
-                      [(skolem-row? r0)
-                        (meta-cond [(fx= (debug-level) 3) (assert (not (meta-row? r1)))])
-                        #f]
-                      [else
-                        (meta-cond [(fx= (debug-level) 3)
-                                      (assert (skolem-row? r1))
-                                      (assert (not (meta-row? r0)))])
-                        #f])))))]))
+                      [else #f])))))]))
 
   (define :>
     (case-lambda

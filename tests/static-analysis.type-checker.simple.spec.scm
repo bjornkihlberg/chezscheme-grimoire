@@ -728,16 +728,29 @@
 
 (assert (not  (:> (make-universal-type '(row)
                     (lambda (r) (Record (make-type-row '() r))))
-                  (make-universal-type '(row)
-                    (lambda (r) (Record (make-type-row '() #f)))))))
+                  (Record (make-type-row '() #f)))))
 
 (assert (not  (:> (make-universal-type '(row)
                     (lambda (r)
                       (make-function-type
                         (vector (Record (make-type-row '() r)))
                         Int)))
+                  (make-function-type
+                    (vector (Record (make-type-row '() #f)))
+                    Int))))
+
+(assert (not  (:> (make-universal-type '(row row)
+                    (lambda (r s)
+                      (Pair (Record r) (Record s))))
+                  (make-universal-type '(row)
+                    (lambda (t)
+                      (Pair (Record t) (Record t)))))))
+
+(assert (not  (:> (make-universal-type '(row row)
+                    (lambda (r s)
+                      (Pair (Record (make-type-row '() r))
+                            (Record (make-type-row '() s)))))
                   (make-universal-type '(row)
                     (lambda (r)
-                      (make-function-type
-                        (vector (Record (make-type-row '() #f)))
-                        Int))))))
+                      (Pair (Record (make-type-row '() r))
+                            (Record (make-type-row '() r))))))))
