@@ -5,7 +5,8 @@
         (hash-map)
         (hash-set)
         (tests generator)
-        (only (utilities) ~> ~~>))
+        (only (utilities) ~> ~~>)
+        (dbg))
 
 (random-seed 1234567)
 
@@ -25,37 +26,37 @@
 (assert (not (:> (Map Int String) (Map Int Float))))
 (assert (not (:> (Map Char String) (Map Int String))))
 
-(assert (state? (:> (make-universal-type (lambda (x) x)) (make-universal-type (lambda (x) x)))))
-(assert (state? (:> Int (make-universal-type (lambda (x) x)))))
-(assert (not (:> (make-universal-type (lambda (x) x)) Int)))
+(assert (state? (:> (make-universal-type '(type) (lambda (x) x)) (make-universal-type '(type) (lambda (x) x)))))
+(assert (state? (:> Int (make-universal-type '(type) (lambda (x) x)))))
+(assert (not (:> (make-universal-type '(type) (lambda (x) x)) Int)))
 
 (define (Pair a b) (make-data-type '#:Pair (vector a b)))
 
 (assert (state? (:> (Pair Int Int)
-                    (make-universal-type (lambda (x) (Pair x x))))))
+                    (make-universal-type '(type) (lambda (x) (Pair x x))))))
 
 (assert (state? (:> (Pair Int Int)
-                    (make-universal-type (lambda (x y) (Pair x y))))))
+                    (make-universal-type '(type type) (lambda (x y) (Pair x y))))))
 
 (assert (state? (:> (Pair Int Float)
-                    (make-universal-type (lambda (x y) (Pair x y))))))
+                    (make-universal-type '(type type) (lambda (x y) (Pair x y))))))
 
 (assert (not  (:> (Pair Int Float)
-                  (make-universal-type (lambda (x) (Pair x x))))))
+                  (make-universal-type '(type) (lambda (x) (Pair x x))))))
 
 (assert (state? (:> (Map (Pair Int Int) Float)
-                    (make-universal-type (lambda (x) (Map (Pair x x) Float))))))
+                    (make-universal-type '(type) (lambda (x) (Map (Pair x x) Float))))))
 
-(assert (state? (:> (make-universal-type (lambda (x) (Pair x x)))
-                    (make-universal-type (lambda (x) (Pair x x))))))
+(assert (state? (:> (make-universal-type '(type) (lambda (x) (Pair x x)))
+                    (make-universal-type '(type) (lambda (x) (Pair x x))))))
 
-(assert (state? (:> (make-universal-type (lambda (x)   (Pair x x)))
-                    (make-universal-type (lambda (x y) (Pair x y))))))
+(assert (state? (:> (make-universal-type '(type) (lambda (x)   (Pair x x)))
+                    (make-universal-type '(type type) (lambda (x y) (Pair x y))))))
 
-(assert (not  (:> (make-universal-type (lambda (x y) (Pair x y)))
-                  (make-universal-type (lambda (x)   (Pair x x))))))
+(assert (not  (:> (make-universal-type '(type type) (lambda (x y) (Pair x y)))
+                  (make-universal-type '(type) (lambda (x)   (Pair x x))))))
 
-(let ([t (make-universal-type (lambda (x) x))])
+(let ([t (make-universal-type '(type) (lambda (x) x))])
   (assert (state? (:> Int t)))
   (assert (not (:> t Int)))
   (assert (state? (:> (Map t Int) (Map Float Int))))
@@ -67,20 +68,20 @@
   (assert (state? (:> (make-function-type (vector (Map Char Int) (Map Int t) (Map Float t)) (Map t Int))
                       (make-function-type (vector (Map Char Int) (Map t Int) (Map t String)) (Map Float t))))))
 
-(assert (state? (:> (make-function-type (vector (make-universal-type (lambda (x) (make-function-type (vector x) Float)))) Int)
-                    (make-universal-type (lambda (x) (make-function-type (vector (make-function-type (vector x) Float)) Int))))))
+(assert (state? (:> (make-function-type (vector (make-universal-type '(type) (lambda (x) (make-function-type (vector x) Float)))) Int)
+                    (make-universal-type '(type) (lambda (x) (make-function-type (vector (make-function-type (vector x) Float)) Int))))))
 
-(assert (state? (:> (make-function-type (vector (make-universal-type (lambda (x) (make-function-type (vector x String) Float)))) Int)
-                    (make-universal-type (lambda (x) (make-function-type (vector (make-function-type (vector x x) Float)) Int))))))
+(assert (state? (:> (make-function-type (vector (make-universal-type '(type) (lambda (x) (make-function-type (vector x String) Float)))) Int)
+                    (make-universal-type '(type) (lambda (x) (make-function-type (vector (make-function-type (vector x x) Float)) Int))))))
 
-(assert (state? (:> (make-function-type (vector (make-universal-type (lambda (x) (make-function-type (vector x x) Float)))) Int)
-                    (make-universal-type (lambda (x) (make-function-type (vector (make-function-type (vector x String) Float)) Int))))))
+(assert (state? (:> (make-function-type (vector (make-universal-type '(type) (lambda (x) (make-function-type (vector x x) Float)))) Int)
+                    (make-universal-type '(type) (lambda (x) (make-function-type (vector (make-function-type (vector x String) Float)) Int))))))
 
-(assert (state? (:> (make-function-type (vector (make-universal-type (lambda (x) (make-function-type (vector x x) Float)))) Int)
-                    (make-universal-type (lambda (x) (make-function-type (vector (make-function-type (vector x x) Float)) Int))))))
+(assert (state? (:> (make-function-type (vector (make-universal-type '(type) (lambda (x) (make-function-type (vector x x) Float)))) Int)
+                    (make-universal-type '(type) (lambda (x) (make-function-type (vector (make-function-type (vector x x) Float)) Int))))))
 
-(assert (state? (:> (make-function-type (vector (make-universal-type (lambda (x) (make-function-type (vector x x) Float)))) Int)
-                    (make-universal-type (lambda (x) (make-function-type (vector (make-function-type (vector String x) Float)) Int))))))
+(assert (state? (:> (make-function-type (vector (make-universal-type '(type) (lambda (x) (make-function-type (vector x x) Float)))) Int)
+                    (make-universal-type '(type) (lambda (x) (make-function-type (vector (make-function-type (vector String x) Float)) Int))))))
 
 (define gen:number
   (gen:one-of
@@ -455,3 +456,231 @@
 
 (assert (not  (:> (make-refined-type Real `(nice ,String))
                   (make-refined-type Real '(nice "hello")))))
+
+(define (Record r)
+  (assert (row? r))
+  (make-data-type '#:Record (vector r)))
+
+(assert (state? (:> (Record (make-type-row '() #f))
+                    (make-universal-type '(row) (lambda (r) (Record r))))))
+
+(assert (state? (:> (Record (make-type-row `([x . ,String] [y . ,Float]) #f))
+                    (make-universal-type '(row) (lambda (r) (Record r))))))
+
+(assert (state? (:> (Record (make-type-row `([x . ,String] [y . ,Float]) #f))
+                    (Record (make-type-row `([x . ,String] [y . ,Float]) #f)))))
+
+(assert (not  (:> (Record (make-type-row `([x . ,String] [y . ,Float]) #f))
+                  (Record (make-type-row `([x . ,String] [y . ,Char]) #f)))))
+
+(assert (not  (:> (Record (make-type-row `([x . ,String]) #f))
+                  (Record (make-type-row `([x . ,String] [y . ,Char]) #f)))))
+
+(assert (not  (:> (Record (make-type-row `([x . ,String] [y . ,Char]) #f))
+                  (Record (make-type-row `([x . ,String]) #f)))))
+
+(assert (not  (:> (Record (make-type-row `([x . ,String] [y . ,Char]) #f))
+                  (Record (make-type-row `([x . ,String] [z . ,Int]) #f)))))
+
+(assert (not  (:> (Record (make-type-row `([x . ,Float]) #f))
+                  (Record (make-type-row `([x . ,String]) #f)))))
+
+(assert (not  (:> (Record (make-type-row `([y . ,String]) #f))
+                  (Record (make-type-row `([x . ,String]) #f)))))
+
+(assert (state? (:> (Record (make-type-row `([x . ,Real]) #f))
+                    (Record (make-type-row `([x . ,Int]) #f)))))
+
+(assert (state? (:> (Record (make-type-row `([x . ,String] [y . ,Float]) #f))
+                    (make-universal-type '(row) (lambda (r) (Record (make-type-row `([x . ,String] [y . ,Float]) r)))))))
+
+(assert (state? (:> (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) #f))
+                    (make-universal-type '(row) (lambda (r) (Record (make-type-row `([x . ,String]) r)))))))
+
+(assert (state? (:> (make-universal-type '(row) (lambda (r) (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r))))
+                    (make-universal-type '(row) (lambda (r) (Record (make-type-row `([x . ,String]) r)))))))
+
+(assert (state? (:> (make-universal-type '(row) (lambda (r)
+                      (Pair (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r))
+                            (Record (make-type-row `([x . ,String] [z . ,Char]) r)))))
+                    (make-universal-type '(row) (lambda (r)
+                      (Pair (Record (make-type-row `([y . ,Float]) r))
+                            (Record (make-type-row '() r))))))))
+
+(assert (not  (:> (make-universal-type '(row) (lambda (r)
+                    (Pair (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r))
+                          (Record (make-type-row `([x . ,String] [z . ,Int]) r)))))
+                  (make-universal-type '(row) (lambda (r)
+                    (Pair (Record (make-type-row `([y . ,Float]) r))
+                          (Record (make-type-row '() r))))))))
+
+(assert (not  (:> (make-universal-type '(row) (lambda (r)
+                    (Pair (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r))
+                          (Record (make-type-row `([x . ,String]) r)))))
+                  (make-universal-type '(row) (lambda (r)
+                    (Pair (Record (make-type-row `([y . ,Float]) r))
+                          (Record (make-type-row '() r))))))))
+
+(assert (not  (:> (make-universal-type '(row) (lambda (r)
+                    (Pair (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r))
+                          (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r)))))
+                  (make-universal-type '(row) (lambda (r)
+                    (Pair (Record (make-type-row `([y . ,Float]) r))
+                          (Record (make-type-row '() r))))))))
+
+(assert (state? (:> (make-universal-type '(row) (lambda (r)
+                      (Pair (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r))
+                            (Record (make-type-row `([x . ,String] [z . ,Char]) r)))))
+                    (make-universal-type '(row) (lambda (r)
+                      (Pair (Record (make-type-row `([y . ,Float]) r))
+                            (Record r)))))))
+
+(assert (not  (:> (make-universal-type '(row) (lambda (r)
+                    (Pair (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r))
+                          (Record (make-type-row `([x . ,String] [z . ,Int]) r)))))
+                  (make-universal-type '(row) (lambda (r)
+                    (Pair (Record (make-type-row `([y . ,Float]) r))
+                          (Record r)))))))
+
+(assert (not  (:> (make-universal-type '(row) (lambda (r)
+                    (Pair (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r))
+                          (Record (make-type-row `([x . ,String]) r)))))
+                  (make-universal-type '(row) (lambda (r)
+                    (Pair (Record (make-type-row `([y . ,Float]) r))
+                          (Record r)))))))
+
+(assert (not  (:> (make-universal-type '(row) (lambda (r)
+                    (Pair (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r))
+                          (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r)))))
+                  (make-universal-type '(row) (lambda (r)
+                    (Pair (Record (make-type-row `([y . ,Float]) r))
+                          (Record r)))))))
+
+(assert (state? (:> (make-universal-type '(row) (lambda (r)
+                      (Pair (Record (make-type-row `([x . ,String] [z . ,Char]) r))
+                            (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r)))))
+                    (make-universal-type '(row) (lambda (r)
+                      (Pair (Record r)
+                            (Record (make-type-row `([y . ,Float]) r))))))))
+
+(assert (not  (:> (make-universal-type '(row) (lambda (r)
+                    (Pair (Record (make-type-row `([x . ,String] [z . ,Int]) r))
+                          (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r)))))
+                  (make-universal-type '(row) (lambda (r)
+                    (Pair (Record r)
+                          (Record (make-type-row `([y . ,Float]) r))))))))
+
+(assert (not  (:> (make-universal-type '(row) (lambda (r)
+                    (Pair (Record (make-type-row `([x . ,String]) r))
+                          (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r)))))
+                  (make-universal-type '(row) (lambda (r)
+                    (Pair (Record r)
+                          (Record (make-type-row `([y . ,Float]) r))))))))
+
+(assert (not  (:> (make-universal-type '(row)
+                    (lambda (r)
+                      (Pair (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r))
+                            (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r)))))
+                  (make-universal-type '(row)
+                    (lambda (r)
+                      (Pair (Record r)
+                            (Record (make-type-row `([y . ,Float]) r))))))))
+
+(assert (not  (:> (make-universal-type '(row)
+                    (lambda (r)
+                      (Pair (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r))
+                            (Record (make-type-row `([x . ,String] [y . ,Float] [z . ,Char]) r)))))
+                  (make-universal-type '(row)
+                    (lambda (r)
+                      (Pair (Record (make-type-row `([y . ,Float]) r))
+                            (Record r)))))))
+
+(assert (state? (:> (make-universal-type '(row)
+                      (lambda (r) (Record (make-type-row `([x . ,String] [y . ,Float]) r))))
+                    (make-universal-type '(row)
+                      (lambda (r) (Record (make-type-row `([y . ,Float]) r)))))))
+
+(assert (state? (:> (make-universal-type '(row)
+                      (lambda (r)
+                        (make-function-type
+                          (vector (Pair (Record (make-type-row '() r))
+                                        (Record (make-type-row '() r))))
+                          Int)))
+                    (make-universal-type '(row)
+                      (lambda (r)
+                        (make-function-type
+                            (vector (Pair (Record (make-type-row '() r))
+                                          (Record (make-type-row '() r))))
+                            Int))))))
+
+(assert (not  (:> (make-universal-type '(row)
+                    (lambda (r)
+                      (make-function-type
+                        (vector (Pair (Record (make-type-row '() r))
+                                      (Record (make-type-row '() r))))
+                        Int)))
+                  (make-universal-type '(row)
+                    (lambda (r)
+                      (make-function-type
+                          (vector (Pair (Record (make-type-row `([x . ,String]) r))
+                                        (Record (make-type-row `([x . ,String]) r))))
+                          Int))))))
+
+(assert (state? (:> (make-function-type
+                      (vector (make-universal-type '(row)
+                                (lambda (r)
+                                  (Record (make-type-row '() r)))))
+                      Int)
+                    (make-universal-type '(row)
+                      (lambda (r)
+                        (make-function-type
+                          (vector (Record (make-type-row '() r)))
+                          Int))))))
+
+(assert (state? (:> (make-function-type
+                      (vector (make-universal-type '(row)
+                                (lambda (r)
+                                  (Record (make-type-row `([x . ,Int] [y . ,Char]) r)))))
+                      Int)
+                    (make-universal-type '(row)
+                      (lambda (r)
+                        (make-function-type
+                          (vector (Record (make-type-row `([y . ,Char] [z . ,String]) r)))
+                          Int))))))
+
+(assert (not  (:> (make-function-type
+                    (vector (make-universal-type '(row)
+                              (lambda (r)
+                                (Record (make-type-row `([x . ,Int] [y . ,Char]) r)))))
+                    Int)
+                  (make-universal-type '(row)
+                    (lambda (r)
+                      (make-function-type
+                        (vector (Record (make-type-row `([y . ,Float] [z . ,String]) r)))
+                        Int))))))
+
+(assert (not (:> (make-function-type
+                    (vector (make-universal-type '(row)
+                              (lambda (r)
+                                (Pair (Record (make-type-row `([x . ,Int] [y . ,Char]) r))
+                                      (Record (make-type-row `() r))))))
+                    Int)
+                  (make-universal-type '(row)
+                    (lambda (r)
+                      (make-function-type
+                        (vector (Pair (Record (make-type-row `([y . ,Char] [z . ,String]) r))
+                                      (Record (make-type-row `() r))))
+                        Int))))))
+
+(assert (state? (:> (make-function-type
+                      (vector (make-universal-type '(row)
+                                (lambda (r)
+                                  (Pair (Record (make-type-row `([x . ,Int] [y . ,Char]) r))
+                                        (Record (make-type-row `([x . ,Int]) r))))))
+                      Int)
+                    (make-universal-type '(row)
+                      (lambda (r)
+                        (make-function-type
+                          (vector (Pair (Record (make-type-row `([y . ,Char] [z . ,String]) r))
+                                        (Record (make-type-row `([z . ,String]) r))))
+                          Int))))))

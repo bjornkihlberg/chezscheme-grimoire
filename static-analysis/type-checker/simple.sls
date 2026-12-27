@@ -41,19 +41,22 @@
 
           type?
           literal-type?
+          row?
+          row-field?
 
           make-meta-type
+          make-skolem-type
+          make-meta-row
+          make-skolem-row
+          make-type-row
           make-data-type
           make-function-type
           make-universal-type
-          make-skolem-type
           make-union-type
           make-refined-type)
 
   (import (chezscheme)
           (immutable-record)
-          (hash-map)
-          (hash-set)
           (only (utilities) ~~> ~> option)
           (dbg))
 
@@ -83,18 +86,71 @@
   (define-immutable-record (meta-type id)
     (lambda (new) (lambda () (new (gensym "t")))))
 
-  (define-immutable-record (state substitutions)
+  (define-immutable-record (skolem-type id)
+    (lambda (new) (lambda () (new (gensym "t")))))
+
+  (define-immutable-record (meta-row id)
+    (lambda (new) (lambda () (new (gensym "r")))))
+
+  (define-immutable-record (skolem-row id)
+    (lambda (new) (lambda () (new (gensym "r")))))
+
+  (define (row-field? obj)
+    (cond [(vector? obj) (for-all row-field? (vector->list obj))]
+          [(pair? obj) (and (row-field? (car obj)) (row-field? (cdr obj)))]
+          [else (or (symbol? obj)
+                    (string? obj)
+                    (fixnum? obj)
+                    (boolean? obj)
+                    (char? obj)
+                    (null? obj)
+                    (eof-object? obj)
+                    (fxvector? obj)
+                    (flvector? obj)
+                    (bytevector? obj))]))
+
+  (define-immutable-record (state substitutions row-bindings)
     (lambda (new)
-      (lambda (substitutions)
+      (lambda (substitutions row-bindings)
         (meta-cond [(fx= (debug-level) 3)
                       (assert (list? substitutions))
                       (for-each
-                        (lambda (binding)
-                          (assert (pair? binding))
-                          (assert (meta-type? (car binding)))
-                          (assert (type? (cdr binding))))
-                        substitutions)])
-        (new substitutions))))
+                        (lambda (substitution)
+                          (assert (pair? substitution))
+                          (assert (meta-type? (car substitution)))
+                          (assert (type? (cdr substitution))))
+                        substitutions)
+                      (assert (list? row-bindings))
+                      (for-each
+                        (lambda (row-binding)
+                          (assert (pair? row-binding))
+                          (assert (meta-row? (car row-binding)))
+                          (assert (row? (cdr row-binding))))
+                        row-bindings)])
+        (new substitutions row-bindings))))
+
+  (define-immutable-record (type-row types rest)
+    (lambda (new)
+      (lambda (rows rest)
+        (meta-cond [(fx= (debug-level) 3)
+                      (assert (list? rows))
+                      (for-each
+                        (lambda (row)
+                          (assert (pair? row))
+                          (assert (row-field? (car row)))
+                          (assert (type? (cdr row))))
+                        rows)
+                      (let loop ([rows rows])
+                        (unless (null? rows)
+                          (assert (not (assoc (caar rows) (cdr rows))))
+                          (loop (cdr rows))))
+                      (when rest (assert (or (meta-row? rest) (skolem-row? rest))))])
+        (new rows rest))))
+
+  (define (row? obj)
+    (or (meta-row? obj)
+        (type-row? obj)
+        (skolem-row? obj)))
 
   (define-immutable-record (data-type id contravariants covariants)
     (lambda (new)
@@ -106,9 +162,9 @@
             (meta-cond [(fx= (debug-level) 3)
                           (assert (symbol? id))
                           (assert (vector? contravariants))
-                          (vector-for-each (~~> (assert (type? <>))) contravariants)
+                          (vector-for-each (~~> (assert (or (type? <>) (row? <>)))) contravariants)
                           (assert (vector? covariants))
-                          (vector-for-each (~~> (assert (type? <>))) covariants)])
+                          (vector-for-each (~~> (assert (or (type? <>) (row? <>)))) covariants)])
             (new id contravariants covariants)]))))
 
   (define-immutable-record (function-type parameter-types return-type)
@@ -120,19 +176,25 @@
                       (assert (type? return-type))])
         (new parameter-types return-type))))
 
-  (define-immutable-record (universal-type procedure)
+  (define-immutable-record (universal-type kinds procedure)
     (lambda (new)
-      (lambda (procedure)
+      (lambda (kinds procedure)
         (meta-cond [(fx= (debug-level) 3)
+                      (assert (list? kinds))
+                      (for-each
+                        (~~> (assert (memq <> '(type row))))
+                        kinds)
                       (assert (procedure? procedure))
                       (assert (= (bitwise-bit-count (procedure-arity-mask procedure)) 1))
                       (let ([arity (bitwise-first-bit-set (procedure-arity-mask procedure))])
                         (assert (> arity 0))
-                        (assert (type? (apply procedure (map (~~> (make-skolem-type)) (iota arity))))))])
-        (new procedure))))
-
-  (define-immutable-record (skolem-type id)
-    (lambda (new) (lambda () (new (gensym "t")))))
+                        (assert (= (length kinds) arity))
+                        (assert (type? (apply procedure (map (~~> (case <>
+                                                                    [type (make-skolem-type)]
+                                                                    [else (assert (symbol=? <> 'row))
+                                                                          (make-skolem-row)]))
+                                                        kinds)))))])
+        (new kinds procedure))))
 
   (define-immutable-record (union-type alternatives)
     (lambda (new)
@@ -198,7 +260,7 @@
               (or (number-type-exact    t0) (not (exact?    t1)))
               (or (number-type-inexact  t0) (not (inexact?  t1))))))
 
-  (define initial-state (make-state '()))
+  (define initial-state (make-state '() '()))
 
   (define Complex                  (make-number-type #t #f #t #t #t #t #t))
   (define Exact-Complex            (make-number-type #t #f #t #t #t #t #f))
@@ -268,13 +330,104 @@
                       (assert (fxnonnegative? n))])
         (make-data-type ByteVector-id (vector n))]))
 
-  (define (lookup t state)
+  (define (lookup-type t state)
     (meta-cond [(fx= (debug-level) 3)
                   (assert (meta-type? t))
                   (assert (state? state))])
     (let loop ([t t])
       (cond [(and (meta-type? t) (assoc t (state-substitutions state))) => (~~> (loop (cdr <>)))]
             [else t])))
+
+  (define (lookup-row r state on-failure)
+    (meta-cond [(fx= (debug-level) 3)
+                  (assert (row? r))
+                  (assert (state? state))
+                  (assert (procedure? on-failure))
+                  (assert (logbit? 0 (procedure-arity-mask on-failure)))])
+    (let loop ([r r])
+      (cond [(and (meta-row? r) (assoc r (state-row-bindings state))) => (~~> (loop (cdr <>)))]
+            [(type-row? r)
+              (let ([rest (loop (type-row-rest r))])
+                (if (eq? rest (type-row-rest r))
+                    r
+                    (if (type-row? rest)
+                        (let ([rs-0 (type-row-types r)]
+                              [rs-1 (type-row-types rest)])
+                          (if (exists (~~> (assoc (car <>) rs-1)) rs-0)
+                              (on-failure)
+                              (make-type-row (append rs-0 rs-1) (type-row-rest rest))))
+                        (make-type-row (type-row-types r) rest))))]
+            [else r])))
+
+  (define row>=
+    (case-lambda
+      [(r0 r1) (row>= r0 r1 initial-state)]
+      [(r0 r1 state)
+        (meta-cond [(fx= (debug-level) 3)
+                      (assert (row? r0))
+                      (assert (row? r1))
+                      (assert (state? state))])
+        (call/1cc
+          (lambda (k)
+            (let ([on-failure (lambda () (k #f))])
+              (let loop ([r0 (lookup-row r0 state on-failure)] [r1 (lookup-row r1 state on-failure)])
+                (meta-cond [(fx= (debug-level) 3)
+                              (when r0 (assert (row? r0)))
+                              (when r1 (assert (row? r1)))])
+                (cond [(and (meta-row? r0) (meta-row? r1)) todo]
+                      [(meta-row? r0)
+                        (make-state (state-substitutions state)
+                                    `([,r0 . ,(if r1 r1 (make-type-row '() #f))] ,@(state-row-bindings state)))]
+                      [(meta-row? r1) (loop r1 r0)]
+                      [(and (type-row? r0) (null? (type-row-types r0))) (loop (type-row-rest r0) r1)]
+                      [(and (type-row? r1) (null? (type-row-types r1))) (loop r0 (type-row-rest r1))]
+                      [(and (type-row? r0) (type-row? r1))
+                        (meta-cond [(fx= (debug-level) 3)
+                                      (assert (pair? (type-row-types r0)))
+                                      (assert (pair? (type-row-types r1)))])
+                        (let*-values ([(r0-a r0-b) (partition (~~> (assoc (car <>) (type-row-types r1))) (type-row-types r0))]
+                                      [(r1-a r1-b) (partition (~~> (assoc (car <>) r0-a)) (type-row-types r1))])
+                          (~> (fold-left
+                                (lambda (state k/t0)
+                                  (let ([k/t1 (assoc (car k/t0) r1-a)])
+                                    (meta-cond [(fx= (debug-level) 3)
+                                                  (assert (pair? k/t0))
+                                                  (assert (pair? k/t1))
+                                                  (assert (type? (cdr k/t0)))
+                                                  (assert (type? (cdr k/t1)))])
+                                    (or (:> (cdr k/t0) (cdr k/t1) state) (k #f))))
+                                state
+                                r0-a)
+                              (if (and (pair? r0-b) (pair? r1-b))
+                                  (and (meta-row? (type-row-rest r0)) (meta-row? (type-row-rest r1))
+                                    (not (equal? (type-row-rest r0) (type-row-rest r1)))
+                                    (let ([x (make-meta-row)])
+                                      (row>=
+                                        (type-row-rest r1)
+                                        (make-type-row r0-b x)
+                                        (row>=
+                                          (type-row-rest r0)
+                                          (make-type-row r1-b x)
+                                          <>))))
+                                  (row>=
+                                    (make-type-row r0-b (type-row-rest r0))
+                                    (make-type-row r1-b (type-row-rest r1))
+                                    <>))))]
+                      [(and (not r0) (not r1)) state]
+                      [(not r0)
+                        (meta-cond [(fx= (debug-level) 3) (assert (or (type-row? r1) (skolem-row? r1)))])
+                        #f]
+                      [(not r1)
+                        (meta-cond [(fx= (debug-level) 3) (assert (or (type-row? r0) (skolem-row? r0)))])
+                        #f]
+                      [(and (skolem-row? r0) (skolem-row? r1)) (and (equal? r0 r1) state)]
+                      [(skolem-row? r0)
+                        (meta-cond [(fx= (debug-level) 3) (assert (not (meta-row? r1)))])
+                        #f]
+                      [(skolem-row? r1)
+                        (meta-cond [(fx= (debug-level) 3) (assert (not (meta-row? r0)))])
+                        #f]
+                      [else (dbg r0) (dbg r1) todo])))))]))
 
   (define :>
     (case-lambda
@@ -285,33 +438,44 @@
                       (assert (type? t1))
                       (assert (state? state))])
         (cond [(and (meta-type? t0) (meta-type? t1))
-                (let ([t0 (lookup t0 state)]
-                      [t1 (lookup t1 state)])
+                (let ([t0 (lookup-type t0 state)]
+                      [t1 (lookup-type t1 state)])
                   (if (and (meta-type? t0) (meta-type? t1))
                       (if (equal? t0 t1)
                           state
-                          (make-state `([,t0 . ,t1] ,@(state-substitutions state))))
+                          (make-state `([,t0 . ,t1] ,@(state-substitutions state))
+                                      (state-row-bindings state)))
                       (:> t0 t1 state)))]
               [(meta-type? t0)
-                (let ([t0 (lookup t0 state)])
+                (let ([t0 (lookup-type t0 state)])
                   (if (meta-type? t0)
-                      (make-state `([,t0 . ,t1] ,@(state-substitutions state)))
+                      (make-state `([,t0 . ,t1] ,@(state-substitutions state))
+                                  (state-row-bindings state))
                       (:> t0 t1 state)))]
               [(meta-type? t1)
-                (let ([t1 (lookup t1 state)])
+                (let ([t1 (lookup-type t1 state)])
                   (if (meta-type? t1)
-                      (make-state `([,t1 . ,t0] ,@(state-substitutions state)))
+                      (make-state `([,t1 . ,t0] ,@(state-substitutions state))
+                                  (state-row-bindings state))
                       (:> t0 t1 state)))]
               [(universal-type? t0)
-                (let* ([f (universal-type-procedure t0)] [arity (bitwise-first-bit-set (procedure-arity-mask f))])
-                  (:> (apply f (map (~~> (make-skolem-type)) (iota arity)))
-                      t1
-                      state))]
+                (:> (apply (universal-type-procedure t0)
+                      (map (~~> (case <>
+                                  [type (make-skolem-type)]
+                                  [else (meta-cond [(fx= (debug-level) 3) (assert (symbol=? <> 'row))])
+                                        (make-skolem-row)]))
+                        (universal-type-kinds t0)))
+                    t1
+                    state)]
               [(universal-type? t1)
-                (let* ([f (universal-type-procedure t1)] [arity (bitwise-first-bit-set (procedure-arity-mask f))])
-                  (:> t0
-                      (apply f (map (~~> (make-meta-type)) (iota arity)))
-                      state))]
+                (:> t0
+                    (apply (universal-type-procedure t1)
+                      (map (~~> (case <>
+                                  [type (make-meta-type)]
+                                  [else (meta-cond [(fx= (debug-level) 3) (assert (symbol=? <> 'row))])
+                                        (make-meta-row)]))
+                        (universal-type-kinds t1)))
+                    state)]
               [(and (refined-type? t0) (null? (refined-type-refinements t0))) (:> (refined-type-type t0) t1 state)]
               [(and (refined-type? t1) (null? (refined-type-refinements t1))) (:> t0 (refined-type-type t1) state)]
               [(refined-type? t0)
@@ -362,12 +526,20 @@
                         (vector-length (data-type-contravariants t1))))
                   (~> state
                       (fold-left
-                        (lambda (state t0 t1) (? (:> t0 t1 state)))
+                        (lambda (state t0 t1)
+                          (?  (if (and (type? t0) (type? t1))
+                                  (:> t0 t1 state)
+                                  (and (row? t0) (row? t1)
+                                    (row>= t0 t1 state)))))
                         <>
                         (vector->list (data-type-covariants t0))
                         (vector->list (data-type-covariants t1)))
                       (fold-left
-                        (lambda (state t1 t0) (? (:> t0 t1 state)))
+                        (lambda (state t0 t1)
+                          (?  (if (and (type? t0) (type? t1))
+                                  (:> t1 t0 state)
+                                  (and (row? t0) (row? t1)
+                                    (row>= t1 t0 state)))))
                         <>
                         (vector->list (data-type-contravariants t0))
                         (vector->list (data-type-contravariants t1)))))]
