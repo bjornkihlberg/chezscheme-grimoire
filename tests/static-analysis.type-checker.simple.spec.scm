@@ -662,25 +662,42 @@
 (assert (not (:> (make-function-type
                     (vector (make-universal-type '(row)
                               (lambda (r)
-                                (Pair (Record (make-type-row `([x . ,Int] [y . ,Char]) r))
+                                (Pair (Record (make-type-row `([x . ,Int] [#(y) . ,Char]) r))
                                       (Record (make-type-row `() r))))))
                     Int)
                   (make-universal-type '(row)
                     (lambda (r)
                       (make-function-type
-                        (vector (Pair (Record (make-type-row `([y . ,Char] [z . ,String]) r))
+                        (vector (Pair (Record (make-type-row `([#(y) . ,Char] [z . ,String]) r))
                                       (Record (make-type-row `() r))))
                         Int))))))
 
 (assert (state? (:> (make-function-type
                       (vector (make-universal-type '(row)
                                 (lambda (r)
-                                  (Pair (Record (make-type-row `([x . ,Int] [y . ,Char]) r))
-                                        (Record (make-type-row `([x . ,Int]) r))))))
+                                  (Pair (Record (make-type-row `([("abc" #vu8(#x00)) . ,Int] [y . ,Float]) r))
+                                        (Record (make-type-row `([("abc" #vu8(#x00)) . ,Int]) r))))))
                       Int)
                     (make-universal-type '(row)
                       (lambda (r)
                         (make-function-type
-                          (vector (Pair (Record (make-type-row `([y . ,Char] [z . ,String]) r))
+                          (vector (Pair (Record (make-type-row `([y . ,Real] [z . ,String]) r))
                                         (Record (make-type-row `([z . ,String]) r))))
+                          Int))))))
+
+(define (FunkyRecord r)
+  (assert (row? r))
+  (make-data-type '#:FunkyRecords (vector r) (vector)))
+
+(assert (state? (:> (make-function-type
+                      (vector (make-universal-type '(row)
+                                (lambda (r)
+                                  (Pair (FunkyRecord (make-type-row `([(#t #t #!eof) . ,Int] [y . ,Real]) r))
+                                        (FunkyRecord (make-type-row `([(#t #t #!eof) . ,Int]) r))))))
+                      Int)
+                    (make-universal-type '(row)
+                      (lambda (r)
+                        (make-function-type
+                          (vector (Pair (FunkyRecord (make-type-row `([y . ,Float] [z . ,String]) r))
+                                        (FunkyRecord (make-type-row `([z . ,String]) r))))
                           Int))))))
