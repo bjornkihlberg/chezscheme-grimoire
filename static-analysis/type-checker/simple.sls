@@ -43,17 +43,28 @@
           literal-type?
           row?
           row-field?
+          number-type?
 
           make-meta-type
+          meta-type?
           make-skolem-type
+          skolem-type?
           make-meta-row
+          meta-row?
           make-skolem-row
+          skolem-row?
           make-type-row
+          type-row?
           make-data-type
+          data-type?
           make-function-type
+          function-type?
           make-universal-type
+          universal-type?
           make-union-type
-          make-refined-type)
+          union-type?
+          make-refined-type
+          refined-type?)
 
   (import (chezscheme)
           (immutable-record)
