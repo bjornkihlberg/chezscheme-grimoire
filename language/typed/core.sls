@@ -1,0 +1,65 @@
+#!chezscheme
+
+(library (language typed core)
+  (export type-condition?
+          type-error
+          write-type)
+
+  (import (chezscheme)
+          (static-analysis type-checker simple)
+          (dbg))
+
+  (define-condition-type &type &condition make-type-condition type-condition?)
+
+  (define (type-error expr msg . irritants)
+    (raise (condition (make-type-condition)
+                      (make-who-condition "type checker")
+                      (make-syntax-violation expr #f)
+                      (make-message-condition msg)
+                      (make-irritants-condition irritants)
+                      (make-format-condition))))
+
+  (meta define (write-type obj)
+    (meta-cond [(zero? (optimize-level))
+                  (unless (type? obj)
+                    (assertion-violationf 'write-type
+                      "expected (type? obj) but got ~s"
+                      obj))])
+    (cond [(meta-type? obj) todo]
+          [(skolem-type? obj) todo]
+          [(meta-row? obj) todo]
+          [(skolem-row? obj) todo]
+          [(type-row? obj) todo]
+          [(data-type? obj) todo]
+          [(function-type? obj) todo]
+          [(universal-type? obj) todo]
+          [(union-type? obj) todo]
+          [(refined-type? obj) todo]
+          [(literal-type? obj) todo]
+          [(number-type? obj)
+            (cond [(eq? obj Complex) "Complex"]
+                  [(eq? obj Exact-Complex) "Exact-Complex"]
+                  [(eq? obj Inexact-Complex) "Inexact-Complex"]
+                  [(eq? obj Rational-Complex) "Rational-Complex"]
+                  [(eq? obj Real) "Real"]
+                  [(eq? obj Positive-Real) "Positive-Real"]
+                  [(eq? obj Negative-Real) "Negative-Real"]
+                  [(eq? obj Nonpositive-Real) "Nonpositive-Real"]
+                  [(eq? obj Nonnegative-Real) "Nonnegative-Real"]
+                  [(eq? obj Rational) "Rational"]
+                  [(eq? obj Positive-Rational) "Positive-Rational"]
+                  [(eq? obj Negative-Rational) "Negative-Rational"]
+                  [(eq? obj Nonpositive-Rational) "Nonpositive-Rational"]
+                  [(eq? obj Nonnegative-Rational) "Nonnegative-Rational"]
+                  [(eq? obj Int) "Int"]
+                  [(eq? obj Positive-Int) "Positive-Int"]
+                  [(eq? obj Negative-Int) "Negative-Int"]
+                  [(eq? obj Nonpositive-Int) "Nonpositive-Int"]
+                  [(eq? obj Nonnegative-Int) "Nonnegative-Int"]
+                  [(eq? obj Float) "Float"]
+                  [(eq? obj Positive-Float) "Positive-Float"]
+                  [(eq? obj Negative-Float) "Negative-Float"]
+                  [(eq? obj Nonpositive-Float) "Nonpositive-Float"]
+                  [(eq? obj Nonnegative-Float) "Nonnegative-Float"]
+                  [else todo])]
+          [else todo])))
