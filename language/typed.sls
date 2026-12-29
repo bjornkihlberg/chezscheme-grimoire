@@ -77,52 +77,43 @@
 
   (meta define (eval-type texpr)
     (let* ([lookup (lookup)] [lookup (lambda (id) (lookup id #'type-namespace))])
-      (syntax-case texpr ()
+      (syntax-case texpr (quote)
         [() todo]
+        [(quote _ ... . _)
+          (syntax-case texpr ()
+            [(_ e) (null? (datum e)) #'e]
+            [_ todo])]
         [(e e* ... . es) todo]
         [#(e* ...) todo]
         [e
           (if (identifier? #'e)
               (cond [(lookup #'e) => (lambda (type)
-                      (assert (type? type))
+                      (meta-cond [(fx= (debug-level) 3) (assert (type? type))])
                       type)]
                     [else todo])
-              (let ([x (datum e)])
-                (unless (or (number? x)
-                            (string? x)
-                            (boolean? x)
-                            (char? x)
-                            (eof-object? x)
-                            (fxvector? x)
-                            (flvector? x)
-                            (bytevector? x))
-                  (type-error #'e "unknown literal"))
-                x))])))
+              (datum e))])))
 
   (meta define (type-check-and-compile expr type state)
     (let ([lookup (lookup)])
       (let type-check-and-compile ([expr expr] [type type] [state state])
-        (assert (type? type))
-        (assert (state? state))
-        (syntax-case expr ()
+        (meta-cond [(fx= (debug-level) 3)
+                      (assert (type? type))
+                      (assert (state? state))])
+        (syntax-case expr (quote)
           [() todo]
+          [(quote _ ... . _)
+            (syntax-case expr ()
+              [(_ e) (null? (datum e))
+                (cond [(:> type '() state) => (~~> (values expr type <>))]
+                      [else todo])]
+              [_ todo])]
           [(e e* ... . es) todo]
           [#(e* ...) todo]
           [e
             (if (identifier? #'e)
                 todo
-                (let ([x (datum e)])
-                  (unless (or (number? x)
-                              (string? x)
-                              (boolean? x)
-                              (char? x)
-                              (eof-object? x)
-                              (fxvector? x)
-                              (flvector? x)
-                              (bytevector? x))
-                    (type-error #'e "unknown literal"))
-                  (cond [(:> type x state) => (~~> (values #'e type <>))]
-                        [else (type-error #'e "~a does not inhabit" (write-type type))])))]))))
+                (cond [(:> type (datum e) state) => (~~> (values #'e type <>))]
+                      [else (type-error #'e "~a does not inhabit" (write-type type))]))]))))
 
   (define-syntax (: code)
     (syntax-case code ()

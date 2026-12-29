@@ -6,9 +6,11 @@
         (tests generator)
         (dbg))
 
-(define typed-language-environment (environment '(language typed)))
-
-(define (type-check obj) (compile obj typed-language-environment))
+(define (type-check obj)
+  (compile
+    `(let ()
+      (import-only (chezscheme) (language typed))
+      ,obj)))
 
 (define gen:so
   (let*  ([gen:path (gen:string 5)]
@@ -40,3 +42,5 @@
 (assert (equal? (type-check '(: Bool #f)) #f))
 (assert (equal? (type-check '(: Char #\t)) #\t))
 (assert (equal? (type-check '(: #!eof #!eof)) #!eof))
+
+(assert (equal? (type-check '(: '() '())) '()))
