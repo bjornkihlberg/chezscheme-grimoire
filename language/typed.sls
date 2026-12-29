@@ -100,7 +100,7 @@
                       (assert (type? type))
                       (assert (state? state))])
         (syntax-case expr (quote)
-          [() todo]
+          [() (syntax-violation "type checker" "unknown literal" expr)]
           [(quote _ ... . _)
             (syntax-case expr ()
               [(_ e) (null? (datum e))

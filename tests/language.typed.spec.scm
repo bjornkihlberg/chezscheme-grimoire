@@ -44,3 +44,15 @@
 (assert (equal? (type-check '(: #!eof #!eof)) #!eof))
 
 (assert (equal? (type-check '(: '() '())) '()))
+
+(let ([so (force gen:so)])
+  (guard (e [(syntax-violation? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "unknown literal"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '())))]
+            [else (raise e)])
+    (type-check `(: Int ,(ann so '())))
+    (assert #f)))
