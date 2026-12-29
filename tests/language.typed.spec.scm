@@ -32,3 +32,11 @@
             [else (raise e)])
     (type-check `(: Int ,(ann so 3.14)))
     (assert #f)))
+
+(let ([x (force (gen:string 5))])
+  (assert (equal? (type-check `(: String ,x)) x)))
+
+(assert (equal? (type-check '(: Bool #t)) #t))
+(assert (equal? (type-check '(: Bool #f)) #f))
+(assert (equal? (type-check '(: Char #\t)) #\t))
+(assert (equal? (type-check '(: #!eof #!eof)) #!eof))

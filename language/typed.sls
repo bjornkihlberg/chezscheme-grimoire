@@ -65,6 +65,16 @@
   (export Nonpositive-Float)
   (export Nonnegative-Float)
 
+  (define-property Symbol type-namespace Symbol)
+  (define-property String type-namespace String)
+  (define-property Char type-namespace Char)
+  (define-property Bool type-namespace Bool)
+
+  (export Symbol)
+  (export String)
+  (export Char)
+  (export Bool)
+
   (meta define (eval-type texpr)
     (let* ([lookup (lookup)] [lookup (lambda (id) (lookup id #'type-namespace))])
       (syntax-case texpr ()
@@ -78,7 +88,16 @@
                       type)]
                     [else todo])
               (let ([x (datum e)])
-                (cond [else todo])))])))
+                (unless (or (number? x)
+                            (string? x)
+                            (boolean? x)
+                            (char? x)
+                            (eof-object? x)
+                            (fxvector? x)
+                            (flvector? x)
+                            (bytevector? x))
+                  (type-error #'e "unknown literal"))
+                x))])))
 
   (meta define (type-check-and-compile expr type state)
     (let ([lookup (lookup)])
