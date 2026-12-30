@@ -15,8 +15,10 @@
 (define gen:so
   (let*  ([gen:path (gen:string 5)]
           [gen:bfp (gen:fixnum 0 1000)]
-          [gen:efp (let ([gen:n (gen:fixnum 1 1000)]) (lambda () (+ (gen:bfp) (gen:n))))])
-    (lambda () (make-source-object (source-file-descriptor (gen:path) 0) (gen:bfp) (gen:efp)))))
+          [gen:n (gen:fixnum 1 1000)])
+    (lambda ()
+      (let ([bfp (gen:bfp)])
+        (make-source-object (source-file-descriptor (gen:path) 0) bfp (+ bfp (gen:n)))))))
 
 (define ann
   (case-lambda
