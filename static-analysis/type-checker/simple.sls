@@ -38,6 +38,10 @@
           ByteVector
           Vector
 
+          Symbol?
+          String?
+          Char?
+          Bool?
           Vector?
 
           :>
@@ -363,6 +367,11 @@
                       (assert (fxnonnegative? n))])
         (make-data-type Vector-id (vector n t))]))
 
+  (define (Symbol? obj) (and (data-type? obj) (symbol=? (data-type-id obj) Symbol-id)))
+  (define (String? obj) (and (data-type? obj) (symbol=? (data-type-id obj) String-id)))
+  (define (Char? obj) (and (data-type? obj) (symbol=? (data-type-id obj) Char-id)))
+  (define (Bool? obj) (and (data-type? obj) (symbol=? (data-type-id obj) Bool-id)))
+
   (define (Vector? obj) (and (data-type? obj) (symbol=? (data-type-id obj) Vector-id)))
 
   (define (lookup-type t state)
@@ -513,10 +522,10 @@
               [(number-type? t1) #f]
               [(or (null? t1) (eof-object? t1)) #f]
               [(skolem-type? t0) (and (skolem-type? t1) (symbol=? (skolem-type-id t0) (skolem-type-id t1)) state)]
-              [(symbol? t1) (and (data-type? t0) (eq? (data-type-id t0) Symbol-id) state)]
-              [(string? t1) (and (data-type? t0) (eq? (data-type-id t0) String-id) state)]
-              [(char? t1) (and (data-type? t0) (eq? (data-type-id t0) Char-id) state)]
-              [(boolean? t1) (and (data-type? t0) (eq? (data-type-id t0) Bool-id) state)]
+              [(symbol? t1) (and (Symbol? t0) state)]
+              [(string? t1) (and (String? t0) state)]
+              [(char? t1) (and (Char? t0) state)]
+              [(boolean? t1) (and (Bool? t0) state)]
               [(fxvector? t1)
                 (and (data-type? t0) (eq? (data-type-id t0) FxVector-id)
                   (begin

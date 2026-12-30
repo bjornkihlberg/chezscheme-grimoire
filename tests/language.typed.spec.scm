@@ -112,7 +112,47 @@
               (assert (not (syntax-violation-subform e)))
               (let ([a (syntax->annotation (syntax-violation-form e))])
                 (assert (equal? (annotation-source a) so))
-                (assert (equal? (annotation-stripped a) '#(1 2 "yo"))))]
+                (assert (equal? (annotation-stripped a) '#(1 2 "yo"))))
+              (assert (equal? (condition-irritants e) '("Real")))]
             [else (raise e)])
     (type-check `(: Real ,(ann so '#(1 2 "yo"))))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 2)))
+              (assert (equal? (condition-irritants e) '("String")))]
+            [else (raise e)])
+    (type-check `(: String ,(ann so 2)))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) "lol")))
+              (assert (equal? (condition-irritants e) '("Char")))]
+            [else (raise e)])
+    (type-check `(: Char ,(ann so "lol")))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) #\h)))
+              (assert (equal? (condition-irritants e) '("Bool")))]
+            [else (raise e)])
+    (type-check `(: Bool ,(ann so #\h)))
     (assert #f)))
