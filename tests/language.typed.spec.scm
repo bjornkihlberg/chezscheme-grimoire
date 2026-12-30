@@ -7,7 +7,7 @@
         (dbg))
 
 (define (type-check obj)
-  (compile
+  (eval
     `(let ()
       (import-only (chezscheme) (language typed))
       ,obj)))
@@ -26,11 +26,12 @@
 (let ([so (force gen:so)])
   (guard (e [(type-condition? e)
               (assert (string=? (condition-who e) "type checker"))
-              (assert (string=? (condition-message e) "~a does not inhabit"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
               (assert (not (syntax-violation-subform e)))
               (let ([a (syntax->annotation (syntax-violation-form e))])
                 (assert (equal? (annotation-source a) so))
-                (assert (equal? (annotation-stripped a) 3.14)))]
+                (assert (equal? (annotation-stripped a) 3.14)))
+              (assert (equal? (condition-irritants e) '("Int")))]
             [else (raise e)])
     (type-check `(: Int ,(ann so 3.14)))
     (assert #f)))
@@ -55,4 +56,61 @@
                 (assert (equal? (annotation-stripped a) '())))]
             [else (raise e)])
     (type-check `(: Int ,(ann so '())))
+    (assert #f)))
+
+(assert (equal? (type-check '(: (Vector Int) #(1 2 3 4))) (vector 1 2 3 4)))
+
+(assert (equal? (type-check '(: (Vector 4 Int) #(2 3 4 5))) (vector 2 3 4 5)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "expected ~r item~:p in vector literal but got ~r item~:p in"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '#(3 4))))
+              (assert (equal? (condition-irritants e) '(3 2)))]
+            [else (raise e)])
+    (type-check `(: (Vector 3 Int) ,(ann so '#(3 4))))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) -1)))
+              (assert (equal? (condition-irritants e) '("Positive-Int")))]
+            [else (raise e)])
+    (type-check `(: (Vector 3 Positive-Int) #(3 ,(ann so -1) 4)))
+    (assert #f)))
+
+(assert (equal? (type-check '(: #(Int Positive-Int Real 6) #(3 4 5 6))) (vector 3 4 5 6)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "expected ~r item~:p in vector literal but got ~r item~:p in"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '#(4 5 6))))
+              (assert (equal? (condition-irritants e) '(4 3)))]
+            [else (raise e)])
+    (type-check `(: #(Int Negative-Int Int Real) ,(ann so '#(4 5 6))))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by vector"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '#(1 2 "yo"))))]
+            [else (raise e)])
+    (type-check `(: Real ,(ann so '#(1 2 "yo"))))
     (assert #f)))

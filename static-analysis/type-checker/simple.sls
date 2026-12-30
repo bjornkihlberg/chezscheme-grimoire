@@ -38,6 +38,8 @@
           ByteVector
           Vector
 
+          Vector?
+
           :>
 
           type?
@@ -45,6 +47,11 @@
           row?
           row-field?
           number-type?
+
+          make-data-type
+          data-type?
+          data-type-covariants
+          data-type-contravariants
 
           make-meta-type
           meta-type?
@@ -56,8 +63,6 @@
           skolem-row?
           make-type-row
           type-row?
-          make-data-type
-          data-type?
           make-function-type
           function-type?
           make-universal-type
@@ -358,6 +363,8 @@
                       (assert (fxnonnegative? n))])
         (make-data-type Vector-id (vector n t))]))
 
+  (define (Vector? obj) (and (data-type? obj) (symbol=? (data-type-id obj) Vector-id)))
+
   (define (lookup-type t state)
     (meta-cond [(fx= (debug-level) 3)
                   (assert (meta-type? t))
@@ -534,8 +541,7 @@
                           state
                           (vector->list t0)
                           (vector->list t1))))
-                    (and (data-type? t1)
-                      (symbol=? (data-type-id t1) Vector-id)
+                    (and (Vector? t1)
                       (number? (vector-ref (data-type-covariants t1) 0))
                       (= (vector-length t0) (vector-ref (data-type-covariants t1) 0))
                       (option ?
@@ -544,8 +550,7 @@
                           state
                           (vector->list t0)))))]
               [(vector? t1)
-                (and (data-type? t0)
-                  (symbol=? (data-type-id t0) Vector-id)
+                (and (Vector? t0)
                   (if (number? (vector-ref (data-type-covariants t0) 0))
                       (= (vector-length t1) (vector-ref (data-type-covariants t0) 0))
                       (option ?

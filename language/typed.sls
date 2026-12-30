@@ -75,23 +75,39 @@
   (export Char)
   (export Bool)
 
+  (define-property Vector type-namespace Vector)
+
+  (export Vector)
+
   (meta define (eval-type texpr)
     (let* ([lookup (lookup)] [lookup (lambda (id) (lookup id #'type-namespace))])
-      (syntax-case texpr (quote)
-        [() todo]
-        [(quote _ ... . _)
-          (syntax-case texpr ()
-            [(_ e) (null? (datum e)) #'e]
-            [_ todo])]
-        [(e e* ... . es) todo]
-        [#(e* ...) todo]
-        [e
-          (if (identifier? #'e)
-              (cond [(lookup #'e) => (lambda (type)
-                      (meta-cond [(fx= (debug-level) 3) (assert (type? type))])
-                      type)]
-                    [else todo])
-              (datum e))])))
+      (let eval-type ([texpr texpr])
+        (syntax-case texpr (quote)
+          [() todo]
+          [(quote _ ... . _)
+            (syntax-case texpr ()
+              [(_ e) (null? (datum e)) #'e]
+              [_ todo])]
+          [(e e* ... . ())
+            (if (identifier? #'e)
+                (cond [(lookup #'e) => (lambda (type-constructor)
+                        (unless (procedure? type-constructor) todo)
+                        (let ([es #'(e* ...)])
+                          (unless (logbit? (length es) (procedure-arity-mask type-constructor)) todo)
+                          (let ([result (apply type-constructor (map eval-type es))])
+                            (meta-cond [(fx= (debug-level) 3) (assert (type? result))])
+                            result)))]
+                      [else todo])
+                todo)]
+          [(_ _ ... . _) todo]
+          [#(e* ...) (list->vector (map eval-type #'(e* ...)))]
+          [e
+            (if (identifier? #'e)
+                (cond [(lookup #'e) => (lambda (type)
+                        (meta-cond [(fx= (debug-level) 3) (assert (type? type))])
+                        type)]
+                      [else todo])
+                (datum e))]))))
 
   (meta define (type-check-and-compile expr type state)
     (let ([lookup (lookup)])
@@ -104,24 +120,49 @@
           [(quote _ ... . _)
             (syntax-case expr ()
               [(_ e) (null? (datum e))
-                (cond [(:> type '() state) => (~~> (values expr type <>))]
+                (cond [(:> type '() state) => (~~> (values expr <>))]
                       [else todo])]
               [_ todo])]
           [(e e* ... . es) todo]
-          [#(e* ...) todo]
+          [#(e* ...)
+            (cond [(vector? type)
+                    (let ([n (length #'(e* ...))])
+                      (unless (= n (vector-length type))
+                        (type-error expr
+                          "expected ~r item~:p in vector literal but got ~r item~:p in"
+                          (vector-length type)
+                          n)))
+                    (let loop ([es #'(e* ...)] [i 0] [state state] [acc '()])
+                      (if (null? es)
+                          (values #`(quasiquote #(#,@(reverse acc))) state)
+                          (let-values ([(stx state) (type-check-and-compile (car es) (vector-ref type i) state)])
+                            (loop (cdr es) (fx1+ i) state (cons #`(unquote #,stx) acc)))))]
+                  [(Vector? type)
+                    (when (number? (vector-ref (data-type-covariants type) 0))
+                      (let ([n (length #'(e* ...))])
+                        (unless (= n (vector-ref (data-type-covariants type) 0))
+                          (type-error expr
+                            "expected ~r item~:p in vector literal but got ~r item~:p in"
+                            (vector-ref (data-type-covariants type) 0)
+                            n))))
+                    (let ([type (vector-ref (data-type-covariants type) 1)])
+                      (let loop ([es #'(e* ...)] [state state] [acc '()])
+                        (if (null? es)
+                            (values #`(quasiquote #(#,@(reverse acc))) state)
+                            (let-values ([(stx state) (type-check-and-compile (car es) type state)])
+                              (loop (cdr es) state (cons #`(unquote #,stx) acc))))))]
+                  [else (type-error expr "~a is not inhabited by vector" (write-type type))])]
           [e
             (if (identifier? #'e)
                 todo
-                (cond [(:> type (datum e) state) => (~~> (values #'e type <>))]
-                      [else (type-error #'e "~a does not inhabit" (write-type type))]))]))))
+                (cond [(:> type (datum e) state) => (~~> (values #'e <>))]
+                      [else (type-error #'e "~a is not inhabited by" (write-type type))]))]))))
 
   (define-syntax (: code)
     (syntax-case code ()
       [(_ texpr expr)
         (lambda (rho)
           (parameterize ([lookup rho])
-            (let-values ([(stx type state) (type-check-and-compile #'expr (eval-type #'texpr) initial-state)])
-              (meta-cond [(fx= (debug-level) 3)
-                            (assert (type? type))
-                            (assert (state? state))])
+            (let-values ([(stx state) (type-check-and-compile #'expr (eval-type #'texpr) initial-state)])
+              (meta-cond [(fx= (debug-level) 3) (assert (state? state))])
               stx)))])))
