@@ -36,6 +36,7 @@
           FxVector
           FlVector
           ByteVector
+          Vector
 
           :>
 
@@ -92,7 +93,11 @@
         (union-type? obj)
         (number-type? obj)
         (literal-type? obj)
-        (refined-type? obj)))
+        (refined-type? obj)
+        (and (vector? obj)
+          (do ([i (fx1- (vector-length obj)) (fx1- i)])
+              ((not (and (fxnonnegative? i) (type? (vector-ref obj i))))
+                (fxnegative? i))))))
 
   (define-immutable-record (meta-type id)
     (lambda (new) (lambda () (new (gensym "t")))))
@@ -341,6 +346,18 @@
                       (assert (fxnonnegative? n))])
         (make-data-type ByteVector-id (vector n))]))
 
+  (define Vector-id '#:Vector)
+  (define Vector
+    (case-lambda
+      [(t)
+        (meta-cond [(fx= (debug-level) 3) (assert (type? t))])
+        (make-data-type Vector-id (vector Nonnegative-Int t))]
+      [(n t)
+        (meta-cond [(fx= (debug-level) 3)
+                      (assert (fixnum? n))
+                      (assert (fxnonnegative? n))])
+        (make-data-type Vector-id (vector n t))]))
+
   (define (lookup-type t state)
     (meta-cond [(fx= (debug-level) 3)
                   (assert (meta-type? t))
@@ -508,10 +525,43 @@
                   (begin
                     (meta-cond [(fx= (debug-level) 3) (assert (= (vector-length (data-type-covariants t0)) 1))])
                     (:> (vector-ref (data-type-covariants t0) 0) (bytevector-length t1) state)))]
+              [(vector? t0)
+                (if (vector? t1)
+                    (and (= (vector-length t0) (vector-length t1))
+                      (option ?
+                        (fold-left
+                          (lambda (state t0 t1) (? (:> t0 t1 state)))
+                          state
+                          (vector->list t0)
+                          (vector->list t1))))
+                    (and (data-type? t1)
+                      (symbol=? (data-type-id t1) Vector-id)
+                      (number? (vector-ref (data-type-covariants t1) 0))
+                      (= (vector-length t0) (vector-ref (data-type-covariants t1) 0))
+                      (option ?
+                        (fold-left
+                          (lambda (state t0) (? (:> t0 (vector-ref (data-type-covariants t1) 1) state)))
+                          state
+                          (vector->list t0)))))]
+              [(vector? t1)
+                (and (data-type? t0)
+                  (symbol=? (data-type-id t0) Vector-id)
+                  (if (number? (vector-ref (data-type-covariants t0) 0))
+                      (= (vector-length t1) (vector-ref (data-type-covariants t0) 0))
+                      (option ?
+                        (fold-left
+                          (lambda (state t1) (? (:> (vector-ref (data-type-covariants t0) 1) t1 state)))
+                          state
+                          (vector->list t1))))
+                  (option ?
+                    (fold-left
+                      (lambda (state t1) (? (:> (vector-ref (data-type-covariants t0) 1) t1 state)))
+                      state
+                      (vector->list t1))))]
               [(data-type? t0)
                 (option ?
                   (? (data-type? t1))
-                  (? (equal? (data-type-id t0) (data-type-id t1)))
+                  (? (symbol=? (data-type-id t0) (data-type-id t1)))
                   (? (= (vector-length (data-type-covariants t0))
                         (vector-length (data-type-covariants t1))))
                   (? (= (vector-length (data-type-contravariants t0))

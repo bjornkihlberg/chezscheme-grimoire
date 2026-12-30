@@ -258,6 +258,51 @@
 (assert (state? (:> (FlVector) (FlVector))))
 (assert (state? (:> (ByteVector) (ByteVector))))
 
+(assert (state? (:> (Vector Real) (Vector Int))))
+(assert (state? (:> (Vector Real) (Vector Float))))
+(assert (state? (:> (Vector Real) (Vector Real))))
+
+(assert (not (:> (Vector Int) (Vector Real))))
+(assert (not (:> (Vector Float) (Vector Real))))
+
+(assert (state? (:> (Vector Real) (Vector 2 Int))))
+(assert (state? (:> (Vector Real) (Vector 2 Float))))
+(assert (state? (:> (Vector Real) (Vector 2 Real))))
+
+(assert (state? (:> (Vector 2 Real) (Vector 2 Int))))
+(assert (state? (:> (Vector 2 Real) (Vector 2 Float))))
+(assert (state? (:> (Vector 2 Real) (Vector 2 Real))))
+
+(assert (not (:> (Vector 2 Int) (Vector 2 Real))))
+(assert (not (:> (Vector 2 Float) (Vector 2 Real))))
+
+(assert (not (:> (Vector 3 Real) (Vector 2 Int))))
+(assert (not (:> (Vector 3 Real) (Vector 2 Float))))
+(assert (not (:> (Vector 3 Real) (Vector 2 Real))))
+
+(assert (not (:> (Vector 3 Real) (Vector 4 Int))))
+(assert (not (:> (Vector 3 Real) (Vector 4 Float))))
+(assert (not (:> (Vector 3 Real) (Vector 4 Real))))
+
+(assert (state? (:> (Vector 2 Real) `#(,Int ,Float))))
+(assert (state? (:> `#(,Real ,Int) (Vector 2 Positive-Int))))
+(assert (not (:> `#(,Real ,Int) (Vector 3 Positive-Int))))
+(assert (not (:> `#(,Real ,Int) (Vector Positive-Int))))
+
+(assert (not (:> (Vector 3 Real) `#(,Int ,Float))))
+(assert (not (:> (Vector 2 Real) `#(,String ,Float))))
+
+(assert (state? (:> `#(,Real ,Int) `#(,Real ,Int))))
+(assert (state? (:> `#(,Real ,Int) `#(,Float ,Positive-Int))))
+(assert (state? (:> `#(,Real ,Int) `#(,Int ,Positive-Int))))
+(assert (not (:> `#(,Real ,Int) `#(,Real ,Int ,String))))
+(assert (not (:> `#(,Real ,Int ,String) `#(,Real ,Int))))
+(assert (not (:> `#(,Float ,Positive-Int) `#(,Real ,Int))))
+(assert (not (:> `#(,Int ,Int) `#(,Real ,Int))))
+
+(assert (state? (:> (Vector Real) `#(,Int ,Float))))
+(assert (not (:> (Vector Real) `#(,Int ,String))))
+
 (assert (state? (:> Bool #t)))
 (assert (state? (:> Bool #f)))
 (assert (not (:> #t Bool)))
