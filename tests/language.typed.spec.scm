@@ -509,3 +509,5 @@
     (type-check
       (ann so '(define-typed-syntax tjosan)))
     (assert #f)))
+
+(assert (equal? (type-check '(: (Vector Int) '#(1 x 3 4 5))) (vector 1 'x 3 4 5)))

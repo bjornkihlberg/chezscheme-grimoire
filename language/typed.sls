@@ -4,6 +4,7 @@
   (export variable-namespace
           define-data-type
           define-typed-syntax
+          quote
           :)
 
   (import (chezscheme)
@@ -100,7 +101,11 @@
           (identifier? #'type)
           (identifier? #'stx))
         #'(define-property name typed-expander-namespace
-            (lambda (state type stx) body body* ...))]
+            (lambda (state type stx)
+              (meta-cond [(fx= (debug-level) 3)
+                            (assert (state? state))
+                            (assert (type? type))])
+              body body* ...))]
       [_ (syntax-violation 'define-typed-syntax "invalid form" code)]))
 
   (define-syntax (define-data-type code)
@@ -180,35 +185,8 @@
         (meta-cond [(fx= (debug-level) 3)
                       (assert (type? type))
                       (assert (state? state))])
-        (syntax-case expr (quote)
+        (syntax-case expr ()
           [() (syntax-violation "type checker" "unknown literal" expr)]
-          [(quote _ ... . _)
-            (syntax-case expr ()
-              [(_ (e e* ... . es)) todo]
-              [(_ #(e* ...)) todo]
-              [(_ e)
-                (cond [(null? (datum e))
-                        (cond [(:> type '() state) => (~~> (values expr <>))]
-                              [else (type-error #'e
-                                      "~a is not inhabited by null literal"
-                                      (write-type type))])]
-                      [(identifier? #'e)
-                        (cond [(:> type (datum e) state) => (~~> (values expr <>))]
-                              [else (type-error #'e
-                                      "~a is not inhabited by symbol"
-                                      (write-type type))])]
-                      [else (meta-cond [(fx= (debug-level) 3)
-                                          (let ([x (datum e)])
-                                            (assert (or (number? x)
-                                                        (string? x)
-                                                        (boolean? x)
-                                                        (char? x)
-                                                        (fxvector? x)
-                                                        (flvector? x)
-                                                        (bytevector? x)
-                                                        (eof-object? x))))])
-                            (type-check-and-compile #'e type state)])]
-              [_ todo])]
           [(e e* ... . es)
             (cond [(and (identifier? #'e) (lookup #'e #'typed-expander-namespace)) =>
                     (lambda (typed-expander)
@@ -261,17 +239,27 @@
               stx)))]))
 
   (define-typed-syntax (: state type-0 code)
-    (meta-cond [(fx= (debug-level) 3)
-                  (assert (state? state))
-                  (assert (type? type-0))])
     (syntax-case code ()
       [(_ texpr expr)
         (let ([type-1 (eval-type #'texpr)])
           (meta-cond [(fx= (debug-level) 3) (assert (type? type-1))])
-          (cond [(:> type-0 type-1 state) =>
-                  (lambda (state)
-                    (meta-cond [(fx= (debug-level) 3) (assert (state? state))])
-                    (type-check-and-compile #'expr type-1 state))]
+          (cond [(:> type-0 type-1 state) => (~~> (type-check-and-compile #'expr type-1 <>))]
                 [else (type-error code "~a is not a supertype of ~a in"
                         (write-type type-0)
-                        (write-type type-1))]))])))
+                        (write-type type-1))]))]))
+
+  (define-typed-syntax (quote state type code)
+    (syntax-case code ()
+      [(_ expr)
+        (syntax-case #'expr ()
+          [() (cond [(:> type '() state) => (~~> (values code <>))]
+                    [else (type-error #'expr "~a is not inhabited by null literal"
+                            (write-type type))])]
+          [(e e* ... . es) todo]
+          [#(e* ...) (values code state)]
+          [e
+            (if (identifier? #'e)
+                (cond [(:> type (datum e) state) => (~~> (values code <>))]
+                      [else (type-error #'expr "~a is not inhabited by symbol"
+                              (write-type type))])
+                (type-check-and-compile #'e type state))])])))
