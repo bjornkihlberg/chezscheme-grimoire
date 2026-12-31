@@ -350,3 +350,16 @@
             [else (raise e)])
     (type-check `(: ,(ann so '(f 1 2 . 79)) "lol"))
     (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "unknown type"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 'list)))
+              (assert (equal? (condition-irritants e) '()))]
+            [else (raise e)])
+    (type-check `(: ,(ann so 'list) 55))
+    (assert #f)))

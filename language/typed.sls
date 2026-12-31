@@ -118,7 +118,7 @@
                             (begin
                               (meta-cond [(fx= (debug-level) 3) (assert (type? type))])
                               type)))]
-                      [else todo])
+                      [else (type-error #'e "unknown type")])
                 (let ([x (datum e)])
                   (meta-cond [(fx= (debug-level) 3)
                                 (assert (or (number? x)
