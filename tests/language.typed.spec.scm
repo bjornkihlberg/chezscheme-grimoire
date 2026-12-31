@@ -201,3 +201,112 @@
 (assert (equal? (type-check '(: Int '5)) 5))
 
 (assert (equal? (type-check '(: Char '#\t)) #\t))
+
+(assert (equal? (type-check '(: FxVector #vfx(1 2 3))) #vfx(1 2 3)))
+(assert (equal? (type-check '(: (FxVector 3) #vfx(1 2 3))) #vfx(1 2 3)))
+
+(assert (equal? (type-check '(: FlVector #vfl(1.0 2.0 3.0))) #vfl(1.0 2.0 3.0)))
+(assert (equal? (type-check '(: (FlVector 3) #vfl(1.0 2.0 3.0))) #vfl(1.0 2.0 3.0)))
+
+(assert (equal? (type-check '(: ByteVector #vu8(1 2 3))) #vu8(1 2 3)))
+(assert (equal? (type-check '(: (ByteVector 3) #vu8(1 2 3))) #vu8(1 2 3)))
+
+(assert (equal? (type-check '(: FxVector '#vfx(1 2 3))) #vfx(1 2 3)))
+(assert (equal? (type-check '(: (FxVector 3) '#vfx(1 2 3))) #vfx(1 2 3)))
+
+(assert (equal? (type-check '(: FlVector '#vfl(1.0 2.0 3.0))) #vfl(1.0 2.0 3.0)))
+(assert (equal? (type-check '(: (FlVector 3) '#vfl(1.0 2.0 3.0))) #vfl(1.0 2.0 3.0)))
+
+(assert (equal? (type-check '(: ByteVector '#vu8(1 2 3))) #vu8(1 2 3)))
+(assert (equal? (type-check '(: (ByteVector 3) '#vu8(1 2 3))) #vu8(1 2 3)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "expected application form for type constructor"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 'Vector)))
+              (assert (equal? (condition-irritants e) '()))]
+            [else (raise e)])
+    (type-check `(: ,(ann so 'Vector) (vector 1 2 3)))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 5)))
+              (assert (equal? (condition-irritants e) '("ByteVector")))]
+            [else (raise e)])
+    (type-check `(: ByteVector ,(ann so 5)))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) #vu8())))
+              (assert (equal? (condition-irritants e) '("(ByteVector 2)")))]
+            [else (raise e)])
+    (type-check `(: (ByteVector 2) ,(ann so (bytevector))))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 5)))
+              (assert (equal? (condition-irritants e) '("FxVector")))]
+            [else (raise e)])
+    (type-check `(: FxVector ,(ann so 5)))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) #vfx())))
+              (assert (equal? (condition-irritants e) '("(FxVector 2)")))]
+            [else (raise e)])
+    (type-check `(: (FxVector 2) ,(ann so (fxvector))))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 5)))
+              (assert (equal? (condition-irritants e) '("FlVector")))]
+            [else (raise e)])
+    (type-check `(: FlVector ,(ann so 5)))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) #vfl())))
+              (assert (equal? (condition-irritants e) '("(FlVector 2)")))]
+            [else (raise e)])
+    (type-check `(: (FlVector 2) ,(ann so (flvector))))
+    (assert #f)))

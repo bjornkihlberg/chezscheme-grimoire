@@ -76,8 +76,14 @@
   (export Bool)
 
   (define-property Vector type-namespace Vector)
+  (define-property FxVector type-namespace FxVector)
+  (define-property FlVector type-namespace FlVector)
+  (define-property ByteVector type-namespace ByteVector)
 
   (export Vector)
+  (export FxVector)
+  (export FlVector)
+  (export ByteVector)
 
   (meta define (eval-type texpr)
     (let* ([lookup (lookup)] [lookup (lambda (id) (lookup id #'type-namespace))])
@@ -105,8 +111,15 @@
           [e
             (if (identifier? #'e)
                 (cond [(lookup #'e) => (lambda (type)
-                        (meta-cond [(fx= (debug-level) 3) (assert (type? type))])
-                        type)]
+                        (if (procedure? type)
+                            (if (logbit? 0 (procedure-arity-mask type))
+                                (let ([result (type)])
+                                  (meta-cond [(fx= (debug-level) 3) (assert (type? result))])
+                                  result)
+                                (type-error #'e "expected application form for type constructor"))
+                            (begin
+                              (meta-cond [(fx= (debug-level) 3) (assert (type? type))])
+                              type)))]
                       [else todo])
                 (datum e))]))))
 

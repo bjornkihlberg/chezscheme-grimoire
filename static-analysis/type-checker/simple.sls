@@ -43,6 +43,9 @@
           Char?
           Bool?
           Vector?
+          FxVector?
+          FlVector?
+          ByteVector?
 
           :>
 
@@ -373,6 +376,9 @@
   (define (Bool? obj) (and (data-type? obj) (symbol=? (data-type-id obj) Bool-id)))
 
   (define (Vector? obj) (and (data-type? obj) (symbol=? (data-type-id obj) Vector-id)))
+  (define (FxVector? obj) (and (data-type? obj) (symbol=? (data-type-id obj) FxVector-id)))
+  (define (FlVector? obj) (and (data-type? obj) (symbol=? (data-type-id obj) FlVector-id)))
+  (define (ByteVector? obj) (and (data-type? obj) (symbol=? (data-type-id obj) ByteVector-id)))
 
   (define (lookup-type t state)
     (meta-cond [(fx= (debug-level) 3)

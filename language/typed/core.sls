@@ -35,6 +35,18 @@
           [(String? obj) "String"]
           [(Char? obj) "Char"]
           [(Bool? obj) "Bool"]
+          [(FxVector? obj)
+            (if (number? (vector-ref (data-type-covariants obj) 0))
+                (format #f "(FxVector ~s)" (vector-ref (data-type-covariants obj) 0))
+                "FxVector")]
+          [(FlVector? obj)
+            (if (number? (vector-ref (data-type-covariants obj) 0))
+                (format #f "(FlVector ~s)" (vector-ref (data-type-covariants obj) 0))
+                "FlVector")]
+          [(ByteVector? obj)
+            (if (number? (vector-ref (data-type-covariants obj) 0))
+                (format #f "(ByteVector ~s)" (vector-ref (data-type-covariants obj) 0))
+                "ByteVector")]
           [(data-type? obj) todo]
           [(function-type? obj) todo]
           [(universal-type? obj) todo]
