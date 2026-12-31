@@ -389,3 +389,14 @@
             [else (raise e)])
     (type-check `(: ,(ann so '(Vector Int Int Int Int)) 55))
     (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(syntax-violation? e)
+              (assert (eq? (condition-who e) 'quote))
+              (assert (string=? (condition-message e) "expected (quote e) but got"))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '(quote 1 2 3))))]
+            [else (raise e)])
+    (type-check `(: ,(ann so '(quote 1 2 3)) "lol"))
+    (assert #f)))
