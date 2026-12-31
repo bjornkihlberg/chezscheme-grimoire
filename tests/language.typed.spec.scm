@@ -453,3 +453,59 @@
             [else (raise e)])
     (type-check (ann so `(define-data-type (Stuff t t))))
     (assert #f)))
+
+(assert (equal? (type-check `(: Int (: Int 42))) 42))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 42)))
+              (assert (equal? (condition-irritants e) '("String")))]
+            [else (raise e)])
+    (type-check `(: String (: String ,(ann so 42))))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not a supertype of ~a in"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '(: Int 42))))
+              (assert (equal? (condition-irritants e) '("String" "Int")))]
+            [else (raise e)])
+    (type-check `(: String ,(ann so '(: Int 42))))
+    (assert #f)))
+
+(assert (equal? (type-check (: Real (: Positive-Int 42))) 42))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not a supertype of ~a in"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '(: Real 42))))
+              (assert (equal? (condition-irritants e) '("Positive-Int" "Real")))]
+            [else (raise e)])
+    (type-check `(: Positive-Int ,(ann so '(: Real 42))))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(syntax-violation? e)
+              (assert (symbol=? (condition-who e) 'define-typed-syntax))
+              (assert (string=? (condition-message e) "invalid form"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '(define-typed-syntax tjosan))))]
+            [else (raise e)])
+    (type-check
+      (ann so '(define-typed-syntax tjosan)))
+    (assert #f)))

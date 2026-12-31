@@ -1,8 +1,10 @@
 #!chezscheme
 
 (library (language typed)
-  (export :
-          define-data-type)
+  (export variable-namespace
+          define-data-type
+          define-typed-syntax
+          :)
 
   (import (chezscheme)
           (language typed core)
@@ -89,6 +91,17 @@
   (define-property Void type-namespace Void)
 
   (export Void)
+
+  (define-syntax (define-typed-syntax code)
+    (syntax-case code ()
+      [(_ (name state type stx) body body* ...)
+        (and (identifier? #'name)
+          (identifier? #'state)
+          (identifier? #'type)
+          (identifier? #'stx))
+        #'(define-property name typed-expander-namespace
+            (lambda (state type stx) body body* ...))]
+      [_ (syntax-violation 'define-typed-syntax "invalid form" code)]))
 
   (define-syntax (define-data-type code)
     (syntax-case code ()
@@ -196,7 +209,14 @@
                                                         (eof-object? x))))])
                             (type-check-and-compile #'e type state)])]
               [_ todo])]
-          [(e e* ... . es) todo]
+          [(e e* ... . es)
+            (cond [(and (identifier? #'e) (lookup #'e #'typed-expander-namespace)) =>
+                    (lambda (typed-expander)
+                      (meta-cond [(fx= (debug-level) 3)
+                                    (assert (procedure? typed-expander))
+                                    (assert (logbit? 3 (procedure-arity-mask typed-expander)))])
+                      (typed-expander state type expr))]
+                  [else todo])]
           [#(e* ...)
             (cond [(vector? type)
                     (let ([n (length #'(e* ...))])
@@ -238,4 +258,20 @@
           (parameterize ([lookup rho])
             (let-values ([(stx state) (type-check-and-compile #'expr (eval-type #'texpr) initial-state)])
               (meta-cond [(fx= (debug-level) 3) (assert (state? state))])
-              stx)))])))
+              stx)))]))
+
+  (define-typed-syntax (: state type-0 code)
+    (meta-cond [(fx= (debug-level) 3)
+                  (assert (state? state))
+                  (assert (type? type-0))])
+    (syntax-case code ()
+      [(_ texpr expr)
+        (let ([type-1 (eval-type #'texpr)])
+          (meta-cond [(fx= (debug-level) 3) (assert (type? type-1))])
+          (cond [(:> type-0 type-1 state) =>
+                  (lambda (state)
+                    (meta-cond [(fx= (debug-level) 3) (assert (state? state))])
+                    (type-check-and-compile #'expr type-1 state))]
+                [else (type-error code "~a is not a supertype of ~a in"
+                        (write-type type-0)
+                        (write-type type-1))]))])))
