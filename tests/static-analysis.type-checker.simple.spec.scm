@@ -15,12 +15,12 @@
 (assert (not (:> Int Float)))
 (assert (not (:> Float Int)))
 
-(define (List items) (make-data-type '#:List (vector items)))
+(define (OpaqueContainer items) (make-data-type '#:OpaqueContainer (vector items)))
 
-(assert (state? (:> (List Int) (List Int))))
-(assert (not (:> (List Int) (List Float))))
+(assert (state? (:> (OpaqueContainer Int) (OpaqueContainer Int))))
+(assert (not (:> (OpaqueContainer Int) (OpaqueContainer Float))))
 
-(define (Map keys items) (make-data-type '#:List (vector keys) (vector items)))
+(define (Map keys items) (make-data-type '#:OpaqueContainer (vector keys) (vector items)))
 
 (assert (state? (:> (Map Int String) (Map Int String))))
 (assert (not (:> (Map Int String) (Map Int Float))))
@@ -799,3 +799,29 @@
                     (lambda (r)
                       (Pair (Record (make-type-row '() r))
                             (Record (make-type-row '() r))))))))
+
+(define InfiniteList-id '#:InfiniteList)
+(define (InfiniteList t)
+  (assert (type? t))
+  (make-mu-type
+    (make-data-type InfiniteList-id (vector t))
+    (delay (Pair t (InfiniteList t)))))
+
+(assert (state? (:> (InfiniteList Int) (InfiniteList Positive-Int))))
+(assert (not (:> (InfiniteList Positive-Int) (InfiniteList Int))))
+
+(assert (state? (:> (InfiniteList Real) (Pair Positive-Int (InfiniteList Float)))))
+(assert (state? (:> (Pair Real (InfiniteList Int)) (InfiniteList Positive-Int))))
+
+(define List-id '#:List)
+(define (List t)
+  (assert (type? t))
+  (make-mu-type
+    (make-data-type List-id (vector t))
+    (delay (make-union-type (Pair t (List t)) '()))))
+
+(assert (state? (:> (List Int) (List Positive-Int))))
+(assert (not (:> (List Positive-Int) (List Int))))
+
+(assert (state? (:> (List Real) (Pair Positive-Int (List Float)))))
+(assert (not (:> (Pair Real (List Int)) (List Positive-Int))))

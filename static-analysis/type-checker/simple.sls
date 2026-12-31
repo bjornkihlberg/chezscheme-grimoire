@@ -70,6 +70,8 @@
           skolem-row?
           make-type-row
           type-row?
+          make-mu-type
+          mu-type?
           make-function-type
           function-type?
           make-universal-type
@@ -99,6 +101,7 @@
   (define (type? obj)
     (or (meta-type? obj)
         (data-type? obj)
+        (mu-type? obj)
         (function-type? obj)
         (universal-type? obj)
         (skolem-type? obj)
@@ -194,6 +197,15 @@
                           (assert (vector? covariants))
                           (vector-for-each (~~> (assert (or (type? <>) (row? <>)))) covariants)])
             (new id contravariants covariants)]))))
+
+  (define-immutable-record (mu-type shell peel)
+    (lambda (new)
+      (lambda (shell peel)
+        (meta-cond [(fx= (debug-level) 3)
+                      (assert (data-type? shell))
+                      (assert (procedure? peel))
+                      (assert (logbit? 0 (procedure-arity-mask peel)))])
+        (new shell peel))))
 
   (define-immutable-record (function-type parameter-types return-type)
     (lambda (new)
@@ -523,6 +535,9 @@
                     state
                     (union-type-alternatives t1)))]
               [(union-type? t0) (exists (~~> (:> <> t1 state)) (union-type-alternatives t0))]
+              [(and (mu-type? t0) (mu-type? t1)) (:> (mu-type-shell t0) (mu-type-shell t1) state)]
+              [(mu-type? t0) (:> (force (mu-type-peel t0)) t1 state)]
+              [(mu-type? t1) (:> t0 (force (mu-type-peel t1)) state)]
               [(literal-type? t0) (and (equal? t0 t1) state)]
               [(number-type? t0) (and (number-type:> t0 t1) state)]
               [(number-type? t1) #f]
