@@ -1,7 +1,8 @@
 #!chezscheme
 
 (library (language typed)
-  (export :)
+  (export :
+          define-data-type)
 
   (import (chezscheme)
           (language typed core)
@@ -88,6 +89,22 @@
   (define-property Void type-namespace Void)
 
   (export Void)
+
+  (define-syntax (define-data-type code)
+    (syntax-case code ()
+      [(_ (name arg* ...))
+        (and (identifier? #'name)
+          (for-all identifier? #'(arg* ...))
+          (let loop ([args #'(arg* ...)])
+            (or (null? args)
+              (and (not (exists (~~> (free-identifier=? <> (car args))) (cdr args)))
+                (loop (cdr args))))))
+        (begin
+          (with-syntax ([name-id (datum->syntax #'name (gensym (symbol->string (datum name))))])
+            #'(begin
+                (meta define (name arg* ...) (make-data-type 'name-id (vector arg* ...)))
+                (define-property name type-namespace name))))]
+      [_ (syntax-violation 'define-data-type "invalid form" code)]))
 
   (meta define (eval-type texpr)
     (let* ([lookup (lookup)] [lookup (lambda (id) (lookup id #'type-namespace))])

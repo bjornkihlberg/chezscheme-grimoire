@@ -55,11 +55,11 @@
           [(data-type? obj)
             (let ([n (vector-length (data-type-covariants obj))]
                   [m (vector-length (data-type-contravariants obj))]
-                  [s (if (symbol=? (data-type-id obj) Void-id) "()" (data-type-id obj))])
+                  [id (if (symbol=? (data-type-id obj) Void-id) "()" (data-type-id obj))])
               (cond [(and (positive? n) (positive? m)) todo]
-                    [(positive? n) todo]
+                    [(positive? n) `(,(format #f "~s" id) ,@(vector->list (vector-map write-type (data-type-covariants obj))))]
                     [(positive? m) todo]
-                    [else s]))]
+                    [else id]))]
           [(function-type? obj) todo]
           [(universal-type? obj) todo]
           [(union-type? obj) todo]

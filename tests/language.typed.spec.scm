@@ -6,11 +6,12 @@
         (tests generator)
         (dbg))
 
-(define (type-check obj)
+(define (type-check obj . objs)
   (eval
     `(let ()
       (import-only (chezscheme) (language typed))
-      ,obj)))
+      ,obj
+      ,@objs)))
 
 (define gen:so
   (let*  ([gen:path (gen:string 5)]
@@ -411,5 +412,44 @@
                 (assert (equal? (annotation-stripped a) 5)))
               (assert (equal? (condition-irritants e) '("()")))]
             [else (raise e)])
-    (type-check `(: Void ,(ann so 5)))
+    (type-check `(: () ,(ann so 5)))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 5)))
+              (assert (equal? (condition-irritants e) '(("#:Pair" "Int" "String"))))]
+            [else (raise e)])
+    (type-check
+      '(define-data-type (Pair t0 t1))
+      `(: (Pair Int String) ,(ann so 5)))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(syntax-violation? e)
+              (assert (symbol=? (condition-who e) 'define-data-type))
+              (assert (string=? (condition-message e) "invalid form"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '(define-data-type Stuff))))]
+            [else (raise e)])
+    (type-check (ann so `(define-data-type Stuff)))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(syntax-violation? e)
+              (assert (symbol=? (condition-who e) 'define-data-type))
+              (assert (string=? (condition-message e) "invalid form"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '(define-data-type (Stuff t t)))))]
+            [else (raise e)])
+    (type-check (ann so `(define-data-type (Stuff t t))))
     (assert #f)))
