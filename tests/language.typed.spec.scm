@@ -156,3 +156,48 @@
             [else (raise e)])
     (type-check `(: Bool ,(ann so #\h)))
     (assert #f)))
+
+(assert (equal? (type-check '(: 'hello 'hello)) 'hello))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by symbol"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 'x)))
+              (assert (equal? (condition-irritants e) '("Bool")))]
+            [else (raise e)])
+    (type-check `(: Bool ',(ann so 'x)))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by null literal"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '())))
+              (assert (equal? (condition-irritants e) '("Complex")))]
+            [else (raise e)])
+    (type-check `(: Complex ',(ann so '())))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 99)))
+              (assert (equal? (condition-irritants e) '("1337")))]
+            [else (raise e)])
+    (type-check `(: 1337 ',(ann so 99)))
+    (assert #f)))
+
+(assert (equal? (type-check '(: Int '5)) 5))
+
+(assert (equal? (type-check '(: Char '#\t)) #\t))

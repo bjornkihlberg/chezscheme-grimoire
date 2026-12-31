@@ -40,7 +40,7 @@
           [(universal-type? obj) todo]
           [(union-type? obj) todo]
           [(refined-type? obj) todo]
-          [(literal-type? obj) todo]
+          [(literal-type? obj) (format #f "~s" obj)]
           [(number-type? obj)
             (cond [(eq? obj Complex) "Complex"]
                   [(eq? obj Exact-Complex) "Exact-Complex"]

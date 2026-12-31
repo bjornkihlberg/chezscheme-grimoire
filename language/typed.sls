@@ -86,7 +86,8 @@
           [() todo]
           [(quote _ ... . _)
             (syntax-case texpr ()
-              [(_ e) (null? (datum e)) #'e]
+              [(_ ()) '()]
+              [(_ e) (identifier? #'e) (datum e)]
               [_ todo])]
           [(e e* ... . ())
             (if (identifier? #'e)
@@ -119,9 +120,29 @@
           [() (syntax-violation "type checker" "unknown literal" expr)]
           [(quote _ ... . _)
             (syntax-case expr ()
-              [(_ e) (null? (datum e))
-                (cond [(:> type '() state) => (~~> (values expr <>))]
-                      [else todo])]
+              [(_ (e e* ... . es)) todo]
+              [(_ #(e* ...)) todo]
+              [(_ e)
+                (cond [(null? (datum e))
+                        (cond [(:> type '() state) => (~~> (values expr <>))]
+                              [else (type-error #'e
+                                      "~a is not inhabited by null literal"
+                                      (write-type type))])]
+                      [(identifier? #'e)
+                        (cond [(:> type (datum e) state) => (~~> (values expr <>))]
+                              [else (type-error #'e
+                                      "~a is not inhabited by symbol"
+                                      (write-type type))])]
+                      [else (meta-cond [(fx= (debug-level) 3)
+                                          (let ([x (datum e)])
+                                            (assert (or (number? x)
+                                                        (string? x)
+                                                        (boolean? x)
+                                                        (char? x)
+                                                        (fxvector? x)
+                                                        (flvector? x)
+                                                        (bytevector? x))))])
+                            (type-check-and-compile #'e type state)])]
               [_ todo])]
           [(e e* ... . es) todo]
           [#(e* ...)
