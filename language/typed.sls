@@ -104,7 +104,7 @@
                         (meta-cond [(fx= (debug-level) 3) (assert (type? result))])
                         result)))]
                   [else (type-error #'e "unknown type")])]
-          [(_ _ ... . _) todo]
+          [(e _ ... . es) (syntax-violation "type checker" "expected (e ...) but got" texpr #'es)]
           [#(e* ...) (list->vector (map eval-type #'(e* ...)))]
           [e
             (if (identifier? #'e)

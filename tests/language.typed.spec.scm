@@ -338,3 +338,15 @@
             [else (raise e)])
     (type-check `(: (,(ann so 3)) "lol"))
     (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(syntax-violation? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "expected (e ...) but got"))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (source-object? (annotation-source a)))
+                (assert (equal? (annotation-stripped a) '(f 1 2 . 79))))
+              (assert (equal? (syntax->datum (syntax-violation-subform e)) 79))]
+            [else (raise e)])
+    (type-check `(: ,(ann so '(f 1 2 . 79)) "lol"))
+    (assert #f)))
