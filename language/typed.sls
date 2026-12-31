@@ -92,8 +92,9 @@
           [() todo]
           [(quote _ ... . _)
             (syntax-case texpr ()
-              [(_ e) (datum e)]
-              [_ (syntax-violation 'quote "expected (quote e) but got" texpr)])]
+              [(_ ()) '()]
+              [(_ e) (identifier? #'e) (datum e)]
+              [_ (syntax-violation 'quote "expected null- or symbol-literal but got" texpr)])]
           [(e e* ... . ())
             (cond [(and (identifier? #'e) (lookup #'e)) => (lambda (type-constructor)
                     (unless (procedure? type-constructor)

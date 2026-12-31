@@ -393,7 +393,7 @@
 (let ([so (force gen:so)])
   (guard (e [(syntax-violation? e)
               (assert (eq? (condition-who e) 'quote))
-              (assert (string=? (condition-message e) "expected (quote e) but got"))
+              (assert (string=? (condition-message e) "expected null- or symbol-literal but got"))
               (let ([a (syntax->annotation (syntax-violation-form e))])
                 (assert (equal? (annotation-source a) so))
                 (assert (equal? (annotation-stripped a) '(quote 1 2 3))))]
