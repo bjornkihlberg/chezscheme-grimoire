@@ -363,3 +363,16 @@
             [else (raise e)])
     (type-check `(: ,(ann so 'list) 55))
     (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not a type constructor and can't be applied in"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '(Bool))))
+              (assert (equal? (condition-irritants e) '("Bool")))]
+            [else (raise e)])
+    (type-check `(: ,(ann so '(Bool)) 55))
+    (assert #f)))

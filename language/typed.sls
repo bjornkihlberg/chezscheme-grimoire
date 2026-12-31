@@ -97,7 +97,10 @@
               [_ todo])]
           [(e e* ... . ())
             (cond [(and (identifier? #'e) (lookup #'e)) => (lambda (type-constructor)
-                    (unless (procedure? type-constructor) todo)
+                    (unless (procedure? type-constructor)
+                      (type-error texpr
+                        "~a is not a type constructor and can't be applied in"
+                        (write-type type-constructor)))
                     (let ([es #'(e* ...)])
                       (unless (logbit? (length es) (procedure-arity-mask type-constructor)) todo)
                       (let ([result (apply type-constructor (map eval-type es))])
