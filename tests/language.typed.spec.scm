@@ -220,6 +220,8 @@
 (assert (equal? (type-check '(: ByteVector '#vu8(1 2 3))) #vu8(1 2 3)))
 (assert (equal? (type-check '(: (ByteVector 3) '#vu8(1 2 3))) #vu8(1 2 3)))
 
+(assert (equal? (type-check '(: #!eof '#!eof)) #!eof))
+
 (let ([so (force gen:so)])
   (guard (e [(type-condition? e)
               (assert (string=? (condition-who e) "type checker"))
@@ -309,4 +311,30 @@
               (assert (equal? (condition-irritants e) '("(FlVector 2)")))]
             [else (raise e)])
     (type-check `(: (FlVector 2) ,(ann so (flvector))))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "unknown type"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 'list)))
+              (assert (equal? (condition-irritants e) '()))]
+            [else (raise e)])
+    (type-check `(: (,(ann so 'list)) 55))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "unknown type"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 3)))
+              (assert (equal? (condition-irritants e) '()))]
+            [else (raise e)])
+    (type-check `(: (,(ann so 3)) "lol"))
     (assert #f)))

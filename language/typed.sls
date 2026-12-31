@@ -96,16 +96,14 @@
               [(_ e) (identifier? #'e) (datum e)]
               [_ todo])]
           [(e e* ... . ())
-            (if (identifier? #'e)
-                (cond [(lookup #'e) => (lambda (type-constructor)
-                        (unless (procedure? type-constructor) todo)
-                        (let ([es #'(e* ...)])
-                          (unless (logbit? (length es) (procedure-arity-mask type-constructor)) todo)
-                          (let ([result (apply type-constructor (map eval-type es))])
-                            (meta-cond [(fx= (debug-level) 3) (assert (type? result))])
-                            result)))]
-                      [else todo])
-                todo)]
+            (cond [(and (identifier? #'e) (lookup #'e)) => (lambda (type-constructor)
+                    (unless (procedure? type-constructor) todo)
+                    (let ([es #'(e* ...)])
+                      (unless (logbit? (length es) (procedure-arity-mask type-constructor)) todo)
+                      (let ([result (apply type-constructor (map eval-type es))])
+                        (meta-cond [(fx= (debug-level) 3) (assert (type? result))])
+                        result)))]
+                  [else (type-error #'e "unknown type")])]
           [(_ _ ... . _) todo]
           [#(e* ...) (list->vector (map eval-type #'(e* ...)))]
           [e
@@ -121,7 +119,17 @@
                               (meta-cond [(fx= (debug-level) 3) (assert (type? type))])
                               type)))]
                       [else todo])
-                (datum e))]))))
+                (let ([x (datum e)])
+                  (meta-cond [(fx= (debug-level) 3)
+                                (assert (or (number? x)
+                                            (string? x)
+                                            (boolean? x)
+                                            (char? x)
+                                            (fxvector? x)
+                                            (flvector? x)
+                                            (bytevector? x)
+                                            (eof-object? x)))])
+                  (datum e)))]))))
 
   (meta define (type-check-and-compile expr type state)
     (let ([lookup (lookup)])
@@ -154,7 +162,8 @@
                                                         (char? x)
                                                         (fxvector? x)
                                                         (flvector? x)
-                                                        (bytevector? x))))])
+                                                        (bytevector? x)
+                                                        (eof-object? x))))])
                             (type-check-and-compile #'e type state)])]
               [_ todo])]
           [(e e* ... . es) todo]

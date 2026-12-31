@@ -533,17 +533,17 @@
               [(char? t1) (and (Char? t0) state)]
               [(boolean? t1) (and (Bool? t0) state)]
               [(fxvector? t1)
-                (and (data-type? t0) (eq? (data-type-id t0) FxVector-id)
+                (and (FxVector? t0)
                   (begin
                     (meta-cond [(fx= (debug-level) 3) (assert (= (vector-length (data-type-covariants t0)) 1))])
                     (:> (vector-ref (data-type-covariants t0) 0) (fxvector-length t1) state)))]
               [(flvector? t1)
-                (and (data-type? t0) (eq? (data-type-id t0) FlVector-id)
+                (and (FlVector? t0)
                   (begin
                     (meta-cond [(fx= (debug-level) 3) (assert (= (vector-length (data-type-covariants t0)) 1))])
                     (:> (vector-ref (data-type-covariants t0) 0) (flvector-length t1) state)))]
               [(bytevector? t1)
-                (and (data-type? t0) (eq? (data-type-id t0) ByteVector-id)
+                (and (ByteVector? t0)
                   (begin
                     (meta-cond [(fx= (debug-level) 3) (assert (= (vector-length (data-type-covariants t0)) 1))])
                     (:> (vector-ref (data-type-covariants t0) 0) (bytevector-length t1) state)))]
