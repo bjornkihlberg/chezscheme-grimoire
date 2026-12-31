@@ -19,7 +19,11 @@
                       (make-irritants-condition irritants)
                       (make-format-condition))))
 
-  (meta define (write-type obj)
+  (define Void-id '#:Void)
+  (define Void (make-data-type Void-id))
+  (export Void)
+
+  (define (write-type obj)
     (meta-cond [(zero? (optimize-level))
                   (unless (type? obj)
                     (assertion-violationf 'write-type
@@ -47,12 +51,20 @@
             (if (number? (vector-ref (data-type-covariants obj) 0))
                 (format #f "(ByteVector ~s)" (vector-ref (data-type-covariants obj) 0))
                 "ByteVector")]
-          [(data-type? obj) todo]
+          [(mu-type? obj) todo]
+          [(data-type? obj)
+            (let ([n (vector-length (data-type-covariants obj))]
+                  [m (vector-length (data-type-contravariants obj))]
+                  [s (if (symbol=? (data-type-id obj) Void-id) "()" (data-type-id obj))])
+              (cond [(and (positive? n) (positive? m)) todo]
+                    [(positive? n) todo]
+                    [(positive? m) todo]
+                    [else s]))]
           [(function-type? obj) todo]
           [(universal-type? obj) todo]
           [(union-type? obj) todo]
           [(refined-type? obj) todo]
-          [(literal-type? obj) (format #f "~s" obj)]
+          [(literal-type? obj) obj]
           [(number-type? obj)
             (cond [(eq? obj Complex) "Complex"]
                   [(eq? obj Exact-Complex) "Exact-Complex"]

@@ -85,11 +85,15 @@
   (export FlVector)
   (export ByteVector)
 
+  (define-property Void type-namespace Void)
+
+  (export Void)
+
   (meta define (eval-type texpr)
     (let* ([lookup (lookup)] [lookup (lambda (id) (lookup id #'type-namespace))])
       (let eval-type ([texpr texpr])
         (syntax-case texpr (quote)
-          [() todo]
+          [() Void]
           [(quote _ ... . _)
             (syntax-case texpr ()
               [(_ ()) '()]

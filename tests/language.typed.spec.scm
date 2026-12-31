@@ -193,7 +193,7 @@
               (let ([a (syntax->annotation (syntax-violation-form e))])
                 (assert (equal? (annotation-source a) so))
                 (assert (equal? (annotation-stripped a) 99)))
-              (assert (equal? (condition-irritants e) '("1337")))]
+              (assert (equal? (condition-irritants e) '(1337)))]
             [else (raise e)])
     (type-check `(: 1337 ',(ann so 99)))
     (assert #f)))
@@ -399,4 +399,17 @@
                 (assert (equal? (annotation-stripped a) '(quote 1 2 3))))]
             [else (raise e)])
     (type-check `(: ,(ann so '(quote 1 2 3)) "lol"))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not inhabited by"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 5)))
+              (assert (equal? (condition-irritants e) '("()")))]
+            [else (raise e)])
+    (type-check `(: Void ,(ann so 5)))
     (assert #f)))

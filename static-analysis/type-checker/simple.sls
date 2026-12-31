@@ -57,6 +57,7 @@
 
           make-data-type
           data-type?
+          data-type-id
           data-type-covariants
           data-type-contravariants
 
