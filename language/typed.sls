@@ -102,7 +102,13 @@
                         "~a is not a type constructor and can't be applied in"
                         (write-type type-constructor)))
                     (let ([es #'(e* ...)])
-                      (unless (logbit? (length es) (procedure-arity-mask type-constructor)) todo)
+                      (unless (logbit? (length es) (procedure-arity-mask type-constructor))
+                        (type-error texpr
+                          "type constructor ~a has bitmask ~a but was applied on ~r argument~:p in"
+                          (format #f "~s" (datum e))
+                          (parameterize ([print-radix 2])
+                            (format #f "~s" (procedure-arity-mask type-constructor)))
+                          (length es)))
                       (let ([result (apply type-constructor (map eval-type es))])
                         (meta-cond [(fx= (debug-level) 3) (assert (type? result))])
                         result)))]

@@ -376,3 +376,16 @@
             [else (raise e)])
     (type-check `(: ,(ann so '(Bool)) 55))
     (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "type constructor ~a has bitmask ~a but was applied on ~r argument~:p in"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '(Vector Int Int Int Int))))
+              (assert (equal? (condition-irritants e) '("Vector" "#b110" 4)))]
+            [else (raise e)])
+    (type-check `(: ,(ann so '(Vector Int Int Int Int)) 55))
+    (assert #f)))
