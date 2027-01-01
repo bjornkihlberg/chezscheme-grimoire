@@ -4,6 +4,7 @@
   (export initial-state
           state?
 
+          meta-types-counter
           lookup-type
 
           Any
@@ -67,6 +68,7 @@
 
           make-meta-type
           meta-type?
+          meta-type-id
           make-skolem-type
           skolem-type?
           make-meta-row
@@ -126,17 +128,35 @@
 
   (define Any (make-any-type))
 
+  (define meta-types-counter (make-parameter 0))
+
   (define-immutable-record (meta-type id)
-    (lambda (new) (lambda () (new (gensym "t")))))
+    (lambda (new)
+      (lambda ()
+        (let ([i (meta-types-counter)])
+          (meta-types-counter (fx1+ i))
+          (new (gensym (format #f "mt-~s" i)))))))
 
   (define-immutable-record (skolem-type id)
-    (lambda (new) (lambda () (new (gensym "t")))))
+    (lambda (new)
+      (lambda ()
+        (let ([i (meta-types-counter)])
+          (meta-types-counter (fx1+ i))
+          (new (gensym (format #f "st-~s" i)))))))
 
   (define-immutable-record (meta-row id)
-    (lambda (new) (lambda () (new (gensym "r")))))
+    (lambda (new)
+      (lambda ()
+        (let ([i (meta-types-counter)])
+          (meta-types-counter (fx1+ i))
+          (new (gensym (format #f "mr-~s" i)))))))
 
   (define-immutable-record (skolem-row id)
-    (lambda (new) (lambda () (new (gensym "r")))))
+    (lambda (new)
+      (lambda ()
+        (let ([i (meta-types-counter)])
+          (meta-types-counter (fx1+ i))
+          (new (gensym (format #f "sr-~s" i)))))))
 
   (define (row-field? obj)
     (cond [(vector? obj) (for-all row-field? (vector->list obj))]
@@ -410,6 +430,15 @@
                   (assert (state? state))])
     (let loop ([t t])
       (cond [(and (meta-type? t) (assoc t (state-substitutions state))) => (~~> (loop (cdr <>)))]
+            [(data-type? t)
+              (make-data-type
+                (data-type-id t)
+                (vector-map loop (data-type-contravariants t))
+                (vector-map loop (data-type-covariants t)))]
+            [(function-type? t)
+              (make-function-type
+                (vector-map loop (function-type-parameter-types t))
+                (loop (function-type-return-type t)))]
             [else t])))
 
   (define (lookup-row r state on-failure)

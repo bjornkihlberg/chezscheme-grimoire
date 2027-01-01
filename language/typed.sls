@@ -317,27 +317,32 @@
   (define-typed-syntax (lambda state type code)
     (syntax-case code ()
       [(_ (arg* ...) body* ... body) (unique-identifiers? #'(arg* ...))
-        (cond [(function-type? type)
-                (unless (= (vector-length (function-type-parameter-types type)) (length #'(arg* ...)))
-                  (syntax-case code ()
-                    [(m args _ ...)
-                      (syntax-violation (datum m)
-                        (format #f "expected ~r parameter~:p but lambda literal has ~r in"
-                          (vector-length (function-type-parameter-types type))
-                          (length #'(arg* ...)))
-                        #'args)]))
-                (parameterize ([local-variable-scope
-                                  (fold-left
-                                    (lambda (local-variable-scope arg type)
-                                      `([,arg . ,type] ,@local-variable-scope))
-                                    (local-variable-scope)
-                                    #'(arg* ...)
-                                    (vector->list (function-type-parameter-types type)))])
-                  (let loop ([acc '()] [state state] [bodies #'(body* ...)])
-                    (if (null? bodies)
-                        (let-values ([(stx state) (type-check-and-compile #'body (function-type-return-type type) state)])
-                          (values #`(lambda (arg* ...) #,@(reverse (cons stx acc))) state))
-                        (let-values ([(stx state) (type-check-and-compile (car bodies) (make-meta-type) state)])
-                          (loop (cons stx acc) state (cdr bodies))))))]
-              [(meta-type? type) todo]
-              [else (type-error code "~a does not inhabit function" (write-type type))])])))
+        (let loop ([type type] [state state])
+          (let ([type (lookup-type type state)])
+            (cond [(meta-type? type)
+                    (let ([state (:> type (make-function-type (vector-map (~~> (make-meta-type)) (list->vector #'(arg* ...))) (make-meta-type)) state)])
+                      (meta-cond [(fx= (debug-level) 3) (assert (state? state))])
+                      (loop type state))]
+                  [(function-type? type)
+                    (unless (= (vector-length (function-type-parameter-types type)) (length #'(arg* ...)))
+                      (syntax-case code ()
+                        [(m args _ ...)
+                          (syntax-violation (datum m)
+                            (format #f "expected ~r parameter~:p but lambda literal has ~r in"
+                              (vector-length (function-type-parameter-types type))
+                              (length #'(arg* ...)))
+                            #'args)]))
+                    (parameterize ([local-variable-scope
+                                      (fold-left
+                                        (lambda (local-variable-scope arg type)
+                                          `([,arg . ,type] ,@local-variable-scope))
+                                        (local-variable-scope)
+                                        #'(arg* ...)
+                                        (vector->list (function-type-parameter-types type)))])
+                      (let loop ([acc '()] [state state] [bodies #'(body* ...)])
+                        (if (null? bodies)
+                            (let-values ([(stx state) (type-check-and-compile #'body (function-type-return-type type) state)])
+                              (values #`(lambda (arg* ...) #,@(reverse (cons stx acc))) state))
+                            (let-values ([(stx state) (type-check-and-compile (car bodies) (make-meta-type) state)])
+                              (loop (cons stx acc) state (cdr bodies))))))]
+                  [else (type-error code "~a does not inhabit function" (write-type type))])))])))

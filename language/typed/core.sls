@@ -29,7 +29,7 @@
                     (assertion-violationf 'write-type
                       "expected (type? obj) but got ~s"
                       obj))])
-    (cond [(meta-type? obj) todo]
+    (cond [(meta-type? obj) (format #f "~s" (meta-type-id obj))]
           [(skolem-type? obj) todo]
           [(meta-row? obj) todo]
           [(skolem-row? obj) todo]
@@ -60,7 +60,7 @@
                     [(positive? n) `(,(format #f "~s" id) ,@(vector->list (vector-map write-type (data-type-covariants obj))))]
                     [(positive? m) todo]
                     [else id]))]
-          [(function-type? obj) todo]
+          [(function-type? obj) `(lambda ,(vector->list (vector-map write-type (function-type-parameter-types obj))) ,(write-type (function-type-return-type obj)))]
           [(universal-type? obj) todo]
           [(union-type? obj) todo]
           [(refined-type? obj) todo]

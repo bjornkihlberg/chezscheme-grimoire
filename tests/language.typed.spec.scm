@@ -3,6 +3,7 @@
 (import (chezscheme)
         (language typed)
         (language typed core)
+        (only (static-analysis type-checker simple) meta-types-counter)
         (tests generator)
         (dbg))
 
@@ -648,3 +649,25 @@
             [else (raise e)])
     (type-check `(: Positive-Int ,(ann so '(lambda (x) x))))
     (assert #f)))
+
+(assert (equal? (type-check `(: Real ((lambda (f) (f 5 "hello")) (lambda (x y) x))))
+                5))
+
+(assert (equal? (type-check `(: Real ((: (lambda ((lambda (Int String) Int)) Int) (lambda (f) (f 5 "hello"))) (lambda (x y) x))))
+                5))
+
+(parameterize ([meta-types-counter 0])
+  (let ([so (force gen:so)])
+    (guard (e [(type-condition? e)
+                (assert (string=? (condition-who e) "type checker"))
+                (assert (string=? (condition-message e) "~a is not a supertype of ~a in"))
+                (assert (not (syntax-violation-subform e)))
+                (let ([a (syntax->annotation (syntax-violation-form e))])
+                  (assert (equal? (annotation-source a) so))
+                  (assert (equal? (annotation-stripped a) '(: (lambda ((lambda (Int String) Int)) Int) (lambda (f) (f 5 "hello"))))))
+                (assert (equal? (condition-irritants e)
+                                '((lambda ((lambda ("#:mt-2" "#:mt-3") "#:mt-3")) "Real")
+                                  (lambda ((lambda ("Int" "String") "Int")) "Int"))))]
+              [else (raise e)])
+      (type-check `(: Real (,(ann so '(: (lambda ((lambda (Int String) Int)) Int) (lambda (f) (f 5 "hello")))) (lambda (x y) y))))
+      (assert #f))))

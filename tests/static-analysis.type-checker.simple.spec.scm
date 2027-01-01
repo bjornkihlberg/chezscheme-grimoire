@@ -836,3 +836,7 @@
 (assert (not (:> Float Any)))
 (assert (not (:> String Any)))
 (assert (not (:> Char Any)))
+
+(let ([x (make-meta-type)])
+  (assert (not  (~> (:> x (make-function-type (vector) Int))
+                    (:> x (make-function-type (vector) Real) <>)))))
