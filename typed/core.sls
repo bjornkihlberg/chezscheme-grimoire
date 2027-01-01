@@ -69,8 +69,40 @@
                     (assertion-violationf 'write-type
                       "expected (or (type? obj) (row? obj)) but got ~s"
                       obj))])
-    (cond [(Vector? obj) todo]
-          [(Symbol? obj) todo]
+    (cond [(type-row? obj)
+            (call-with-string-output-port
+              (lambda (textual-output-port)
+                (put-char textual-output-port #\()
+                (unless (null? (type-row-types obj))
+                  (let ([k/t (car (type-row-types obj))])
+                    (put-char textual-output-port #\{)
+                    (write (car k/t) textual-output-port)
+                    (put-string textual-output-port ": ")
+                    (write (cdr k/t) textual-output-port)
+                    (put-char textual-output-port #\}))
+                  (for-each
+                    (lambda (k/t)
+                      (put-char textual-output-port #\space)
+                      (put-char textual-output-port #\{)
+                      (write (car k/t) textual-output-port)
+                      (put-string textual-output-port ": ")
+                      (write (cdr k/t) textual-output-port)
+                      (put-char textual-output-port #\}))
+                    (cdr (type-row-types obj))))
+                (when (type-row-rest obj)
+                  (put-string textual-output-port " | ")
+                  (if (skolem-row? (type-row-rest obj))
+                      (write (skolem-row-id (type-row-rest obj)) textual-output-port)
+                      (write (meta-row-id (type-row-rest obj)) textual-output-port)))
+                (put-char textual-output-port #\))))]
+          [(Vector? obj)
+            (if (number? (vector-ref (data-type-covariants obj) 0))
+                (format #f "(Vector ~s ~a)"
+                  (vector-ref (data-type-covariants obj) 0)
+                  (write-type (vector-ref (data-type-covariants obj) 1)))
+                (format #f "(Vector ~a)"
+                  (write-type (vector-ref (data-type-covariants obj) 1))))]
+          [(Symbol? obj) "Symbol"]
           [(String? obj) "String"]
           [(Char? obj) "Char"]
           [(Bool? obj) "Bool"]
@@ -86,23 +118,31 @@
             (if (number? (vector-ref (data-type-covariants obj) 0))
                 (format #f "(ByteVector ~s)" (vector-ref (data-type-covariants obj) 0))
                 "ByteVector")]
-          [(mu-type? obj) todo]
+          [(mu-type? obj) (write-type (mu-type-shell obj))]
           [(data-type? obj)
             (let ([n (vector-length (data-type-covariants obj))]
                   [m (vector-length (data-type-contravariants obj))]
                   [id (if (symbol=? (data-type-id obj) Void-id) "()" (data-type-id obj))])
-              (cond [(and (positive? n) (positive? m)) todo]
-                    [(positive? n) `(,(format #f "~s" id) ,@(vector->list (vector-map write-type (data-type-covariants obj))))]
-                    [(positive? m) todo]
-                    [else id]))]
+              (if (and (zero? n) (zero? m))
+                  (format #f "~s" id)
+                  (call-with-string-output-port
+                    (lambda (textual-output-port)
+                      (put-char textual-output-port #\()
+                      (format textual-output-port "~s" id)
+                      (vector-for-each
+                        (~~> (format textual-output-port " ~a" (write-type <>)))
+                        (data-type-contravariants obj))
+                      (vector-for-each
+                        (~~> (format textual-output-port " ~a" (write-type <>)))
+                        (data-type-covariants obj))
+                      (put-char textual-output-port #\))))))]
           [(function-type? obj) `(lambda ,(vector->list (vector-map write-type (function-type-parameter-types obj))) ,(write-type (function-type-return-type obj)))]
           [(universal-type? obj) todo]
           [(union-type? obj) todo]
           [(refined-type? obj) todo]
           [(literal-type? obj) obj]
           [(number-type? obj)
-            (cond [(eq? obj Complex) "Complex"]
-                  [(eq? obj Exact-Complex) "Exact-Complex"]
+            (cond [(eq? obj Exact-Complex) "Exact-Complex"]
                   [(eq? obj Inexact-Complex) "Inexact-Complex"]
                   [(eq? obj Rational-Complex) "Rational-Complex"]
                   [(eq? obj Real) "Real"]
@@ -125,7 +165,8 @@
                   [(eq? obj Negative-Float) "Negative-Float"]
                   [(eq? obj Nonpositive-Float) "Nonpositive-Float"]
                   [(eq? obj Nonnegative-Float) "Nonnegative-Float"]
-                  [else todo])]
+                  [else (meta-cond [(fx= (debug-level) 3) (assert (eq? obj Complex))])
+                        "Complex"])]
           [else (format #f "~s" obj)]))
 
   (define (eval-type texpr)

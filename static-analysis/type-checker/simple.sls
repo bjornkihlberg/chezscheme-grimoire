@@ -80,8 +80,11 @@
           skolem-row-id
           make-type-row
           type-row?
+          type-row-types
+          type-row-rest
           make-mu-type
           mu-type?
+          mu-type-shell
           make-function-type
           function-type?
           function-type-parameter-types

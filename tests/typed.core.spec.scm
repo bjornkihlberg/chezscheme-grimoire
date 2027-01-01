@@ -46,10 +46,37 @@
                   "#[skolem-row #:sr-3]")))
 
 (assert (equal? (write-type (make-type-row '([x . 5] [y . "hello"] [z . #f]) #f))
-                "#<type-row {x: 5} {y: \"hello\"} {z: #f}>"))
+                "({x: 5} {y: \"hello\"} {z: #f})"))
 
 (parameterize ([meta-types-counter 0])
   (assert (equal? (write-type (make-type-row '([x . 5] [y . "hello"]) (make-meta-row)))
-                  "#<type-row {x: 5} {y: \"hello\"} | #:mr-0>"))
+                  "({x: 5} {y: \"hello\"} | #:mr-0)"))
   (assert (equal? (write-type (make-type-row '([x . 5] [y . "hello"]) (make-skolem-row)))
-                  "#<type-row {x: 5} {y: \"hello\"} | #:sr-1>")))
+                  "({x: 5} {y: \"hello\"} | #:sr-1)")))
+
+(assert (equal? (write-type (Vector Real)) "(Vector Real)"))
+(assert (equal? (write-type (Vector 5 Real)) "(Vector 5 Real)"))
+
+(assert (equal? (write-type Symbol) "Symbol"))
+(assert (equal? (write-type String) "String"))
+(assert (equal? (write-type Char) "Char"))
+(assert (equal? (write-type Bool) "Bool"))
+
+(assert (equal? (write-type (FxVector)) "FxVector"))
+(assert (equal? (write-type (FxVector 5)) "(FxVector 5)"))
+
+(assert (equal? (write-type (FlVector)) "FlVector"))
+(assert (equal? (write-type (FlVector 5)) "(FlVector 5)"))
+
+(assert (equal? (write-type (ByteVector)) "ByteVector"))
+(assert (equal? (write-type (ByteVector 5)) "(ByteVector 5)"))
+
+(assert (equal? (write-type (make-data-type '#:MyType (vector) (vector))) "#:MyType"))
+
+(assert (equal? (write-type (make-data-type '#:MyType (vector) (vector String))) "(#:MyType String)"))
+(assert (equal? (write-type (make-data-type '#:MyType (vector String) (vector))) "(#:MyType String)"))
+(assert (equal? (write-type (make-data-type '#:MyType (vector String) (vector Bool))) "(#:MyType String Bool)"))
+
+(assert (equal? (write-type (make-mu-type (make-data-type '#:MyType (vector) (vector String)) (lambda () String))) "(#:MyType String)"))
+(assert (equal? (write-type (make-mu-type (make-data-type '#:MyType (vector String) (vector)) (lambda () String))) "(#:MyType String)"))
+(assert (equal? (write-type (make-mu-type (make-data-type '#:MyType (vector String) (vector Bool)) (lambda () String))) "(#:MyType String Bool)"))
