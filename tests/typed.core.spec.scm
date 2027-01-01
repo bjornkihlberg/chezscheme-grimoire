@@ -136,3 +136,27 @@
 (assert (equal? (write-type #t) "#t"))
 
 (assert (eq? (eval-type '()) Void))
+
+(let ([expr (syntax->annotation #'(lambda))])
+  (guard (e [(syntax-violation? e)
+              (assert (eq? (condition-who e) 'lambda))
+              (assert (equal? (condition-message e)
+                              "expected (lambda (e* ...) e) but got"))
+              (assert (eq? (syntax-violation-form e) expr))
+              (assert (not (syntax-violation-subform e)))])
+    (eval-type expr)
+    (assert #f)))
+
+(define rho
+  (case-lambda
+    [(id) (assert #f)]
+    [(id key)
+      (assert (free-identifier=? key #'type-namespace))
+      (cond [(free-identifier=? id #'Real) Real]
+            [(free-identifier=? id #'Int) Int]
+            [(free-identifier=? id #'Float) Float]
+            [else #f])]))
+
+(parameterize ([lookup rho])
+  (assert (equal? (eval-type #'(lambda (Real Int) Float))
+                  (make-function-type (vector Real Int) Float))))
