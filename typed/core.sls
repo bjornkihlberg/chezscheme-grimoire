@@ -69,12 +69,7 @@
                     (assertion-violationf 'write-type
                       "expected (or (type? obj) (row? obj)) but got ~s"
                       obj))])
-    (cond [(meta-type? obj) (format #f "~s" (meta-type-id obj))]
-          [(skolem-type? obj) (format #f "~s" (skolem-type-id obj))]
-          [(meta-row? obj) (format #f "~s" (meta-row-id obj))]
-          [(skolem-row? obj) (format #f "~s" (skolem-row-id obj))]
-          [(type-row? obj) todo]
-          [(Vector? obj) todo]
+    (cond [(Vector? obj) todo]
           [(Symbol? obj) todo]
           [(String? obj) "String"]
           [(Char? obj) "Char"]
@@ -131,7 +126,7 @@
                   [(eq? obj Nonpositive-Float) "Nonpositive-Float"]
                   [(eq? obj Nonnegative-Float) "Nonnegative-Float"]
                   [else todo])]
-          [else todo]))
+          [else (format #f "~s" obj)]))
 
   (define (eval-type texpr)
     (let* ([lookup (lookup)] [lookup (lambda (id) (lookup id #'type-namespace))])

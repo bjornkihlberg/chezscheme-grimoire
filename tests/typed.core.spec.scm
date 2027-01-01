@@ -37,10 +37,19 @@
 
 (parameterize ([meta-types-counter 0])
   (assert (equal? (write-type (make-meta-type))
-                  "#:mt-0"))
+                  "#[meta-type #:mt-0]"))
   (assert (equal? (write-type (make-skolem-type))
-                  "#:st-1"))
+                  "#[skolem-type #:st-1]"))
   (assert (equal? (write-type (make-meta-row))
-                  "#:mr-2"))
+                  "#[meta-row #:mr-2]"))
   (assert (equal? (write-type (make-skolem-row))
-                  "#:sr-3")))
+                  "#[skolem-row #:sr-3]")))
+
+(assert (equal? (write-type (make-type-row '([x . 5] [y . "hello"] [z . #f]) #f))
+                "#<type-row {x: 5} {y: \"hello\"} {z: #f}>"))
+
+(parameterize ([meta-types-counter 0])
+  (assert (equal? (write-type (make-type-row '([x . 5] [y . "hello"]) (make-meta-row)))
+                  "#<type-row {x: 5} {y: \"hello\"} | #:mr-0>"))
+  (assert (equal? (write-type (make-type-row '([x . 5] [y . "hello"]) (make-skolem-row)))
+                  "#<type-row {x: 5} {y: \"hello\"} | #:sr-1>")))

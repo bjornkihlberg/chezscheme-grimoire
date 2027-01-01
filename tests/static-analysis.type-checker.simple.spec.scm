@@ -506,6 +506,15 @@
   (assert (row? r))
   (make-data-type '#:Record (vector r)))
 
+(assert (equal? (format #f "~s" (make-type-row '([x . 5] [y . "hello"] [z . #f]) #f))
+                "#<type-row {x: 5} {y: \"hello\"} {z: #f}>"))
+
+(parameterize ([meta-types-counter 0])
+  (assert (equal? (format #f "~s" (make-type-row '([x . 5] [y . "hello"]) (make-meta-row)))
+                  "#<type-row {x: 5} {y: \"hello\"} | #:mr-0>"))
+  (assert (equal? (format #f "~s" (make-type-row '([x . 5] [y . "hello"]) (make-skolem-row)))
+                  "#<type-row {x: 5} {y: \"hello\"} | #:sr-1>")))
+
 (assert (state? (:> (Record (make-type-row '() #f))
                     (make-universal-type '(row) (lambda (r) (Record r))))))
 
