@@ -97,7 +97,9 @@
           union-type?
           union-type-alternatives
           make-refined-type
-          refined-type?)
+          refined-type?
+          refined-type-type
+          refined-type-refinements)
 
   (import (chezscheme)
           (immutable-record)

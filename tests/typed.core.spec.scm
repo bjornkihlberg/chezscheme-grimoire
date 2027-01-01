@@ -102,3 +102,6 @@
 (assert (equal? (write-type (make-union-type)) "(U)"))
 (assert (equal? (write-type (make-union-type Real String String Void))
                 "(U Real String String ())"))
+
+(assert (equal? (write-type (make-refined-type (make-data-type '#:MyType) '[cool . #t] '[nice . 69]))
+                "(? #:MyType [cool #t] [nice 69])"))

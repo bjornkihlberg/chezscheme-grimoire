@@ -182,7 +182,20 @@
                             (put-string textual-output-port (write-type t)))
                           (union-type-alternatives obj))
                 (put-char textual-output-port #\))))]
-          [(refined-type? obj) todo]
+          [(refined-type? obj)
+            (call-with-string-output-port
+              (lambda (textual-output-port)
+                (put-string textual-output-port "(? ")
+                (put-string textual-output-port (write-type (refined-type-type obj)))
+                (for-each
+                  (lambda (k/r)
+                    (put-string textual-output-port " [")
+                    (write (car k/r) textual-output-port)
+                    (put-char textual-output-port #\space)
+                    (write (cdr k/r) textual-output-port)
+                    (put-char textual-output-port #\]))
+                  (refined-type-refinements obj))
+                (put-char textual-output-port #\))))]
           [(literal-type? obj) (format #f "~s" obj)]
           [(number-type? obj)
             (cond [(eq? obj Exact-Complex) "Exact-Complex"]
