@@ -291,83 +291,86 @@
                                             (eof-object? x)))])
                   (datum e)))]))))
 
-  (define (compile-typed expr type state)
-    (let ([lookup (lookup)])
-      (let compile-typed ([expr expr] [type type] [state state])
-        (meta-cond [(fx= (debug-level) 3)
-                      (assert (type? type))
-                      (assert (state? state))])
-        (let ([type (lookup-type type state)])
-          (syntax-case expr ()
-            [() (syntax-violation "type checker" "unknown literal" expr)]
-            [(e e* ... . es)
-              (cond [(and (identifier? #'e)
-                          (not (lookup-local #'e))
-                          (let ([r (lookup #'e #'identifier-namespace)])
-                            (and r (eq? (car r) 'expander) (cdr r)))) =>
-                      (lambda (typed-expander)
-                        (meta-cond [(fx= (debug-level) 3)
-                                      (assert (procedure? typed-expander))
-                                      (assert (logbit? 3 (procedure-arity-mask typed-expander)))])
-                        (typed-expander state type expr))]
-                    [else (unless (null? (datum es)) (syntax-error expr "illegal application form"))
-                          (let loop ([acc '()] [arg-types '()] [args #'(e* ...)] [state state])
-                            (if (null? args)
-                                (let-values ([(stx state) (compile-typed #'e (make-function-type (list->vector (reverse arg-types)) type) state)])
-                                  (values #`(#,stx #,@(reverse acc)) state))
-                                (let ([arg-type (make-meta-type)])
-                                  (let-values ([(stx state) (compile-typed (car args) arg-type state)])
-                                    (loop (cons stx acc) (cons arg-type arg-types) (cdr args) state)))))])]
-            [#(e* ...)
-              (cond [(vector? type)
-                      (let ([n (length #'(e* ...))])
-                        (unless (= n (vector-length type))
-                          (type-error expr
-                            "expected ~r item~:p in vector literal but got ~r item~:p in"
-                            (vector-length type)
-                            n)))
-                      (let loop ([es #'(e* ...)] [i 0] [state state] [acc '()])
-                        (if (null? es)
-                            (values #`(quasiquote #(#,@(reverse acc))) state)
-                            (let-values ([(stx state) (compile-typed (car es) (vector-ref type i) state)])
-                              (loop (cdr es) (fx1+ i) state (cons #`(unquote #,stx) acc)))))]
-                    [(Vector? type)
-                      (when (number? (vector-ref (data-type-covariants type) 0))
-                        (let ([n (length #'(e* ...))])
-                          (unless (= n (vector-ref (data-type-covariants type) 0))
-                            (type-error expr
-                              "expected ~r item~:p in vector literal but got ~r item~:p in"
-                              (vector-ref (data-type-covariants type) 0)
-                              n))))
-                      (let ([type (vector-ref (data-type-covariants type) 1)])
-                        (let loop ([es #'(e* ...)] [state state] [acc '()])
-                          (if (null? es)
-                              (values #`(quasiquote #(#,@(reverse acc))) state)
-                              (let-values ([(stx state) (compile-typed (car es) type state)])
-                                (loop (cdr es) state (cons #`(unquote #,stx) acc))))))]
-                    [else (type-error expr "~a is not inhabited by vector" (write-type type))])]
-            [e
-              (if (identifier? #'e)
-                  (cond [(lookup-local #'e) =>
-                          (lambda (variable-type)
-                            (meta-cond [(fx= (debug-level) 3) (assert (type? type))])
-                            (cond [(:> type variable-type state) => (~~> (values #'e <>))]
-                                  [else (type-error #'e "~a is not a supertype of ~a in"
-                                          (write-type type)
-                                          (write-type (lookup-type variable-type state)))]))]
-                        [(lookup #'e #'identifier-namespace) =>
-                          (lambda (binding)
+  (define compile-typed
+    (case-lambda
+      [(expr type) (compile-typed expr type initial-state)]
+      [(expr type state)
+        (let ([lookup (lookup)])
+          (let compile-typed ([expr expr] [type type] [state state])
+            (meta-cond [(fx= (debug-level) 3)
+                          (assert (type? type))
+                          (assert (state? state))])
+            (let ([type (lookup-type type state)])
+              (syntax-case expr ()
+                [() (syntax-violation 'compile-typed "unknown literal" expr)]
+                [(e e* ... . es)
+                  (cond [(and (identifier? #'e)
+                              (not (lookup-local #'e))
+                              (let ([r (lookup #'e #'identifier-namespace)])
+                                (and r (eq? (car r) 'expander) (cdr r)))) =>
+                          (lambda (typed-expander)
                             (meta-cond [(fx= (debug-level) 3)
-                                          (assert (pair? binding))
-                                          (assert (memq (car binding) '(type expander)))])
-                            (record-case binding
-                              [expander typed-expander (syntax-violation (datum e) "not identifier syntax" #'e)]
-                              [type identifier-type
-                                (meta-cond [(fx= (debug-level) 3) (assert (type? identifier-type))])
-                                (cond [(:> type identifier-type state) => (~~> (values #'e <>))]
+                                          (assert (procedure? typed-expander))
+                                          (assert (logbit? 3 (procedure-arity-mask typed-expander)))])
+                            (typed-expander state type expr))]
+                        [else (unless (null? (datum es)) (syntax-error expr "illegal application form"))
+                              (let loop ([acc '()] [arg-types '()] [args #'(e* ...)] [state state])
+                                (if (null? args)
+                                    (let-values ([(stx state) (compile-typed #'e (make-function-type (list->vector (reverse arg-types)) type) state)])
+                                      (values #`(#,stx #,@(reverse acc)) state))
+                                    (let ([arg-type (make-meta-type)])
+                                      (let-values ([(stx state) (compile-typed (car args) arg-type state)])
+                                        (loop (cons stx acc) (cons arg-type arg-types) (cdr args) state)))))])]
+                [#(e* ...)
+                  (cond [(vector? type)
+                          (let ([n (length #'(e* ...))])
+                            (unless (= n (vector-length type))
+                              (type-error expr
+                                "expected ~r item~:p in vector literal but got ~r item~:p in"
+                                (vector-length type)
+                                n)))
+                          (let loop ([es #'(e* ...)] [i 0] [state state] [acc '()])
+                            (if (null? es)
+                                (values #`(quasiquote #(#,@(reverse acc))) state)
+                                (let-values ([(stx state) (compile-typed (car es) (vector-ref type i) state)])
+                                  (loop (cdr es) (fx1+ i) state (cons #`(unquote #,stx) acc)))))]
+                        [(Vector? type)
+                          (when (number? (vector-ref (data-type-covariants type) 0))
+                            (let ([n (length #'(e* ...))])
+                              (unless (= n (vector-ref (data-type-covariants type) 0))
+                                (type-error expr
+                                  "expected ~r item~:p in vector literal but got ~r item~:p in"
+                                  (vector-ref (data-type-covariants type) 0)
+                                  n))))
+                          (let ([type (vector-ref (data-type-covariants type) 1)])
+                            (let loop ([es #'(e* ...)] [state state] [acc '()])
+                              (if (null? es)
+                                  (values #`(quasiquote #(#,@(reverse acc))) state)
+                                  (let-values ([(stx state) (compile-typed (car es) type state)])
+                                    (loop (cdr es) state (cons #`(unquote #,stx) acc))))))]
+                        [else (type-error expr "~a is not inhabited by vector" (write-type type))])]
+                [e
+                  (if (identifier? #'e)
+                      (cond [(lookup-local #'e) =>
+                              (lambda (variable-type)
+                                (meta-cond [(fx= (debug-level) 3) (assert (type? type))])
+                                (cond [(:> type variable-type state) => (~~> (values #'e <>))]
                                       [else (type-error #'e "~a is not a supertype of ~a in"
                                               (write-type type)
-                                              (write-type (lookup-type identifier-type state)))])]))]
-                        [else (syntax-violation "type checker" "untyped identifier" #'e)])
-                  (cond [(:> type (datum e) state) => (~~> (values #'e <>))]
-                        [else (type-error #'e "~a is not inhabited by" (write-type type))]))]))))))
+                                              (write-type (lookup-type variable-type state)))]))]
+                            [(lookup #'e #'identifier-namespace) =>
+                              (lambda (binding)
+                                (meta-cond [(fx= (debug-level) 3)
+                                              (assert (pair? binding))
+                                              (assert (memq (car binding) '(type expander)))])
+                                (record-case binding
+                                  [expander typed-expander (syntax-violation (datum e) "not identifier syntax" #'e)]
+                                  [type identifier-type
+                                    (meta-cond [(fx= (debug-level) 3) (assert (type? identifier-type))])
+                                    (cond [(:> type identifier-type state) => (~~> (values #'e <>))]
+                                          [else (type-error #'e "~a is not a supertype of ~a in"
+                                                  (write-type type)
+                                                  (write-type (lookup-type identifier-type state)))])]))]
+                            [else (syntax-violation "type checker" "untyped identifier" #'e)])
+                      (cond [(:> type (datum e) state) => (~~> (values #'e <>))]
+                            [else (type-error #'e "~a is not inhabited by" (write-type type))]))]))))])))

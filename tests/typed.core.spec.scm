@@ -262,3 +262,13 @@
 
 (assert (equal? (eval-type #'#vu8(1 2 3)) (bytevector 1 2 3)))
 (assert (equal? (eval-type #'#!eof) #!eof))
+
+(let ([expr #'()])
+  (guard (e [(syntax-violation? e)
+              (assert (eq? (condition-who e) 'compile-typed))
+              (assert (eq? (syntax-violation-form e) expr))
+              (assert (not (syntax-violation-subform e)))
+              (assert (string=? (condition-message e)
+                                "unknown literal"))])
+    (compile-typed expr Int)
+    (assert #f)))
