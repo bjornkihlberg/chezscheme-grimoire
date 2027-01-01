@@ -155,6 +155,7 @@
       (cond [(free-identifier=? id #'Real) Real]
             [(free-identifier=? id #'Int) Int]
             [(free-identifier=? id #'Float) Float]
+            [(free-identifier=? id #'String) String]
             [else #f])]))
 
 (parameterize ([lookup rho])
@@ -173,3 +174,7 @@
               (assert (not (syntax-violation-subform e)))])
     (eval-type expr)
     (assert #f)))
+
+(parameterize ([lookup rho])
+  (assert (equal? (eval-type #'#(Real Real String))
+                  (vector Real Real String))))

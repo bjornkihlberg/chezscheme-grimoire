@@ -244,25 +244,31 @@
               [(_ ()) '()]
               [(_ e) (identifier? #'e) (datum e)]
               [(m _ ... . _) (syntax-violation (datum m) "expected null- or symbol-literal but got" texpr)])]
+          [(e _ ... . _) (not (identifier? #'e))
+            (syntax-violation 'eval-type "expected identifier but got" texpr #'e)]
           [(e e* ... . ())
-            (cond [(and (identifier? #'e) (lookup #'e)) => (lambda (type-constructor)
-                    (unless (procedure? type-constructor)
-                      (type-error texpr
-                        "~a is not a type constructor and can't be applied in"
-                        (write-type type-constructor)))
-                    (let ([es #'(e* ...)])
-                      (unless (logbit? (length es) (procedure-arity-mask type-constructor))
+            (cond [(lookup #'e) =>
+                    (lambda (type-constructor)
+                      (unless (procedure? type-constructor)
                         (type-error texpr
-                          "type constructor ~a has bitmask ~a but was applied on ~r argument~:p in"
-                          (format #f "~s" (datum e))
-                          (parameterize ([print-radix 2])
-                            (format #f "~s" (procedure-arity-mask type-constructor)))
-                          (length es)))
-                      (let ([result (apply type-constructor (map eval-type es))])
-                        (meta-cond [(fx= (debug-level) 3) (assert (type? result))])
-                        result)))]
+                          "~a is not a type constructor and can't be applied in"
+                          (write-type type-constructor)))
+                      (let ([es #'(e* ...)])
+                        (unless (logbit? (length es) (procedure-arity-mask type-constructor))
+                          (type-error texpr
+                            "type constructor ~a has bitmask ~a but was applied on ~r argument~:p in"
+                            (format #f "~s" (datum e))
+                            (parameterize ([print-radix 2])
+                              (format #f "~s" (procedure-arity-mask type-constructor)))
+                            (length es)))
+                        (let ([result (apply type-constructor (map eval-type es))])
+                          (meta-cond [(fx= (debug-level) 3) (assert (type? result))])
+                          result)))]
                   [else (type-error #'e "unknown type")])]
-          [(e _ ... . es) (syntax-violation "type checker" "expected (e ...) but got" texpr #'es)]
+          [(_ _ ... . es)
+            (begin
+              (meta-cond [(fx= (debug-level) 3) (assert (not (null? (datum es))))])
+              (syntax-violation 'eval-type "expected (e ...) but got" texpr #'es))]
           [#(e* ...) (list->vector (map eval-type #'(e* ...)))]
           [e
             (if (identifier? #'e)
