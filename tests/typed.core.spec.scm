@@ -134,3 +134,5 @@
 (assert (equal? (write-type 1) "1"))
 (assert (equal? (write-type "hello") "\"hello\""))
 (assert (equal? (write-type #t) "#t"))
+
+(assert (eq? (eval-type '()) Void))
