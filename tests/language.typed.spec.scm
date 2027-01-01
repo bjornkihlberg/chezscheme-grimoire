@@ -600,3 +600,38 @@
             [else (raise e)])
     (type-check `(: Int ,(ann so 'lambda)))
     (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(syntax-violation? e)
+              (assert (string=? (condition-message e) "illegal application form"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '(f 1 . 2))))]
+            [else (raise e)])
+    (type-check
+      '(define f 55)
+      `(: Int ,(ann so '(f 1 . 2))))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not a supertype of ~a in"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 'x)))
+              (assert (equal? (condition-irritants e) '("Positive-Int" "Real")))]
+            [else (raise e)])
+    (type-check
+      '(define obj 55)
+      '(define-property obj identifier-namespace (cons 'type Real))
+      `(: Positive-Int ((lambda (x) ,(ann so 'x)) obj)))
+    (assert #f)))
+
+(assert (equal? (type-check
+                  '(define obj 55)
+                  '(define-property obj identifier-namespace (cons 'type Positive-Int))
+                  `(: Real ((lambda (x) x) obj)))
+                55))

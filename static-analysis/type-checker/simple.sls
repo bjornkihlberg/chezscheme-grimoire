@@ -4,6 +4,8 @@
   (export initial-state
           state?
 
+          lookup-type
+
           Any
 
           Complex
@@ -404,7 +406,7 @@
 
   (define (lookup-type t state)
     (meta-cond [(fx= (debug-level) 3)
-                  (assert (meta-type? t))
+                  (assert (type? t))
                   (assert (state? state))])
     (let loop ([t t])
       (cond [(and (meta-type? t) (assoc t (state-substitutions state))) => (~~> (loop (cdr <>)))]
