@@ -635,3 +635,16 @@
                   '(define-property obj identifier-namespace (cons 'type Positive-Int))
                   `(: Real ((lambda (x) x) obj)))
                 55))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a does not inhabit function"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '(lambda (x) x))))
+              (assert (equal? (condition-irritants e) '("Positive-Int")))]
+            [else (raise e)])
+    (type-check `(: Positive-Int ,(ann so '(lambda (x) x))))
+    (assert #f)))

@@ -340,4 +340,4 @@
                         (let-values ([(stx state) (type-check-and-compile (car bodies) (make-meta-type) state)])
                           (loop (cons stx acc) state (cdr bodies))))))]
               [(meta-type? type) todo]
-              [else todo])])))
+              [else (type-error code "~a does not inhabit function" (write-type type))])])))
