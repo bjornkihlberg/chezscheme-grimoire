@@ -163,3 +163,13 @@
 
 (assert (equal? (eval-type #''sym) 'sym))
 (assert (equal? (eval-type #''()) '()))
+
+(let ([expr #''(a b c)])
+  (guard (e [(syntax-violation? e)
+              (assert (eq? (condition-who e) 'quote))
+              (assert (string=? (condition-message e)
+                                "expected null- or symbol-literal but got"))
+              (assert (eq? (syntax-violation-form e) expr))
+              (assert (not (syntax-violation-subform e)))])
+    (eval-type expr)
+    (assert #f)))
