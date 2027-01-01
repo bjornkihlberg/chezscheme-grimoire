@@ -160,3 +160,6 @@
 (parameterize ([lookup rho])
   (assert (equal? (eval-type #'(lambda (Real Int) Float))
                   (make-function-type (vector Real Int) Float))))
+
+(assert (equal? (eval-type #''sym) 'sym))
+(assert (equal? (eval-type #''()) '()))
