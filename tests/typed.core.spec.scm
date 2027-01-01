@@ -5,6 +5,8 @@
         (static-analysis type-checker simple)
         (dbg))
 
+(print-gensym 'pretty)
+
 (parameterize ([local-variable-scope '()])
   (assert (not (lookup-local #'#:x))))
 
@@ -24,3 +26,13 @@
                   (assert (format-condition? e))])
     (raise (type-error e "hey ~a lets ~a ~s" "ho" "go"))
     (assert #f)))
+
+(parameterize ([meta-types-counter 0])
+  (assert (equal? (write-type (make-meta-type))
+                  "#:mt-0"))
+  (assert (equal? (write-type (make-skolem-type))
+                  "#:st-1"))
+  (assert (equal? (write-type (make-meta-row))
+                  "#:mr-2"))
+  (assert (equal? (write-type (make-skolem-row))
+                  "#:sr-3")))

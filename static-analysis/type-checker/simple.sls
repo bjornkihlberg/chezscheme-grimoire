@@ -71,10 +71,13 @@
           meta-type-id
           make-skolem-type
           skolem-type?
+          skolem-type-id
           make-meta-row
           meta-row?
+          meta-row-id
           make-skolem-row
           skolem-row?
+          skolem-row-id
           make-type-row
           type-row?
           make-mu-type

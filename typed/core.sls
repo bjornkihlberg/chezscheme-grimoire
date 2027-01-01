@@ -65,14 +65,14 @@
 
   (define (write-type obj)
     (meta-cond [(zero? (optimize-level))
-                  (unless (type? obj)
+                  (unless (or (type? obj) (row? obj))
                     (assertion-violationf 'write-type
                       "expected (type? obj) but got ~s"
                       obj))])
     (cond [(meta-type? obj) (format #f "~s" (meta-type-id obj))]
-          [(skolem-type? obj) todo]
-          [(meta-row? obj) todo]
-          [(skolem-row? obj) todo]
+          [(skolem-type? obj) (format #f "~s" (skolem-type-id obj))]
+          [(meta-row? obj) (format #f "~s" (meta-row-id obj))]
+          [(skolem-row? obj) (format #f "~s" (skolem-row-id obj))]
           [(type-row? obj) todo]
           [(Vector? obj) todo]
           [(Symbol? obj) todo]
