@@ -27,6 +27,9 @@
     (raise (type-error e "hey ~a lets ~a ~s" "ho" "go"))
     (assert #f)))
 
+(assert (not ((lookup) #'#:x)))
+(assert (not ((lookup) #'#:x #'#:key)))
+
 (guard (e [else (assert (assertion-violation? e))
                 (assert (eq? (condition-who e) 'write-type))
                 (assert (string=? (condition-message e)
