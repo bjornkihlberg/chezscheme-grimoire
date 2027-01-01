@@ -67,7 +67,7 @@
     (meta-cond [(zero? (optimize-level))
                   (unless (or (type? obj) (row? obj))
                     (assertion-violationf 'write-type
-                      "expected (type? obj) but got ~s"
+                      "expected (or (type? obj) (row? obj)) but got ~s"
                       obj))])
     (cond [(meta-type? obj) (format #f "~s" (meta-type-id obj))]
           [(skolem-type? obj) (format #f "~s" (skolem-type-id obj))]
