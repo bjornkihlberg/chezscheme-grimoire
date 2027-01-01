@@ -69,7 +69,11 @@
                     (assertion-violationf 'write-type
                       "expected (or (type? obj) (row? obj)) but got ~s"
                       obj))])
-    (cond [(type-row? obj)
+    (cond [(meta-type? obj) (format #f "~s" (meta-type-id obj))]
+          [(skolem-type? obj) (format #f "~s" (skolem-type-id obj))]
+          [(meta-row? obj) (format #f "~s" (meta-row-id obj))]
+          [(skolem-row? obj) (format #f "~s" (skolem-row-id obj))]
+          [(type-row? obj)
             (call-with-string-output-port
               (lambda (textual-output-port)
                 (put-char textual-output-port #\()
@@ -78,7 +82,7 @@
                     (put-char textual-output-port #\{)
                     (write (car k/t) textual-output-port)
                     (put-string textual-output-port ": ")
-                    (write (cdr k/t) textual-output-port)
+                    (put-string textual-output-port (write-type (cdr k/t)))
                     (put-char textual-output-port #\}))
                   (for-each
                     (lambda (k/t)
@@ -86,14 +90,12 @@
                       (put-char textual-output-port #\{)
                       (write (car k/t) textual-output-port)
                       (put-string textual-output-port ": ")
-                      (write (cdr k/t) textual-output-port)
+                      (put-string textual-output-port (write-type (cdr k/t)))
                       (put-char textual-output-port #\}))
                     (cdr (type-row-types obj))))
                 (when (type-row-rest obj)
                   (put-string textual-output-port " | ")
-                  (if (skolem-row? (type-row-rest obj))
-                      (write (skolem-row-id (type-row-rest obj)) textual-output-port)
-                      (write (meta-row-id (type-row-rest obj)) textual-output-port)))
+                  (put-string textual-output-port (write-type (type-row-rest obj))))
                 (put-char textual-output-port #\))))]
           [(Vector? obj)
             (if (number? (vector-ref (data-type-covariants obj) 0))
@@ -132,12 +134,12 @@
                       (vector-for-each
                         (lambda (t)
                           (put-char textual-output-port #\space)
-                          (display (write-type t) textual-output-port))
+                          (put-string textual-output-port (write-type t)))
                         (data-type-contravariants obj))
                       (vector-for-each
                         (lambda (t)
                           (put-char textual-output-port #\space)
-                          (display (write-type t) textual-output-port))
+                          (put-string textual-output-port (write-type t)))
                         (data-type-covariants obj))
                       (put-char textual-output-port #\))))))]
           [(function-type? obj)
@@ -147,15 +149,33 @@
                 (vector-for-each
                   (lambda (t)
                     (put-char textual-output-port #\space)
-                    (display (write-type t) textual-output-port))
+                    (put-string textual-output-port (write-type t)))
                   (function-type-parameter-types obj))
                 (put-char textual-output-port #\space)
-                (display (write-type (function-type-return-type obj)) textual-output-port)
+                (put-string textual-output-port (write-type (function-type-return-type obj)))
                 (put-char textual-output-port #\))))]
-          [(universal-type? obj) todo]
+          [(universal-type? obj)
+            (call-with-string-output-port
+              (lambda (textual-output-port)
+                (put-string textual-output-port "(∀")
+                (let ([ts (let loop ([acc '()] [kinds (universal-type-kinds obj)])
+                            (if (null? kinds)
+                                (reverse acc)
+                                (loop (cons (if (eq? (car kinds) 'type)
+                                                (make-meta-type)
+                                                (make-meta-row))
+                                            acc)
+                                      (cdr kinds))))])
+                  (for-each (lambda (t)
+                              (put-char textual-output-port #\space)
+                              (put-string textual-output-port (write-type t)))
+                            ts)
+                  (put-string textual-output-port " => ")
+                  (put-string textual-output-port (write-type (apply (universal-type-procedure obj) ts))))
+                (put-char textual-output-port #\))))]
           [(union-type? obj) todo]
           [(refined-type? obj) todo]
-          [(literal-type? obj) obj]
+          [(literal-type? obj) (format #f "~s" obj)]
           [(number-type? obj)
             (cond [(eq? obj Exact-Complex) "Exact-Complex"]
                   [(eq? obj Inexact-Complex) "Inexact-Complex"]

@@ -91,6 +91,8 @@
           function-type-return-type
           make-universal-type
           universal-type?
+          universal-type-kinds
+          universal-type-procedure
           make-union-type
           union-type?
           make-refined-type
