@@ -1,10 +1,10 @@
 #!chezscheme
 
 (library (language typed)
-  (export variable-namespace
-          define-data-type
+  (export define-data-type
           define-typed-syntax
           quote
+          lambda
           :)
 
   (import (chezscheme)
@@ -13,8 +13,7 @@
           (only (utilities) ~~> ~>)
           (dbg))
 
-  (meta define variable-namespace)
-  (meta define typed-expander-namespace)
+  (meta define identifier-namespace)
   (meta define type-namespace)
 
   (meta define lookup (make-parameter #f))
@@ -93,6 +92,13 @@
 
   (export Void)
 
+  (meta define (unique-identifiers? ids)
+    (and (for-all identifier? ids)
+      (let loop ([ids ids])
+        (or (null? ids)
+            (and (not (exists (~~> (free-identifier=? <> (car ids))) (cdr ids)))
+              (loop (cdr ids)))))))
+
   (define-syntax (define-typed-syntax code)
     (syntax-case code ()
       [(_ (name state type stx) body body* ...)
@@ -100,23 +106,18 @@
           (identifier? #'state)
           (identifier? #'type)
           (identifier? #'stx))
-        #'(define-property name typed-expander-namespace
-            (lambda (state type stx)
-              (meta-cond [(fx= (debug-level) 3)
-                            (assert (state? state))
-                            (assert (type? type))])
-              body body* ...))]
+        #'(define-property name identifier-namespace
+            (cons 'expander
+                  (lambda (state type stx)
+                    (meta-cond [(fx= (debug-level) 3)
+                                  (assert (state? state))
+                                  (assert (type? type))])
+              body body* ...)))]
       [_ (syntax-violation 'define-typed-syntax "invalid form" code)]))
 
   (define-syntax (define-data-type code)
     (syntax-case code ()
-      [(_ (name arg* ...))
-        (and (identifier? #'name)
-          (for-all identifier? #'(arg* ...))
-          (let loop ([args #'(arg* ...)])
-            (or (null? args)
-              (and (not (exists (~~> (free-identifier=? <> (car args))) (cdr args)))
-                (loop (cdr args))))))
+      [(_ (name arg* ...)) (and (identifier? #'name) (unique-identifiers? #'(arg* ...)))
         (begin
           (with-syntax ([name-id (datum->syntax #'name (gensym (symbol->string (datum name))))])
             #'(begin
@@ -127,13 +128,23 @@
   (meta define (eval-type texpr)
     (let* ([lookup (lookup)] [lookup (lambda (id) (lookup id #'type-namespace))])
       (let eval-type ([texpr texpr])
-        (syntax-case texpr (quote)
+        (syntax-case texpr (quote lambda)
           [() Void]
+          [(lambda _ ... . _)
+            (syntax-case texpr ()
+              [(_ (arg* ...) ret)
+                (let ([args (vector-map eval-type (list->vector #'(arg* ...)))]
+                      [rets (eval-type #'ret)])
+                  (meta-cond [(fx= (debug-level) 3)
+                                (vector-for-each (~~> (assert (type? <>))) args)
+                                (assert (type? rets))])
+                  (make-function-type args rets))]
+              [(m _ ... . _) (syntax-violation (datum m) (format #f "expected (~s (e* ...) e) but got" (datum m)) texpr)])]
           [(quote _ ... . _)
             (syntax-case texpr ()
               [(_ ()) '()]
               [(_ e) (identifier? #'e) (datum e)]
-              [_ (syntax-violation 'quote "expected null- or symbol-literal but got" texpr)])]
+              [(m _ ... . _) (syntax-violation (datum m) "expected null- or symbol-literal but got" texpr)])]
           [(e e* ... . ())
             (cond [(and (identifier? #'e) (lookup #'e)) => (lambda (type-constructor)
                     (unless (procedure? type-constructor)
@@ -179,6 +190,13 @@
                                             (eof-object? x)))])
                   (datum e)))]))))
 
+  (meta define local-variable-scope (make-parameter '()))
+
+  (meta define (lookup-local id local-variable-scope)
+    (meta-cond [(fx= (debug-level) 3) (assert (identifier? id))])
+    (cond [(assp (~~> (free-identifier=? <> id)) local-variable-scope) => cdr]
+          [else #f]))
+
   (meta define (type-check-and-compile expr type state)
     (let ([lookup (lookup)])
       (let type-check-and-compile ([expr expr] [type type] [state state])
@@ -188,13 +206,17 @@
         (syntax-case expr ()
           [() (syntax-violation "type checker" "unknown literal" expr)]
           [(e e* ... . es)
-            (cond [(and (identifier? #'e) (lookup #'e #'typed-expander-namespace)) =>
+            (cond [(and (identifier? #'e)
+                        (not (lookup-local #'e (local-variable-scope)))
+                        (let ([r (lookup #'e #'identifier-namespace)])
+                          (and r (eq? (car r) 'expander) (cdr r)))) =>
                     (lambda (typed-expander)
                       (meta-cond [(fx= (debug-level) 3)
                                     (assert (procedure? typed-expander))
                                     (assert (logbit? 3 (procedure-arity-mask typed-expander)))])
                       (typed-expander state type expr))]
-                  [else todo])]
+                  [else (unless (null? (datum es)) (syntax-error expr "illegal application form"))
+                        todo])]
           [#(e* ...)
             (cond [(vector? type)
                     (let ([n (length #'(e* ...))])
@@ -225,7 +247,20 @@
                   [else (type-error expr "~a is not inhabited by vector" (write-type type))])]
           [e
             (if (identifier? #'e)
-                todo
+                (cond [(lookup-local #'e (local-variable-scope)) =>
+                        (lambda (variable-type)
+                          (meta-cond [(fx= (debug-level) 3) (assert (type? type))])
+                          (cond [(:> type variable-type state) => (~~> (values #'e <>))]
+                                [else (type-error #'e "~a is not a supertype of ~a in"
+                                        (write-type type)
+                                        (write-type variable-type))]))]
+                      [(lookup #'e #'identifier-namespace) =>
+                        (lambda (binding)
+                          (record-case binding
+                            [expander typed-expander todo]
+                            [type type todo]
+                            [else todo]))]
+                      [else todo])
                 (cond [(:> type (datum e) state) => (~~> (values #'e <>))]
                       [else (type-error #'e "~a is not inhabited by" (write-type type))]))]))))
 
@@ -262,4 +297,33 @@
                 (cond [(:> type (datum e) state) => (~~> (values code <>))]
                       [else (type-error #'expr "~a is not inhabited by symbol"
                               (write-type type))])
-                (type-check-and-compile #'e type state))])])))
+                (type-check-and-compile #'e type state))])]))
+
+  (define-typed-syntax (lambda state type code)
+    (syntax-case code ()
+      [(_ (arg* ...) body* ... body) (unique-identifiers? #'(arg* ...))
+        (cond [(function-type? type)
+                (unless (= (vector-length (function-type-parameter-types type)) (length #'(arg* ...)))
+                  (syntax-case code ()
+                    [(m args _ ...)
+                      (syntax-violation (datum m)
+                        (format #f "expected ~r parameter~:p but lambda literal has ~r in"
+                          (vector-length (function-type-parameter-types type))
+                          (length #'(arg* ...)))
+                        #'args)]))
+                (parameterize ([local-variable-scope
+                                  (fold-left
+                                    (lambda (local-variable-scope arg type)
+                                      `([,arg . ,type] ,@local-variable-scope))
+                                    (local-variable-scope)
+                                    #'(arg* ...)
+                                    (vector->list (function-type-parameter-types type)))])
+                  (let loop ([acc '()] [state state] [bodies #'(body* ...)])
+                    (if (null? bodies)
+                        (let-values ([(stx state) (type-check-and-compile #'body (function-type-return-type type) state)])
+                          (values #`(lambda (arg* ...) #,@(reverse (cons stx acc))) state))
+                        (let-values ([(stx state) (type-check-and-compile (car bodies) (make-meta-type) state)])
+                          (loop (cons stx acc) state (cdr bodies))))))]
+              [(universal-type? type) todo]
+              [(meta-type? type) todo]
+              [else todo])])))

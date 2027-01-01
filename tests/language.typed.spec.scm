@@ -511,3 +511,32 @@
     (assert #f)))
 
 (assert (equal? (type-check '(: (Vector Int) '#(1 x 3 4 5))) (vector 1 'x 3 4 5)))
+
+(assert (equal? ((type-check '(: (lambda (Float String) Int) (lambda (x y) "hello" 314))) 4 5) 314))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not a supertype of ~a in"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 'x)))
+              (assert (equal? (condition-irritants e) '("Int" "Float")))]
+            [else (raise e)])
+    (type-check `(: (lambda (Float String) Int) (lambda (x y) ,(ann so 'x))))
+    (assert #f)))
+
+(assert (equal? ((type-check '(: (lambda (Float String) String) (lambda (x y) x y))) 4 5) 5))
+
+(let ([so (force gen:so)])
+  (guard (e [(syntax-violation? e)
+              (assert (symbol=? (condition-who e) 'lambda))
+              (assert (string=? (condition-message e) "expected two parameters but lambda literal has one in"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '(x))))]
+            [else (raise e)])
+    (type-check `(: (lambda (Float String) Int) (lambda ,(ann so '(x)) x)))
+    (assert #f)))
