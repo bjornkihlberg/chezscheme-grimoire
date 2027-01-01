@@ -118,25 +118,40 @@
             (if (number? (vector-ref (data-type-covariants obj) 0))
                 (format #f "(ByteVector ~s)" (vector-ref (data-type-covariants obj) 0))
                 "ByteVector")]
+          [(and (data-type? obj) (symbol=? (data-type-id obj) Void-id)) "()"]
           [(mu-type? obj) (write-type (mu-type-shell obj))]
           [(data-type? obj)
             (let ([n (vector-length (data-type-covariants obj))]
-                  [m (vector-length (data-type-contravariants obj))]
-                  [id (if (symbol=? (data-type-id obj) Void-id) "()" (data-type-id obj))])
+                  [m (vector-length (data-type-contravariants obj))])
               (if (and (zero? n) (zero? m))
-                  (format #f "~s" id)
+                  (format #f "~s" (data-type-id obj))
                   (call-with-string-output-port
                     (lambda (textual-output-port)
                       (put-char textual-output-port #\()
-                      (format textual-output-port "~s" id)
+                      (format textual-output-port "~s" (data-type-id obj))
                       (vector-for-each
-                        (~~> (format textual-output-port " ~a" (write-type <>)))
+                        (lambda (t)
+                          (put-char textual-output-port #\space)
+                          (display (write-type t) textual-output-port))
                         (data-type-contravariants obj))
                       (vector-for-each
-                        (~~> (format textual-output-port " ~a" (write-type <>)))
+                        (lambda (t)
+                          (put-char textual-output-port #\space)
+                          (display (write-type t) textual-output-port))
                         (data-type-covariants obj))
                       (put-char textual-output-port #\))))))]
-          [(function-type? obj) `(lambda ,(vector->list (vector-map write-type (function-type-parameter-types obj))) ,(write-type (function-type-return-type obj)))]
+          [(function-type? obj)
+            (call-with-string-output-port
+              (lambda (textual-output-port)
+                (put-string textual-output-port "(ꟛ")
+                (vector-for-each
+                  (lambda (t)
+                    (put-char textual-output-port #\space)
+                    (display (write-type t) textual-output-port))
+                  (function-type-parameter-types obj))
+                (put-char textual-output-port #\space)
+                (display (write-type (function-type-return-type obj)) textual-output-port)
+                (put-char textual-output-port #\))))]
           [(universal-type? obj) todo]
           [(union-type? obj) todo]
           [(refined-type? obj) todo]

@@ -80,3 +80,6 @@
 (assert (equal? (write-type (make-mu-type (make-data-type '#:MyType (vector) (vector String)) (lambda () String))) "(#:MyType String)"))
 (assert (equal? (write-type (make-mu-type (make-data-type '#:MyType (vector String) (vector)) (lambda () String))) "(#:MyType String)"))
 (assert (equal? (write-type (make-mu-type (make-data-type '#:MyType (vector String) (vector Bool)) (lambda () String))) "(#:MyType String Bool)"))
+
+(assert (equal? (write-type (make-function-type (vector Real String) Char)) "(ꟛ Real String Char)"))
+(assert (equal? (dbg (write-type (make-function-type (vector Real String) Void))) "(ꟛ Real String ())"))
