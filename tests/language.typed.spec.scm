@@ -540,3 +540,15 @@
             [else (raise e)])
     (type-check `(: (lambda (Float String) Int) (lambda ,(ann so '(x)) x)))
     (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(syntax-violation? e)
+              (assert (symbol=? (condition-who e) 'lambda))
+              (assert (string=? (condition-message e) "expected (lambda (e* ...) e) but got"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) '(lambda Float Int))))]
+            [else (raise e)])
+    (type-check `(: ,(ann so '(lambda Float Int)) (lambda (x) x)))
+    (assert #f)))
