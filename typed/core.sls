@@ -244,9 +244,9 @@
               [(_ ()) '()]
               [(_ e) (identifier? #'e) (datum e)]
               [(m _ ... . _) (syntax-violation (datum m) "expected null- or symbol-literal but got" texpr)])]
-          [(e _ ... . _) (not (identifier? #'e))
-            (syntax-violation 'eval-type "expected identifier but got" texpr #'e)]
-          [(e e* ... . ())
+          [(e _ ... . _) (not (identifier? #'e)) (syntax-violation 'eval-type "expected identifier but got" texpr #'e)]
+          [(_ _ ... . es) (not (null? (datum es))) (syntax-violation 'eval-type "expected (e ...) but got" texpr #'es)]
+          [(e e* ...)
             (cond [(lookup #'e) =>
                     (lambda (type-constructor)
                       (unless (procedure? type-constructor)
@@ -265,10 +265,6 @@
                           (meta-cond [(fx= (debug-level) 3) (assert (type? result))])
                           result)))]
                   [else (type-error #'e "unknown type")])]
-          [(_ _ ... . es)
-            (begin
-              (meta-cond [(fx= (debug-level) 3) (assert (not (null? (datum es))))])
-              (syntax-violation 'eval-type "expected (e ...) but got" texpr #'es))]
           [#(e* ...) (list->vector (map eval-type #'(e* ...)))]
           [e
             (if (identifier? #'e)

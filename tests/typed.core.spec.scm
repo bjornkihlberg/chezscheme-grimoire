@@ -156,6 +156,8 @@
             [(free-identifier=? id #'Int) Int]
             [(free-identifier=? id #'Float) Float]
             [(free-identifier=? id #'String) String]
+            [(free-identifier=? id #'FxVector) FxVector]
+            [(free-identifier=? id #'Vector) Vector]
             [else #f])]))
 
 (parameterize ([lookup rho])
@@ -178,3 +180,54 @@
 (parameterize ([lookup rho])
   (assert (equal? (eval-type #'#(Real Real String))
                   (vector Real Real String))))
+
+(let ([expr #'(() Real String)])
+  (guard (e [(syntax-violation? e)
+              (assert (eq? (condition-who e) 'eval-type))
+              (assert (string=? (condition-message e)
+                                "expected identifier but got"))
+              (assert (eq? (syntax-violation-form e) expr))
+              (let ([stx-0 (syntax-violation-subform e)]
+                    [stx-1 (car (syntax->list expr))])
+                (assert (eq? (syntax->datum stx-0) '()))
+                (assert (eq? (syntax->datum stx-1) '()))
+                (assert (eq? (syntax->annotation stx-0) (syntax->annotation stx-1))))])
+    (eval-type expr)
+    (assert #f)))
+
+(let ([expr #'(f Real String . 55)])
+  (guard (e [(syntax-violation? e)
+              (assert (eq? (condition-who e) 'eval-type))
+              (assert (string=? (condition-message e)
+                                "expected (e ...) but got"))
+              (assert (eq? (syntax-violation-form e) expr))
+              (assert (eq? (syntax->datum (syntax-violation-subform e)) 55))])
+    (eval-type expr)
+    (assert #f)))
+
+(parameterize ([lookup rho])
+  (assert (equal? (eval-type #'(FxVector 5))
+                  (FxVector 5)))
+  (assert (equal? (eval-type #'(Vector 5 Real))
+                  (Vector 5 Real)))
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-message e)
+                                "~a is not a type constructor and can't be applied in"))
+              (assert (equal? (condition-irritants e)
+                              '("String")))])
+    (eval-type #'(String 5))
+    (assert #f))
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-message e)
+                                "type constructor ~a has bitmask ~a but was applied on ~r argument~:p in"))
+              (assert (equal? (condition-irritants e)
+                              '("Vector" "#b110" 3)))])
+    (eval-type #'(Vector Real Real Real))
+    (assert #f))
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-message e)
+                                "unknown type"))
+              (assert (equal? (condition-irritants e)
+                              '()))])
+    (eval-type #'(MyType Real Real Real))
+    (assert #f)))
