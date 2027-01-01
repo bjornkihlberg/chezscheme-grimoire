@@ -95,6 +95,7 @@
           universal-type-procedure
           make-union-type
           union-type?
+          union-type-alternatives
           make-refined-type
           refined-type?)
 

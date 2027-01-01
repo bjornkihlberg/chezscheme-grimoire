@@ -173,7 +173,15 @@
                   (put-string textual-output-port " => ")
                   (put-string textual-output-port (write-type (apply (universal-type-procedure obj) ts))))
                 (put-char textual-output-port #\))))]
-          [(union-type? obj) todo]
+          [(union-type? obj)
+            (call-with-string-output-port
+              (lambda (textual-output-port)
+                (put-string textual-output-port "(U")
+                (for-each (lambda (t)
+                            (put-char textual-output-port #\space)
+                            (put-string textual-output-port (write-type t)))
+                          (union-type-alternatives obj))
+                (put-char textual-output-port #\))))]
           [(refined-type? obj) todo]
           [(literal-type? obj) (format #f "~s" obj)]
           [(number-type? obj)

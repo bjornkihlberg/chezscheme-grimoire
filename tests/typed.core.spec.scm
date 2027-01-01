@@ -98,3 +98,7 @@
 (let ([t (make-universal-type '(type type row) (lambda (t u r) (make-data-type '#:MyType (vector u t r))))])
   (parameterize ([meta-types-counter 0])
     (assert (equal? (write-type t) "(∀ #:mt-0 #:mt-1 #:mr-2 => (#:MyType #:mt-1 #:mt-0 #:mr-2))"))))
+
+(assert (equal? (write-type (make-union-type)) "(U)"))
+(assert (equal? (write-type (make-union-type Real String String Void))
+                "(U Real String String ())"))
