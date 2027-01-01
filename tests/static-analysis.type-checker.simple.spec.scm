@@ -825,3 +825,14 @@
 
 (assert (state? (:> (List Real) (Pair Positive-Int (List Float)))))
 (assert (not (:> (Pair Real (List Int)) (List Positive-Int))))
+
+(assert (state? (:> Any Int)))
+(assert (state? (:> Any Float)))
+(assert (state? (:> Any String)))
+(assert (state? (:> Any Char)))
+(assert (state? (:> Any Any)))
+
+(assert (not (:> Int Any)))
+(assert (not (:> Float Any)))
+(assert (not (:> String Any)))
+(assert (not (:> Char Any)))

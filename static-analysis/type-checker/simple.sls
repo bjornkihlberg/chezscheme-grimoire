@@ -4,6 +4,8 @@
   (export initial-state
           state?
 
+          Any
+
           Complex
           Exact-Complex
           Inexact-Complex
@@ -75,6 +77,8 @@
           mu-type?
           make-function-type
           function-type?
+          function-type-parameter-types
+          function-type-return-type
           make-universal-type
           universal-type?
           make-union-type
@@ -100,7 +104,8 @@
         (eof-object? obj)))
 
   (define (type? obj)
-    (or (meta-type? obj)
+    (or (eq? obj Any)
+        (meta-type? obj)
         (data-type? obj)
         (mu-type? obj)
         (function-type? obj)
@@ -114,6 +119,10 @@
           (do ([i (fx1- (vector-length obj)) (fx1- i)])
               ((not (and (fxnonnegative? i) (type? (vector-ref obj i))))
                 (fxnegative? i))))))
+
+  (define-immutable-record (any-type))
+
+  (define Any (make-any-type))
 
   (define-immutable-record (meta-type id)
     (lambda (new) (lambda () (new (gensym "t")))))
@@ -502,6 +511,8 @@
                       (make-state `([,t1 . ,t0] ,@(state-substitutions state))
                                   (state-row-bindings state))
                       (:> t0 t1 state)))]
+              [(eq? t0 Any) state]
+              [(eq? t1 Any) #f]
               [(universal-type? t0)
                 (:> (apply (universal-type-procedure t0)
                       (map (~~> (case <>
