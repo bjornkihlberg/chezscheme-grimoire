@@ -14,3 +14,13 @@
   (parameterize ([local-variable-scope `([,x . ,t0] [,x . ,t1])])
     (assert (not (lookup-local #'#:x)))
     (assert (eq? (lookup-local x) t0))))
+
+(let ([e #'#:e])
+  (guard (e [else (assert (type-condition? e))
+                  (assert (syntax-violation? e))
+                  (assert (who-condition? e))
+                  (assert (message-condition? e))
+                  (assert (irritants-condition? e))
+                  (assert (format-condition? e))])
+    (raise (type-error e "hey ~a lets ~a ~s" "ho" "go"))
+    (assert #f)))
