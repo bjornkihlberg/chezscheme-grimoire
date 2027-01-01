@@ -15,6 +15,7 @@
           displayln-purple
           displayln-cyan
           displayln-grey
+          unique-identifiers?
           bitwise-nth-bit
           begin0
           let*/critical-defer
@@ -68,6 +69,13 @@
     (display x)
     (display "\x1B;[0m")
     (newline))
+
+  (define (unique-identifiers? ids)
+    (and (for-all identifier? ids)
+      (let loop ([ids ids])
+        (or (null? ids)
+            (and (not (exists (~~> (free-identifier=? <> (car ids))) (cdr ids)))
+              (loop (cdr ids)))))))
 
   (define (bitwise-nth-bit bits nth)
     (meta-cond [(zero? (optimize-level))
