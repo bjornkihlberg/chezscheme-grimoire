@@ -4,6 +4,7 @@
   (export type-namespace
           identifier-namespace
           lookup
+          lookup-local
           type-error
           &type
           make-type-condition
@@ -35,9 +36,9 @@
                         local-variable-scope)])
         local-variable-scope)))
 
-  (define (lookup-local id local-variable-scope)
+  (define (lookup-local id)
     (meta-cond [(fx= (debug-level) 3) (assert (identifier? id))])
-    (cond [(assp (~~> (free-identifier=? <> id)) local-variable-scope) => cdr]
+    (cond [(assp (~~> (free-identifier=? <> id)) (local-variable-scope)) => cdr]
           [else #f]))
 
   (define lookup
@@ -208,7 +209,7 @@
             [() (syntax-violation "type checker" "unknown literal" expr)]
             [(e e* ... . es)
               (cond [(and (identifier? #'e)
-                          (not (lookup-local #'e (local-variable-scope)))
+                          (not (lookup-local #'e))
                           (let ([r (lookup #'e #'identifier-namespace)])
                             (and r (eq? (car r) 'expander) (cdr r)))) =>
                       (lambda (typed-expander)
@@ -254,7 +255,7 @@
                     [else (type-error expr "~a is not inhabited by vector" (write-type type))])]
             [e
               (if (identifier? #'e)
-                  (cond [(lookup-local #'e (local-variable-scope)) =>
+                  (cond [(lookup-local #'e) =>
                           (lambda (variable-type)
                             (meta-cond [(fx= (debug-level) 3) (assert (type? type))])
                             (cond [(:> type variable-type state) => (~~> (values #'e <>))]
