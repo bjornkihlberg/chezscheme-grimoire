@@ -196,7 +196,6 @@
                     (put-char textual-output-port #\]))
                   (refined-type-refinements obj))
                 (put-char textual-output-port #\))))]
-          [(literal-type? obj) (format #f "~s" obj)]
           [(number-type? obj)
             (cond [(eq? obj Exact-Complex) "Exact-Complex"]
                   [(eq? obj Inexact-Complex) "Inexact-Complex"]

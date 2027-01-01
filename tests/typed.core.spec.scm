@@ -130,3 +130,7 @@
 (assert (equal? (write-type Nonpositive-Float) "Nonpositive-Float"))
 (assert (equal? (write-type Nonnegative-Float) "Nonnegative-Float"))
 (assert (equal? (write-type Complex) "Complex"))
+
+(assert (equal? (write-type 1) "1"))
+(assert (equal? (write-type "hello") "\"hello\""))
+(assert (equal? (write-type #t) "#t"))
