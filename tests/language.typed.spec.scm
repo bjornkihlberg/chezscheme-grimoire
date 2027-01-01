@@ -552,3 +552,51 @@
             [else (raise e)])
     (type-check `(: ,(ann so '(lambda Float Int)) (lambda (x) x)))
     (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(type-condition? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "~a is not a supertype of ~a in"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 'obj)))
+              (assert (equal? (condition-irritants e) '("Int" "String")))]
+            [else (raise e)])
+    (type-check
+      '(define obj 55)
+      '(define-property obj identifier-namespace (cons 'type String))
+      `(: (lambda (Float String) Int) (lambda (x y) ,(ann so 'obj))))
+    (assert #f)))
+
+(assert (equal? ((type-check
+                  '(define obj 55)
+                  '(define-property obj identifier-namespace (cons 'type Int))
+                  `(: (lambda (Float String) Int) (lambda (x y) obj))) 0 0)
+                55))
+
+(let ([so (force gen:so)])
+  (guard (e [(syntax-violation? e)
+              (assert (string=? (condition-who e) "type checker"))
+              (assert (string=? (condition-message e) "untyped identifier"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 'obj)))]
+            [else (raise e)])
+    (type-check
+      '(define obj 55)
+      `(: (lambda (Float String) Int) (lambda (x y) ,(ann so 'obj))))
+    (assert #f)))
+
+(let ([so (force gen:so)])
+  (guard (e [(syntax-violation? e)
+              (assert (symbol=? (condition-who e) 'lambda))
+              (assert (string=? (condition-message e) "not identifier syntax"))
+              (assert (not (syntax-violation-subform e)))
+              (let ([a (syntax->annotation (syntax-violation-form e))])
+                (assert (equal? (annotation-source a) so))
+                (assert (equal? (annotation-stripped a) 'lambda)))]
+            [else (raise e)])
+    (type-check `(: Int ,(ann so 'lambda)))
+    (assert #f)))

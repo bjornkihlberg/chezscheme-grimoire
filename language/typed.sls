@@ -1,7 +1,8 @@
 #!chezscheme
 
 (library (language typed)
-  (export define-data-type
+  (export identifier-namespace
+          define-data-type
           define-typed-syntax
           quote
           lambda
@@ -256,11 +257,18 @@
                                         (write-type variable-type))]))]
                       [(lookup #'e #'identifier-namespace) =>
                         (lambda (binding)
+                          (meta-cond [(fx= (debug-level) 3)
+                                        (assert (pair? binding))
+                                        (assert (memq (car binding) '(type expander)))])
                           (record-case binding
-                            [expander typed-expander todo]
-                            [type type todo]
-                            [else todo]))]
-                      [else todo])
+                            [expander typed-expander (syntax-violation (datum e) "not identifier syntax" #'e)]
+                            [type identifier-type
+                              (meta-cond [(fx= (debug-level) 3) (assert (type? identifier-type))])
+                              (cond [(:> type identifier-type state) => (~~> (values #'e <>))]
+                                    [else (type-error #'e "~a is not a supertype of ~a in"
+                                            (write-type type)
+                                            (write-type identifier-type))])]))]
+                      [else (syntax-violation "type checker" "untyped identifier" #'e)])
                 (cond [(:> type (datum e) state) => (~~> (values #'e <>))]
                       [else (type-error #'e "~a is not inhabited by" (write-type type))]))]))))
 
@@ -324,6 +332,5 @@
                           (values #`(lambda (arg* ...) #,@(reverse (cons stx acc))) state))
                         (let-values ([(stx state) (type-check-and-compile (car bodies) (make-meta-type) state)])
                           (loop (cons stx acc) state (cdr bodies))))))]
-              [(universal-type? type) todo]
               [(meta-type? type) todo]
               [else todo])])))
