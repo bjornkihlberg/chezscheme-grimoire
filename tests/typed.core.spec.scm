@@ -99,9 +99,9 @@
   (parameterize ([meta-types-counter 0])
     (assert (equal? (write-type t) "(∀ #:mt-0 #:mt-1 #:mr-2 => (#:MyType #:mt-1 #:mt-0 #:mr-2))"))))
 
-(assert (equal? (write-type (make-union-type)) "(U)"))
+(assert (equal? (write-type (make-union-type)) "(or)"))
 (assert (equal? (write-type (make-union-type Real String String Void))
-                "(U Real String String ())"))
+                "(or Real String String ())"))
 
 (assert (equal? (write-type (make-refined-type (make-data-type '#:MyType) '[cool . #t] '[nice . 69]))
                 "(? #:MyType [cool #t] [nice 69])"))
@@ -274,6 +274,20 @@
 
 (assert (equal? (eval-type #'#vu8(1 2 3)) (bytevector 1 2 3)))
 (assert (equal? (eval-type #'#!eof) #!eof))
+
+(parameterize ([lookup rho])
+  (assert (equal? (eval-type #'(or Real Int Float))
+                  (make-union-type Real Int Float))))
+
+(let ([expr #'(or Real Int . Float)])
+  (guard (e [(syntax-violation? e)
+              (assert (eq? (condition-who e) 'or))
+              (assert (eq? (syntax-violation-form e) expr))
+              (assert (not (syntax-violation-subform e)))
+              (assert (string=? (condition-message e)
+                                "illegal union form"))])
+    (eval-type expr)
+    (assert #f)))
 
 (let ([expr #'()])
   (guard (e [(syntax-violation? e)

@@ -187,7 +187,7 @@
           [(union-type? obj)
             (call-with-string-output-port
               (lambda (textual-output-port)
-                (put-string textual-output-port "(U")
+                (put-string textual-output-port "(or")
                 (for-each (lambda (t)
                             (put-char textual-output-port #\space)
                             (put-string textual-output-port (write-type t)))
@@ -238,8 +238,12 @@
   (define (eval-type texpr)
     (let* ([lookup (lookup)] [lookup (lambda (id) (lookup id #'type-namespace))])
       (let eval-type ([texpr texpr])
-        (syntax-case texpr (quote lambda)
+        (syntax-case texpr (quote lambda or)
           [() Void]
+          [(or _ ... . _)
+            (syntax-case texpr ()
+              [(_ e* ...) (apply make-union-type (map eval-type #'(e* ...)))]
+              [_ (syntax-violation (datum or) "illegal union form" texpr)])]
           [(lambda _ ... . _)
             (syntax-case texpr ()
               [(_ (arg* ...) ret)
