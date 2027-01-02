@@ -80,14 +80,12 @@
                       (meta-cond [(fx= (debug-level) 3) (assert (state? state))])
                       (loop type state))]
                   [(function-type? type)
-                    (unless (= (vector-length (function-type-parameter-types type)) (length #'(arg* ...)))
-                      (syntax-case code ()
-                        [(m args _ ...)
-                          (syntax-violation (datum m)
-                            (format #f "expected ~r parameter~:p but lambda literal has ~r in"
-                              (vector-length (function-type-parameter-types type))
-                              (length #'(arg* ...)))
-                            #'args)]))
+                    (let ([n0 (vector-length (function-type-parameter-types type))]
+                          [n1 (length #'(arg* ...))])
+                      (unless (= n0 n1)
+                        (syntax-violation (datum m)
+                          (format #f "expected ~r parameter~:p but lambda literal has ~r in" n0 n1)
+                          (list-ref (syntax->list code) 1))))
                     (parameterize ([local-variable-scope
                                       (fold-left
                                         (lambda (local-variable-scope arg type)
