@@ -22,8 +22,7 @@
                     (meta-cond [(fx= (debug-level) 3)
                                   (assert (state? state))
                                   (assert (type? type))])
-              body body* ...)))]
-      [_ (syntax-violation 'define-typed-syntax "invalid form" code)]))
+              body body* ...)))]))
 
   (define-syntax (define-data-type code)
     (syntax-case code ()
