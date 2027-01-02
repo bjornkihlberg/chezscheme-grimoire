@@ -515,7 +515,7 @@
                   (assert (eq? (syntax->annotation stx-0) (syntax->annotation stx-1))))
                 (assert (string=? (condition-message e)
                                   "~a is not a supertype of ~a in"))
-                (assert (equal? (dbg (condition-irritants e))
+                (assert (equal? (condition-irritants e)
                                 '("(ꟛ 5 Real)" "(ꟛ Char Int)")))])
       (compile-typed expr Real)
       (assert #f))))
