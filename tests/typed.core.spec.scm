@@ -151,13 +151,18 @@
   (case-lambda
     [(id) (assert #f)]
     [(id key)
-      (assert (free-identifier=? key #'type-namespace))
-      (cond [(free-identifier=? id #'Real) Real]
-            [(free-identifier=? id #'Int) Int]
-            [(free-identifier=? id #'Float) Float]
-            [(free-identifier=? id #'String) String]
-            [(free-identifier=? id #'FxVector) FxVector]
-            [(free-identifier=? id #'Vector) Vector]
+      (cond [(free-identifier=? key #'type-namespace)
+              (cond [(free-identifier=? id #'Real) Real]
+                    [(free-identifier=? id #'Int) Int]
+                    [(free-identifier=? id #'Float) Float]
+                    [(free-identifier=? id #'String) String]
+                    [(free-identifier=? id #'FxVector) FxVector]
+                    [(free-identifier=? id #'Vector) Vector]
+                    [else #f])]
+            [(free-identifier=? key #'identifier-namespace)
+              (cond [(free-identifier=? id #'y) (cons 'type Real)]
+                    [(free-identifier=? id #'m) (cons 'expander (lambda (state #:type #:code) (values #'(void) state)))]
+                    [else #f])]
             [else #f])]))
 
 (parameterize ([lookup rho])
@@ -306,6 +311,82 @@
               (assert (eq? (syntax-violation-form e) expr))
               (assert (string=? (condition-message e)
                                 "~a is not inhabited by vector"))
+              (assert (equal? (condition-irritants e)
+                              '("Real")))])
+    (compile-typed expr Real)
+    (assert #f)))
+
+(parameterize ([lookup rho] [local-variable-scope `([,#'x . ,Int])])
+  (let-values ([(stx #:state) (compile-typed #'x Real)])
+    (assert (equal? (syntax->datum stx)
+                    'x)))
+  (let ([expr #'x])
+    (guard (e [(type-condition? e)
+                (assert (eq? (syntax-violation-form e) expr))
+                (assert (string=? (condition-message e)
+                                  "~a is not a supertype of ~a in"))
+                (assert (equal? (condition-irritants e)
+                                '("String" "Int")))])
+      (compile-typed expr String)
+      (assert #f)))
+  (let-values ([(stx #:state) (compile-typed #'y Real)])
+    (assert (equal? (syntax->datum stx)
+                    'y)))
+  (let ([expr #'m])
+    (guard (e [(syntax-violation? e)
+                (assert (eq? (condition-who e) 'm))
+                (assert (eq? (syntax-violation-form e) expr))
+                (assert (not (syntax-violation-subform e)))
+                (assert (string=? (condition-message e)
+                                  "not identifier syntax"))])
+      (compile-typed expr String)
+      (assert #f)))
+  (let ([expr #'z])
+    (guard (e [(syntax-violation? e)
+                (assert (eq? (condition-who e) 'compile-typed))
+                (assert (eq? (syntax-violation-form e) expr))
+                (assert (not (syntax-violation-subform e)))
+                (assert (string=? (condition-message e)
+                                  "untyped identifier"))])
+      (compile-typed expr String)
+      (assert #f)))
+  (let ([expr #'y])
+    (guard (e [(type-condition? e)
+                (assert (eq? (syntax-violation-form e) expr))
+                (assert (string=? (condition-message e)
+                                  "~a is not a supertype of ~a in"))
+                (assert (equal? (condition-irritants e)
+                                '("String" "Real")))])
+      (compile-typed expr String)
+      (assert #f))))
+
+(parameterize ([lookup rho] [local-variable-scope `([,#'y . ,Int])])
+  (let-values ([(stx #:state) (compile-typed #'y Real)])
+    (assert (equal? (syntax->datum stx)
+                    'y)))
+  (let-values ([(stx #:state) (compile-typed #'y Int)])
+    (assert (equal? (syntax->datum stx)
+                    'y))))
+
+(parameterize ([lookup rho] [local-variable-scope `([,#'y . ,Complex])])
+  (let ([expr #'y])
+    (guard (e [(type-condition? e)
+                (assert (eq? (syntax-violation-form e) expr))
+                (assert (string=? (condition-message e)
+                                  "~a is not a supertype of ~a in"))
+                (assert (equal? (condition-irritants e)
+                                '("Real" "Complex")))])
+      (compile-typed expr Real)
+      (assert #f)))
+  (let-values ([(stx #:state) (compile-typed #'y Complex)])
+    (assert (equal? (syntax->datum stx)
+                    'y))))
+
+(let ([expr #'3+5i])
+  (guard (e [(type-condition? e)
+              (assert (eq? (syntax-violation-form e) expr))
+              (assert (string=? (condition-message e)
+                                "~a is not inhabited by"))
               (assert (equal? (condition-irritants e)
                               '("Real")))])
     (compile-typed expr Real)

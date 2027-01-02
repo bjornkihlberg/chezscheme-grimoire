@@ -371,6 +371,6 @@
                                           [else (type-error #'e "~a is not a supertype of ~a in"
                                                   (write-type type)
                                                   (write-type (lookup-type identifier-type state)))])]))]
-                            [else (syntax-violation "type checker" "untyped identifier" #'e)])
+                            [else (syntax-violation 'compile-typed "untyped identifier" #'e)])
                       (cond [(:> type (datum e) state) => (~~> (values #'e <>))]
                             [else (type-error #'e "~a is not inhabited by" (write-type type))]))]))))])))
