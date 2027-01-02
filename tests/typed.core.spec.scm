@@ -137,6 +137,8 @@
 
 (assert (eq? (eval-type '()) Void))
 
+(assert (equal? (write-type (vector Float String)) "#(Float String)"))
+
 (let ([expr (syntax->annotation #'(lambda))])
   (guard (e [(syntax-violation? e)
               (assert (eq? (condition-who e) 'lambda))

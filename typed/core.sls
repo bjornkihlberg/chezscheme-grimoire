@@ -104,6 +104,17 @@
                   (write-type (vector-ref (data-type-covariants obj) 1)))
                 (format #f "(Vector ~a)"
                   (write-type (vector-ref (data-type-covariants obj) 1))))]
+          [(vector? obj)
+            (call-with-string-output-port
+              (lambda (textual-output-port)
+                (put-string textual-output-port "#(")
+                (unless (zero? (vector-length obj))
+                  (put-string textual-output-port (write-type (vector-ref obj 0)))
+                  (do ([i 1 (fx1+ i)])
+                      ((>= i (vector-length obj)))
+                    (put-char textual-output-port #\space)
+                    (put-string textual-output-port (write-type (vector-ref obj i)))))
+                (put-char textual-output-port #\))))]
           [(Symbol? obj) "Symbol"]
           [(String? obj) "String"]
           [(Char? obj) "Char"]

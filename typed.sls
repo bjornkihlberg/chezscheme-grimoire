@@ -56,18 +56,50 @@
   (define-typed-syntax (quote state type code)
     (syntax-case code ()
       [(_ expr)
-        (syntax-case #'expr ()
-          [() (cond [(:> type '() state) => (~~> (values code <>))]
-                    [else (type-error #'expr "~a is not inhabited by null literal"
-                            (write-type type))])]
-          [(e e* ... . es) todo]
-          [#(e* ...) (values code state)]
-          [e
-            (if (identifier? #'e)
-                (cond [(:> type (datum e) state) => (~~> (values code <>))]
-                      [else (type-error #'expr "~a is not inhabited by symbol"
-                              (write-type type))])
-                (compile-typed #'e type state))])]))
+        (let-values
+          ([(stx state)
+              (let loop ([state state] [type type] [expr #'expr])
+                (syntax-case expr ()
+                  [() (cond [(:> type '() state) => (~~> (values expr <>))]
+                            [else (type-error expr "~a is not inhabited by null literal"
+                                    (write-type type))])]
+                  [(e e* ... . es) todo]
+                  [#(e* ...)
+                    (cond [(Vector? type)
+                            (when (number? (vector-ref (data-type-covariants type) 0))
+                              (let ([n0 (vector-ref (data-type-covariants type) 0)]
+                                    [n1 (length #'(e* ...))])
+                                (unless (= n0 n1)
+                                  (type-error expr "~a is not inhabited by ~r-vector literal"
+                                    (write-type type)
+                                    n1))))
+                            (let ([type (vector-ref (data-type-covariants type) 1)])
+                              (let inner-loop ([acc '()] [state state] [es #'(e* ...)])
+                                (if (null? es)
+                                    (values #`#(#,@(reverse acc)) state)
+                                    (let-values ([(stx state) (loop state type (car es))])
+                                      (inner-loop (cons stx acc) state (cdr es))))))]
+                          [(vector? type)
+                            (let ([n0 (vector-length type)]
+                                  [n1 (length #'(e* ...))])
+                              (unless (= n0 n1)
+                                (type-error expr "~a is not inhabited by ~r-vector literal"
+                                  (write-type type)
+                                  n1)))
+                            (let inner-loop ([acc '()] [state state] [es #'(e* ...)] [ts (vector->list type)])
+                              (if (null? es)
+                                  (values #`#(#,@(reverse acc)) state)
+                                  (let-values ([(stx state) (loop state (car ts) (car es))])
+                                    (inner-loop (cons stx acc) state (cdr es) (cdr ts)))))]
+                          [else (type-error expr "~a is not inhabited by vector literal"
+                                  (write-type type))])]
+                  [e
+                    (if (identifier? #'e)
+                        (cond [(:> type (datum e) state) => (~~> (values expr <>))]
+                              [else (type-error expr "~a is not inhabited by symbol"
+                                      (write-type type))])
+                        (compile-typed #'e type state))]))])
+          (values #`'#,stx state))]))
 
   (define-typed-syntax (lambda state type code)
     (syntax-case code ()
