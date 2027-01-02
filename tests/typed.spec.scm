@@ -187,3 +187,14 @@
 
 (assert (equal? (type-check '(: #(String Real String) '#("huey" 1 "louie")))
                 (vector "huey" 1 "louie")))
+
+(let ([expr (syntax->annotation #'(: String '("huey" 5)))])
+  (guard (e [(syntax-violation? e)
+              (let ([stx-0 (syntax-violation-form e)]
+                    [stx-1 (syntax-case expr () [(_ _ 'x) #'x])])
+                (assert (equal? (syntax->datum stx-0) '("huey" 5)))
+                (assert (eq? (syntax->annotation stx-0) (syntax->annotation stx-1))))
+              (assert (string=? (condition-message e)
+                                "not yet supported quoted pairs"))])
+    (type-check expr)
+    (assert #f)))
