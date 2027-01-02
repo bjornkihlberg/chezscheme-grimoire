@@ -305,16 +305,41 @@
                 [() (syntax-violation 'compile-typed "unknown literal" expr)]
                 [(e e* ... . es)
                   (cond [(and (identifier? #'e)
-                              (not (lookup-local #'e))
-                              (let ([r (lookup #'e #'identifier-namespace)])
-                                (and r (eq? (car r) 'expander) (cdr r)))) =>
+                              (or (lookup-local #'e)
+                                  (let ([r (lookup #'e #'identifier-namespace)])
+                                    (and r (eq? (car r) 'type) (cdr r))))) =>
+                          (rec loop
+                            (lambda (var-type)
+                              (meta-cond [(fx= (debug-level) 3) (assert (type? var-type))])
+                              (unless (null? (datum es)) (syntax-error expr "illegal application form"))
+                              (cond [(universal-type? var-type) (loop (universal-type/metas var-type))]
+                                    [(function-type? var-type)
+                                      (let ([n0 (vector-length (function-type-parameter-types var-type))]
+                                            [n1 (length #'(e* ...))])
+                                        (unless (= n0 n1) (type-error expr "expected ~r argument~:p but ~r in" n0 n1)))
+                                      (let loop  ([state  (or (:> type (function-type-return-type var-type) state)
+                                                              (type-error expr "~a is not a supertype of ~a in"
+                                                                (write-type type)
+                                                                (write-type (function-type-return-type var-type))))]
+                                                  [args #'(e* ...)]
+                                                  [types (vector->list (function-type-parameter-types var-type))]
+                                                  [acc '()])
+                                        (if (null? args)
+                                            (values #`(e #,@(reverse acc)) state)
+                                            (let-values ([(stx state) (compile-typed (car args) (car types) state)])
+                                              (loop state (cdr args) (cdr types) (cons stx acc)))))]
+                                    [else (type-error #'e "expected function type but got ~a in" (write-type var-type))])))]
+                        [(and (identifier? #'e)
+                              (lookup #'e #'identifier-namespace)) =>
                           (lambda (typed-expander)
                             (meta-cond [(fx= (debug-level) 3)
-                                          (assert (procedure? typed-expander))
-                                          (assert (logbit? 3 (procedure-arity-mask typed-expander)))])
-                            (typed-expander state type expr))]
-                        [else (unless (null? (datum es)) (syntax-error expr "illegal application form"))
-                              (let loop ([acc '()] [arg-types '()] [args #'(e* ...)] [state state])
+                                          (assert (pair? typed-expander))
+                                          (assert (symbol=? (car typed-expander) 'expander))
+                                          (assert (procedure? (cdr typed-expander)))
+                                          (assert (logbit? 3 (procedure-arity-mask (cdr typed-expander))))])
+                            ((cdr typed-expander) state type expr))]
+                        [(not (null? (datum es))) (syntax-error expr "illegal application form")]
+                        [else (let loop ([acc '()] [arg-types '()] [args #'(e* ...)] [state state])
                                 (if (null? args)
                                     (let-values ([(stx state) (compile-typed #'e (make-function-type (list->vector (reverse arg-types)) type) state)])
                                       (values #`(#,stx #,@(reverse acc)) state))

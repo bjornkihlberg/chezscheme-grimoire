@@ -93,6 +93,8 @@
           universal-type?
           universal-type-kinds
           universal-type-procedure
+          universal-type/metas
+          universal-type/skolems
           make-union-type
           union-type?
           union-type-alternatives
@@ -296,6 +298,26 @@
                                                                           (make-skolem-row)]))
                                                         kinds)))))])
         (new kinds procedure))))
+
+  (define (universal-type/metas type)
+    (meta-cond [(fx= (debug-level) 3) (assert (universal-type? type))])
+    (apply  (universal-type-procedure type)
+            (map  (~~>  (if (eq? <> 'type)
+                            (make-meta-type)
+                            (begin
+                              (meta-cond [(fx= (debug-level) 3) (assert (symbol=? <> 'row))])
+                              (make-meta-row))))
+                  (universal-type-kinds type))))
+
+  (define (universal-type/skolems type)
+    (meta-cond [(fx= (debug-level) 3) (assert (universal-type? type))])
+    (apply  (universal-type-procedure type)
+            (map  (~~>  (if (eq? <> 'type)
+                            (make-skolem-type)
+                            (begin
+                              (meta-cond [(fx= (debug-level) 3) (assert (symbol=? <> 'row))])
+                              (make-skolem-row))))
+                  (universal-type-kinds type))))
 
   (define-immutable-record (union-type alternatives)
     (lambda (new)
@@ -573,24 +595,8 @@
                       (:> t0 t1 state)))]
               [(eq? t0 Any) state]
               [(eq? t1 Any) #f]
-              [(universal-type? t0)
-                (:> (apply (universal-type-procedure t0)
-                      (map (~~> (case <>
-                                  [type (make-skolem-type)]
-                                  [else (meta-cond [(fx= (debug-level) 3) (assert (symbol=? <> 'row))])
-                                        (make-skolem-row)]))
-                        (universal-type-kinds t0)))
-                    t1
-                    state)]
-              [(universal-type? t1)
-                (:> t0
-                    (apply (universal-type-procedure t1)
-                      (map (~~> (case <>
-                                  [type (make-meta-type)]
-                                  [else (meta-cond [(fx= (debug-level) 3) (assert (symbol=? <> 'row))])
-                                        (make-meta-row)]))
-                        (universal-type-kinds t1)))
-                    state)]
+              [(universal-type? t0) (:> (universal-type/skolems t0) t1 state)]
+              [(universal-type? t1) (:> t0 (universal-type/metas t1) state)]
               [(and (refined-type? t0) (null? (refined-type-refinements t0))) (:> (refined-type-type t0) t1 state)]
               [(and (refined-type? t1) (null? (refined-type-refinements t1))) (:> t0 (refined-type-type t1) state)]
               [(refined-type? t0)
